@@ -280,8 +280,14 @@
 
   function spawnDeathBurst(x, y) {
     spawnParticles(x, y, null, 22, 240);
-    if (use3D && renderer3d) renderer3d.spawnShockwave(x, y);
-    else shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
+    if (use3D && renderer3d) {
+      renderer3d.spawnShockwave(x, y);
+      if (Math.hypot(x - camX, y - camY) < 620) {
+        renderer3d.addShake(11);
+      }
+    } else {
+      shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
+    }
   }
 
   function spawnFloatingText(x, y, text, color = '#248249') {
