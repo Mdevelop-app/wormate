@@ -65,6 +65,9 @@
 
   const leaderboardList = document.getElementById('leaderboardList');
   const hudScore = document.getElementById('hudScore');
+  const hudLength = document.getElementById('hudLength');
+  const hudTier = document.getElementById('hudTier');
+  const growthBarFill = document.getElementById('growthBarFill');
   const hudRank = document.getElementById('hudRank');
   const hudKills = document.getElementById('hudKills');
   const activeEffectsEl = document.getElementById('activeEffects');
@@ -362,6 +365,9 @@
       }
 
       if (msg.eaten && msg.eaten.length > 0) {
+        if (use3D && renderer3d && myWormId) {
+          renderer3d.triggerEatPulse(myWormId, performance.now());
+        }
         for (const e of msg.eaten) {
           spawnParticles(e.x, e.y, e.c, e.v >= 10 ? 9 : 5, 110);
           if (e.v >= 6) spawnFloatingText(e.x, e.y - 8, `+${e.v}`, '#ff9f1c');
@@ -533,13 +539,31 @@
     });
   }
 
+  // Growth tiers for visual progression
+  const GROWTH_TIERS = [
+    { name: 'Mazulis', min: 0, max: 120 },
+    { name: 'Mednieks', min: 120, max: 350 },
+    { name: 'Milzis', min: 350, max: 850 },
+    { name: 'Titāns', min: 850, max: 1800 },
+    { name: '👑 Leģenda', min: 1800, max: 4000 }
+  ];
+
   // HUD updates
   function updateHUD(state) {
     if (!state.me) return;
 
     hudScore.textContent = state.me.score;
+    hudLength.textContent = state.me.length;
     hudRank.textContent = `#${state.me.rank}/${state.me.totalWorms}`;
     hudKills.textContent = state.me.kills;
+
+    let tier = GROWTH_TIERS[0];
+    for (const t of GROWTH_TIERS) {
+      if (state.me.score >= t.min) tier = t;
+    }
+    hudTier.textContent = tier.name;
+    const pct = Math.min(100, Math.max(6, ((state.me.score - tier.min) / (tier.max - tier.min)) * 100));
+    growthBarFill.style.width = `${pct}%`;
 
     let effHtml = '';
     for (const [key, secs] of Object.entries(state.me.effects)) {
@@ -621,7 +645,7 @@
 
       let targetZoom = 1.0;
       if (myWormObj) {
-        targetZoom = Math.max(0.56, 1.08 - (myWormObj.radius - 13) * 0.017);
+        targetZoom = Math.max(0.46, 1.12 - (myWormObj.radius - 11.5) * 0.019);
         if (currState.me && currState.me.effects.radar > 0) targetZoom *= 0.72;
       } else {
         targetZoom = 0.85;

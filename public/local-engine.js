@@ -164,11 +164,11 @@ window.LocalGameEngine = class LocalGameEngine {
   }
 
   getWormRadius(score) {
-    return 13 + Math.min(25, Math.pow(Math.max(10, score), 0.36) * 1.42);
+    return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48);
   }
 
   getTargetSegments(score) {
-    return Math.min(260, Math.floor(14 + Math.pow(Math.max(10, score), 0.72) * 1.32));
+    return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42));
   }
 
   createWorm({ name, skin, isBot = false }) {
@@ -187,7 +187,7 @@ window.LocalGameEngine = class LocalGameEngine {
     }
 
     const angle = this.rand(-Math.PI, Math.PI);
-    const startScore = isBot ? this.randInt(30, 140) : 35;
+    const startScore = isBot ? this.randInt(25, 260) : 20;
     const radius = this.getWormRadius(startScore);
     const segCount = this.getTargetSegments(startScore);
     const spacing = radius * 0.42;

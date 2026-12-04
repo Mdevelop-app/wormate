@@ -14,15 +14,15 @@ const MIN_TOTAL_WORMS = 16;
 
 const SKIN_IDS = [
   'rainbow',
-  'watermelon',
-  'bumblebee',
-  'candycane',
+  'dragon',
+  'cyber',
   'latvia',
-  'berry',
-  'mintchoco',
+  'bumblebee',
+  'watermelon',
+  'candycane',
   'galaxy',
-  'lime',
-  'sunset'
+  'magma',
+  'berry'
 ];
 
 const BOT_NAMES = [
@@ -154,11 +154,13 @@ function spawnPowerup() {
 }
 
 function getWormRadius(score) {
-  return 13 + Math.min(25, Math.pow(Math.max(10, score), 0.36) * 1.42);
+  // Starts sleek (12) and visibly thickens into a giant boss worm (up to 46)
+  return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48);
 }
 
 function getTargetSegments(score) {
-  return Math.min(260, Math.floor(14 + Math.pow(Math.max(10, score), 0.72) * 1.32));
+  // Starts at 12 segments and visibly stretches up to 380 segments as you eat
+  return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42));
 }
 
 function createWorm({ name, skin, isBot = false, ws = null }) {
@@ -182,7 +184,7 @@ function createWorm({ name, skin, isBot = false, ws = null }) {
   }
 
   const angle = rand(-Math.PI, Math.PI);
-  const startScore = isBot ? randInt(30, 140) : 35;
+  const startScore = isBot ? randInt(25, 260) : 20;
   const radius = getWormRadius(startScore);
   const segCount = getTargetSegments(startScore);
   const spacing = radius * 0.42;

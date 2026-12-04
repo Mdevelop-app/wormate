@@ -1,113 +1,121 @@
-// Wormate.io classic skins with colorful segment patterns
+// Pro 3D & 2D Character Worm Skins with material traits & unique 3D accessories
 window.WORM_SKINS = [
   {
     id: 'rainbow',
-    label: 'Varavīksne',
+    label: '🦄 Vienradzis',
+    accessory: 'unicorn',
+    roughness: 0.16,
+    metalness: 0.18,
     colorAt(i) {
       const hue = (i * 18) % 360;
       return `hsl(${hue}, 92%, 58%)`;
     },
-    stripeColor(i) {
-      const hue = (i * 18 + 20) % 360;
-      return `hsl(${hue}, 95%, 72%)`;
-    }
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'dragon',
+    label: '🐉 Zelta Pūķis',
+    accessory: 'dragon',
+    roughness: 0.24,
+    metalness: 0.42,
+    colorAt(i) {
+      if (i % 5 === 0) return '#ffbe0b';
+      return i % 2 === 0 ? '#1b9c5a' : '#127342';
+    },
+    emissiveAt(i) { return i % 5 === 0 ? '#3a2400' : '#000000'; }
+  },
+  {
+    id: 'cyber',
+    label: '🤖 Kiborgs',
+    accessory: 'cyber',
+    roughness: 0.14,
+    metalness: 0.65,
+    colorAt(i) {
+      return i % 4 === 0 ? '#00f5d4' : '#1f2636';
+    },
+    emissiveAt(i) { return i % 4 === 0 ? '#00b4d8' : '#040812'; }
+  },
+  {
+    id: 'latvia',
+    label: '🇱🇻 Latvija',
+    accessory: 'latvia',
+    roughness: 0.2,
+    metalness: 0.22,
+    colorAt(i) {
+      const m = i % 5;
+      return m === 2 ? '#ffffff' : '#9e1b32';
+    },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'bumblebee',
+    label: '🐝 Turbo Bite',
+    accessory: 'bee',
+    roughness: 0.22,
+    metalness: 0.12,
+    colorAt(i) {
+      return Math.floor(i / 2) % 2 === 0 ? '#ffd000' : '#242636';
+    },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'magma',
+    label: '🔥 Magma',
+    accessory: 'magma',
+    roughness: 0.38,
+    metalness: 0.25,
+    colorAt(i) {
+      return i % 3 === 0 ? '#ff5400' : '#261c1a';
+    },
+    emissiveAt(i) { return i % 3 === 0 ? '#ff3c00' : '#180500'; }
+  },
+  {
+    id: 'galaxy',
+    label: '🪐 Galaktika',
+    accessory: 'galaxy',
+    roughness: 0.16,
+    metalness: 0.48,
+    colorAt(i) {
+      const palette = ['#3a0ca3', '#4361ee', '#4cc9f0', '#7209b7'];
+      return palette[Math.floor(i / 2) % palette.length];
+    },
+    emissiveAt(i) { return i % 4 === 0 ? '#2b1066' : '#0b0524'; }
   },
   {
     id: 'watermelon',
-    label: 'Arbūzs',
+    label: '🍉 Arbūzs',
+    accessory: 'watermelon',
+    roughness: 0.22,
+    metalness: 0.08,
     colorAt(i) {
       if (i % 6 === 0) return '#2d9c4b';
       if (i % 6 === 1) return '#a7e87b';
       return '#ff4b6e';
     },
-    stripeColor(i) {
-      return i % 6 < 2 ? '#1e6e34' : '#ff85a1';
-    }
-  },
-  {
-    id: 'bumblebee',
-    label: 'Bite',
-    colorAt(i) {
-      return Math.floor(i / 2) % 2 === 0 ? '#ffd000' : '#2b2d42';
-    },
-    stripeColor(i) {
-      return Math.floor(i / 2) % 2 === 0 ? '#ffe875' : '#4a4e69';
-    }
+    emissiveAt() { return '#000000'; }
   },
   {
     id: 'candycane',
-    label: 'Konfekte',
+    label: '🍬 Konfekte',
+    accessory: 'candycane',
+    roughness: 0.12,
+    metalness: 0.15,
     colorAt(i) {
-      return i % 4 < 2 ? '#ff3355' : '#ffffff';
+      return i % 4 < 2 ? '#ff2a55' : '#ffffff';
     },
-    stripeColor(i) {
-      return i % 4 < 2 ? '#ff758f' : '#ffe5ec';
-    }
-  },
-  {
-    id: 'latvia',
-    label: 'Latvija 🇱🇻',
-    colorAt(i) {
-      const m = i % 5;
-      return m === 2 ? '#ffffff' : '#9e1b32';
-    },
-    stripeColor(i) {
-      const m = i % 5;
-      return m === 2 ? '#f3f3f3' : '#c92a46';
-    }
+    emissiveAt() { return '#000000'; }
   },
   {
     id: 'berry',
-    label: 'Ogu mikss',
+    label: '🌸 Ogu Mikss',
+    accessory: 'berry',
+    roughness: 0.2,
+    metalness: 0.12,
     colorAt(i) {
-      const palette = ['#ff4d8d', '#c77dff', '#7b2cbf', '#ff758f'];
+      const palette = ['#ff4d8d', '#c77dff', '#9d4edd', '#ff758f'];
       return palette[Math.floor(i / 2) % palette.length];
     },
-    stripeColor() {
-      return '#ffd6e8';
-    }
-  },
-  {
-    id: 'mintchoco',
-    label: 'Piparmētra',
-    colorAt(i) {
-      return i % 3 === 0 ? '#5c3a21' : '#48e5c2';
-    },
-    stripeColor(i) {
-      return i % 3 === 0 ? '#7f4f24' : '#9bf6e2';
-    }
-  },
-  {
-    id: 'galaxy',
-    label: 'Galaktika',
-    colorAt(i) {
-      const palette = ['#3a0ca3', '#4361ee', '#4cc9f0', '#7209b7'];
-      return palette[Math.floor(i / 2) % palette.length];
-    },
-    stripeColor() {
-      return '#b8f2ff';
-    }
-  },
-  {
-    id: 'lime',
-    label: 'Klasiskais',
-    colorAt(i) {
-      return i % 2 === 0 ? '#52b788' : '#74c69d';
-    },
-    stripeColor() {
-      return '#b7e4c7';
-    }
-  },
-  {
-    id: 'sunset',
-    label: 'Saulriets',
-    colorAt(i) {
-      const palette = ['#ff595e', '#ff924c', '#ffca3a', '#ff6b6b'];
-      return palette[Math.floor(i / 2) % palette.length];
-    },
-    stripeColor() {
-      return '#fff0a6';
-    }
+    emissiveAt() { return '#000000'; }
   }
 ];
 
