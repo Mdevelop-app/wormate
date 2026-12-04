@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wormate.io — Saldumu Arēna</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Sound toggle button -->
+  <button id="soundToggle" class="icon-btn" title="Ieslēgt / izslēgt skaņu">🔊</button>
+
+  <!-- Start Menu Overlay -->
+  <div id="menuOverlay" class="overlay">
+    <div class="menu-card">
+      <div class="logo-wrap">
+        <h1 class="logo">
+          <span class="l1">W</span><span class="l2">O</span><span class="l3">R</span><span class="l4">M</span><span class="l5">A</span><span class="l6">T</span><span class="l7">E</span><span class="l8">.io</span>
+        </h1>
+        <p class="subtitle">Ēd saldumus, audz liels un pārspēj visus!</p>
+      </div>
+
+      <div class="skin-preview-box">
+        <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">◀</button>
+        <div class="skin-canvas-wrap">
+          <canvas id="skinPreviewCanvas" width="240" height="84"></canvas>
+          <div id="skinNameLabel" class="skin-name">Varavīksne</div>
+        </div>
+        <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">▶</button>
+      </div>
+
+      <div class="input-group">
+        <input
+          id="nicknameInput"
+          type="text"
+          maxlength="16"
+          placeholder="Ievadi savu vārdu..."
+          autocomplete="off"
+        />
+      </div>
+
+      <button id="playBtn" class="play-btn">SPĒLĒT!</button>
+
+      <div class="controls-hint">
+        <span>🖱️ Peles kursors — stūrēšana</span>
+        <span>⚡ Kreisais klikšķis / Space — paātrinājums</span>
+      </div>
+
+      <div class="potion-legend">
+        <span class="pill magnet">🧲 Magnēts</span>
+        <span class="pill x2">⭐ x2 Punkti</span>
+        <span class="pill speed">⚡ Turbo</span>
+        <span class="pill radar">🔭 Radars</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="menu-card gameover-card">
+      <h2 class="gameover-title">Spēle beigusies!</h2>
+      <p id="killedByText" class="killed-by">Tevi pieveica: —</p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Punkti</div>
+          <div id="finalScore" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Garums</div>
+          <div id="finalLength" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Uzvarētie</div>
+          <div id="finalKills" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Laiks</div>
+          <div id="finalTime" class="stat-val">0s</div>
+        </div>
+      </div>
+
+      <button id="respawnBtn" class="play-btn">SPĒLĒT VĒLREIZ</button>
+      <button id="backToMenuBtn" class="secondary-btn">Mainīt skinu</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Leaderboard -->
+    <div class="leaderboard-panel">
+      <div class="lb-title">🏆 Līderi</div>
+      <ol id="leaderboardList" class="lb-list"></ol>
+    </div>
+
+    <!-- Bottom Left Score & Powerups -->
+    <div class="bottom-left-hud">
+      <div id="activeEffects" class="active-effects"></div>
+      <div class="score-panel">
+        <div class="score-row">
+          <span class="score-label">Punkti:</span>
+          <span id="hudScore" class="score-value">35</span>
+        </div>
+        <div class="score-sub">
+          <span>Vieta: <strong id="hudRank">#1</strong></span>
+          <span>•</span>
+          <span>Eliminēti: <strong id="hudKills">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Right Minimap -->
+    <div class="minimap-wrap">
+      <canvas id="minimapCanvas" width="150" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- Connection status banner -->
+  <div id="connBanner" class="conn-banner hidden">Savienojas ar serveri...</div>
+
+  <script src="skins.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
