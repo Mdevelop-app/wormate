@@ -136,7 +136,9 @@
 
   // Game state
   let ws = null;
+  let localEngine = null;
   let connected = false;
+  let everConnectedWS = false;
   let worldRadius = 2600;
   let myWormId = null;
   let isPlaying = false;
@@ -249,15 +251,102 @@
     drawWormEyes(pctx, head.x, head.y, 0, radius);
   }
 
-  // WebSocket connection
+  function handleMessage(msg) {
+    if (msg.type === 'welcome') {
+      worldRadius = msg.worldRadius || 2600;
+    } else if (msg.type === 'joined') {
+      myWormId = msg.wormId;
+      isPlaying = true;
+      menuOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+      hud.classList.remove('hidden');
+    } else if (msg.type === 'powerup') {
+      playPowerupSound();
+      const names = {
+        magnet: '🧲 Magnēts!',
+        x2: '⭐ x2 Punkti!',
+        speed: '⚡ Turbo ātrums!',
+        radar: '🔭 Radars!'
+      };
+      spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#8338ec');
+    } else if (msg.type === 'dead') {
+      isPlaying = false;
+      myWormId = null;
+      playDeathSound();
+      hud.classList.add('hidden');
+      killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
+      finalScore.textContent = msg.score;
+      finalLength.textContent = msg.length;
+      finalKills.textContent = msg.kills;
+      const mins = Math.floor(msg.survivalSec / 60);
+      const secs = msg.survivalSec % 60;
+      finalTime.textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      gameOverOverlay.classList.remove('hidden');
+    } else if (msg.type === 'state') {
+      prevState = currState;
+      currState = msg;
+      lastStateTime = performance.now();
+
+      if (msg.eaten && msg.eaten.length > 0) {
+        for (const e of msg.eaten) {
+          spawnEatParticles(e.x, e.y, e.c, e.v >= 10 ? 9 : 5);
+          if (e.v >= 6) {
+            spawnFloatingText(e.x, e.y - 8, `+${e.v}`, '#ff9f1c');
+          }
+          playEatSound(e.v);
+        }
+      }
+      updateHUD(msg);
+    }
+  }
+
+  function startLocalFallback() {
+    if (localEngine) return;
+    if (ws) {
+      try { ws.close(); } catch {}
+      ws = null;
+    }
+    connected = true;
+    connBanner.classList.add('hidden');
+    localEngine = new window.LocalGameEngine(handleMessage);
+  }
+
+  function sendMsg(obj) {
+    if (localEngine) {
+      localEngine.send(obj);
+    } else if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(obj));
+    }
+  }
+
+  // WebSocket connection with automatic static-hosting fallback
   function connect() {
+    if (location.protocol === 'file:') {
+      startLocalFallback();
+      return;
+    }
+
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${location.host}`);
+    try {
+      ws = new WebSocket(`${proto}//${location.host}`);
+    } catch {
+      startLocalFallback();
+      return;
+    }
+
     connBanner.textContent = 'Savienojas ar serveri...';
     connBanner.classList.remove('hidden');
 
+    const fallbackTimer = setTimeout(() => {
+      if (!everConnectedWS && !localEngine) {
+        startLocalFallback();
+      }
+    }, 1800);
+
     ws.addEventListener('open', () => {
+      clearTimeout(fallbackTimer);
       connected = true;
+      everConnectedWS = true;
       connBanner.classList.add('hidden');
     });
 
@@ -268,56 +357,22 @@
       } catch {
         return;
       }
+      handleMessage(msg);
+    });
 
-      if (msg.type === 'welcome') {
-        worldRadius = msg.worldRadius || 2600;
-      } else if (msg.type === 'joined') {
-        myWormId = msg.wormId;
-        isPlaying = true;
-        menuOverlay.classList.add('hidden');
-        gameOverOverlay.classList.add('hidden');
-        hud.classList.remove('hidden');
-      } else if (msg.type === 'powerup') {
-        playPowerupSound();
-        const names = {
-          magnet: '🧲 Magnēts!',
-          x2: '⭐ x2 Punkti!',
-          speed: '⚡ Turbo ātrums!',
-          radar: '🔭 Radars!'
-        };
-        spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#8338ec');
-      } else if (msg.type === 'dead') {
-        isPlaying = false;
-        myWormId = null;
-        playDeathSound();
-        hud.classList.add('hidden');
-        killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
-        finalScore.textContent = msg.score;
-        finalLength.textContent = msg.length;
-        finalKills.textContent = msg.kills;
-        const mins = Math.floor(msg.survivalSec / 60);
-        const secs = msg.survivalSec % 60;
-        finalTime.textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-        gameOverOverlay.classList.remove('hidden');
-      } else if (msg.type === 'state') {
-        prevState = currState;
-        currState = msg;
-        lastStateTime = performance.now();
-
-        if (msg.eaten && msg.eaten.length > 0) {
-          for (const e of msg.eaten) {
-            spawnEatParticles(e.x, e.y, e.c, e.v >= 10 ? 9 : 5);
-            if (e.v >= 6) {
-              spawnFloatingText(e.x, e.y - 8, `+${e.v}`, '#ff9f1c');
-            }
-            playEatSound(e.v);
-          }
-        }
-        updateHUD(msg);
+    ws.addEventListener('error', () => {
+      if (!everConnectedWS) {
+        clearTimeout(fallbackTimer);
+        startLocalFallback();
       }
     });
 
     ws.addEventListener('close', () => {
+      if (!everConnectedWS) {
+        clearTimeout(fallbackTimer);
+        startLocalFallback();
+        return;
+      }
       connected = false;
       isPlaying = false;
       connBanner.textContent = 'Savienojums pārtrūka. Mēģina pieslēgties...';
@@ -327,12 +382,12 @@
   }
 
   function joinGame() {
-    if (!connected || !ws || ws.readyState !== 1) return;
+    if (!connected) return;
     ensureAudio();
     const nick = nicknameInput.value.trim() || 'Spēlētājs';
     localStorage.setItem('wormate_nick', nick);
     const skin = window.WORM_SKINS[selectedSkinIdx].id;
-    ws.send(JSON.stringify({ type: 'join', name: nick, skin }));
+    sendMsg({ type: 'join', name: nick, skin });
   }
 
   playBtn.addEventListener('click', joinGame);
@@ -389,14 +444,14 @@
   }, { passive: true });
 
   function sendInput(now) {
-    if (!isPlaying || !ws || ws.readyState !== 1) return;
+    if (!isPlaying || !connected) return;
     if (now - lastInputSent < 33) return;
     lastInputSent = now;
-    ws.send(JSON.stringify({
+    sendMsg({
       type: 'input',
       angle: Math.round(inputAngle * 1000) / 1000,
       boosting: mouseBoost || keyBoost
-    }));
+    });
   }
 
   // HUD updates
