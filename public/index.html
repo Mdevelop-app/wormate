@@ -12,8 +12,14 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Sound toggle button -->
-  <button id="soundToggle" class="icon-btn" title="Ieslēgt / izslēgt skaņu">🔊</button>
+  <!-- Top-left controls: Sound toggle + Multiplayer/Local status badge -->
+  <div class="top-left-bar">
+    <button id="soundToggle" class="icon-btn" title="Ieslēgt / izslēgt skaņu">🔊</button>
+    <div id="modeBadge" class="mode-badge">Savienojas...</div>
+  </div>
+
+  <!-- Live Kill Feed -->
+  <div id="killFeed" class="kill-feed"></div>
 
   <!-- Start Menu Overlay -->
   <div id="menuOverlay" class="overlay">
@@ -124,6 +130,7 @@
   <div id="connBanner" class="conn-banner hidden">Savienojas ar serveri...</div>
 
   <script src="skins.js"></script>
+  <script src="renderer.js"></script>
   <script src="local-engine.js"></script>
   <script src="game.js"></script>
 </body>

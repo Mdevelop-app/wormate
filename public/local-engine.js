@@ -44,6 +44,7 @@ window.LocalGameEngine = class LocalGameEngine {
     this.foods = new Map();
     this.powerups = new Map();
     this.playerWormId = null;
+    this.tickEvents = [];
 
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
@@ -342,6 +343,19 @@ window.LocalGameEngine = class LocalGameEngine {
 
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
+      this.tickEvents.push({
+        type: 'kill',
+        killer: killer.name,
+        victim: worm.name,
+        x: Math.round(worm.x),
+        y: Math.round(worm.y)
+      });
+    } else {
+      this.tickEvents.push({
+        type: 'burst',
+        x: Math.round(worm.x),
+        y: Math.round(worm.y)
+      });
     }
 
     if (worm.id === this.playerWormId) {
@@ -597,6 +611,7 @@ window.LocalGameEngine = class LocalGameEngine {
     this.onMessage({
       type: 'state',
       worldRadius: this.WORLD_RADIUS,
+      onlinePlayers: 0,
       camX: Math.round(camX),
       camY: Math.round(camY),
       me,
@@ -608,7 +623,9 @@ window.LocalGameEngine = class LocalGameEngine {
         worms: sortedWorms.map(w => ({ id: w.id, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId })),
         powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type }))
       },
-      eaten
+      eaten,
+      events: this.tickEvents
     });
+    this.tickEvents = [];
   }
 };

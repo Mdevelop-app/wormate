@@ -62,6 +62,7 @@ const worms = new Map();
 const foods = new Map();
 const powerups = new Map();
 const clients = new Map(); // ws -> { id, wormId, viewRadius }
+let tickEvents = []; // per-tick bursts & kill feed events
 
 function rand(min, max) {
   return Math.random() * (max - min) + min;
@@ -354,6 +355,19 @@ function killWorm(worm, killer = null, reason = 'wall') {
 
   if (killer && worms.has(killer.id)) {
     killer.kills += 1;
+    tickEvents.push({
+      type: 'kill',
+      killer: killer.name,
+      victim: worm.name,
+      x: Math.round(worm.x),
+      y: Math.round(worm.y)
+    });
+  } else {
+    tickEvents.push({
+      type: 'burst',
+      x: Math.round(worm.x),
+      y: Math.round(worm.y)
+    });
   }
 
   // Notify human player if applicable
@@ -573,6 +587,7 @@ function tick() {
 
   // 4. Broadcast snapshots to connected clients
   broadcastState(eatenEvents);
+  tickEvents = [];
 }
 
 function broadcastState(eatenEvents) {
@@ -601,6 +616,11 @@ function broadcastState(eatenEvents) {
     y: Math.round(p.y),
     type: p.type
   }));
+
+  let onlinePlayers = 0;
+  for (const w of worms.values()) {
+    if (!w.isBot) onlinePlayers++;
+  }
 
   for (const [ws, client] of clients) {
     if (ws.readyState !== 1) continue;
@@ -699,6 +719,7 @@ function broadcastState(eatenEvents) {
     const payload = {
       type: 'state',
       worldRadius: WORLD_RADIUS,
+      onlinePlayers,
       camX: Math.round(camX),
       camY: Math.round(camY),
       me,
@@ -710,7 +731,8 @@ function broadcastState(eatenEvents) {
         worms: minimapWorms,
         powerups: minimapPowerups
       },
-      eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : []
+      eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : [],
+      events: tickEvents
     };
 
     ws.send(JSON.stringify(payload));

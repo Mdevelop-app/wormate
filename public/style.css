@@ -25,19 +25,25 @@ html, body {
   display: none !important;
 }
 
-/* Sound button */
-.icon-btn {
+/* Top-left bar (sound + mode badge) */
+.top-left-bar {
   position: fixed;
   top: 16px;
   left: 16px;
   z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-btn {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.78);
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(8px);
-  font-size: 20px;
+  font-size: 19px;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   transition: transform 0.15s ease, background 0.15s ease;
@@ -46,6 +52,68 @@ html, body {
 .icon-btn:hover {
   transform: scale(1.08);
   background: #ffffff;
+}
+
+.mode-badge {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #364a30;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.mode-badge.online {
+  color: #167a3a;
+  background: rgba(235, 252, 240, 0.9);
+}
+
+.mode-badge.offline {
+  color: #6b4ce6;
+  background: rgba(244, 240, 255, 0.9);
+}
+
+/* Live Kill Feed */
+.kill-feed {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.kill-toast {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2f4529;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  animation: toastIn 0.25s ease, toastOut 0.4s ease 3.2s forwards;
+}
+
+.kill-toast .killer { color: #22a854; }
+.kill-toast .victim { color: #ff4d6d; }
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-10px); }
 }
 
 /* Overlays */
