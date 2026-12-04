@@ -40,11 +40,18 @@ window.GameProgression = (() => {
   }
 
   let profile = load();
+  let saveTimer = null;
 
-  function save() {
+  function saveNow() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
     } catch {}
+  }
+
+  function save() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(saveNow, 1500);
   }
 
   function addCoins(amount) {
@@ -64,19 +71,21 @@ window.GameProgression = (() => {
     if (profile.coins < skin.price) return false;
     profile.coins -= skin.price;
     profile.unlockedSkins.push(skin.id);
-    save();
+    saveNow();
     return true;
   }
 
   function updateMission(id, amount, isMax = false) {
     const m = profile.missions.find(x => x.id === id);
     if (!m || m.claimed) return null;
-    m.progress = isMax ? Math.max(m.progress, amount) : (m.progress + amount);
+    const nextVal = isMax ? Math.max(m.progress, amount) : (m.progress + amount);
+    if (nextVal === m.progress) return null;
+    m.progress = nextVal;
     if (m.progress >= m.target) {
       m.progress = m.target;
       m.claimed = true;
       profile.coins += m.reward;
-      save();
+      saveNow();
       return m;
     }
     save();

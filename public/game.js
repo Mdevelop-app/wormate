@@ -592,8 +592,13 @@
     { name: '👑 Leģenda', min: 1800, max: 4000 }
   ];
 
+  let lastHudUpdate = 0;
+
   function updateHUD(state) {
     if (!state.me) return;
+    const nowMs = performance.now();
+    if (nowMs - lastHudUpdate < 160) return;
+    lastHudUpdate = nowMs;
 
     hudScore.textContent = state.me.score;
     hudLength.textContent = state.me.length;

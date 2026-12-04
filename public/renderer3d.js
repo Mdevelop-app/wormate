@@ -6,9 +6,9 @@ window.GameRenderer3D = class GameRenderer3D {
     this.octx = overlayCanvas.getContext('2d');
     this.width = window.innerWidth;
     this.height = window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
-    // Three.js WebGL Renderer
+    // Three.js WebGL Renderer (tuned for smooth 60+ FPS)
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -17,7 +17,7 @@ window.GameRenderer3D = class GameRenderer3D {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.width, this.height, false);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -66,15 +66,15 @@ window.GameRenderer3D = class GameRenderer3D {
     hemi.position.set(0, 600, 0);
     this.scene.add(hemi);
 
-    // Main warm sunlight casting soft 3D shadows (follows camera)
+    // Main warm sunlight casting crisp 3D shadows (1024x1024 for fast GPU pass)
     this.sun = new THREE.DirectionalLight('#fff8eb', 0.95);
     this.sun.position.set(350, 720, 280);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.width = 2048;
-    this.sun.shadow.mapSize.height = 2048;
+    this.sun.shadow.mapSize.width = 1024;
+    this.sun.shadow.mapSize.height = 1024;
     this.sun.shadow.camera.near = 100;
-    this.sun.shadow.camera.far = 1900;
-    const d = 920;
+    this.sun.shadow.camera.far = 1700;
+    const d = 820;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
@@ -91,33 +91,33 @@ window.GameRenderer3D = class GameRenderer3D {
 
   initSharedAssets() {
     this.geo = {
-      segSphere: new THREE.SphereGeometry(1, 18, 14),
-      eyeSphere: new THREE.SphereGeometry(1, 14, 12),
-      pupilSphere: new THREE.SphereGeometry(1, 10, 8),
-      cheekSphere: new THREE.SphereGeometry(1, 10, 8),
-      jelly: new THREE.SphereGeometry(1, 14, 12),
-      candyCenter: new THREE.SphereGeometry(0.85, 14, 12),
-      candyWing: new THREE.ConeGeometry(0.62, 0.95, 8),
-      cookie: new THREE.CylinderGeometry(1, 1, 0.36, 16),
-      chip: new THREE.SphereGeometry(0.19, 8, 6),
-      lollipopStick: new THREE.CylinderGeometry(0.14, 0.14, 1.5, 8),
-      lollipopHead: new THREE.CylinderGeometry(0.92, 0.92, 0.34, 18),
-      cupcakeBase: new THREE.CylinderGeometry(0.76, 0.56, 0.85, 14),
-      cupcakeTop: new THREE.SphereGeometry(0.76, 14, 12),
-      cherry: new THREE.SphereGeometry(0.28, 10, 8),
-      donutDough: new THREE.TorusGeometry(0.68, 0.36, 12, 22),
-      donutIcing: new THREE.TorusGeometry(0.68, 0.32, 12, 22),
+      segSphere: new THREE.SphereGeometry(1, 12, 10),
+      eyeSphere: new THREE.SphereGeometry(1, 10, 8),
+      pupilSphere: new THREE.SphereGeometry(1, 8, 6),
+      cheekSphere: new THREE.SphereGeometry(1, 8, 6),
+      jelly: new THREE.SphereGeometry(1, 10, 8),
+      candyCenter: new THREE.SphereGeometry(0.85, 10, 8),
+      candyWing: new THREE.ConeGeometry(0.62, 0.95, 6),
+      cookie: new THREE.CylinderGeometry(1, 1, 0.36, 12),
+      chip: new THREE.SphereGeometry(0.19, 6, 5),
+      lollipopStick: new THREE.CylinderGeometry(0.14, 0.14, 1.5, 6),
+      lollipopHead: new THREE.CylinderGeometry(0.92, 0.92, 0.34, 14),
+      cupcakeBase: new THREE.CylinderGeometry(0.76, 0.56, 0.85, 10),
+      cupcakeTop: new THREE.SphereGeometry(0.76, 10, 8),
+      cherry: new THREE.SphereGeometry(0.28, 8, 6),
+      donutDough: new THREE.TorusGeometry(0.68, 0.36, 8, 16),
+      donutIcing: new THREE.TorusGeometry(0.68, 0.32, 8, 16),
       sprinkle: new THREE.BoxGeometry(0.24, 0.1, 0.1),
-      cakeBody: new THREE.CylinderGeometry(0.95, 0.95, 0.82, 16),
-      cakeJam: new THREE.CylinderGeometry(0.97, 0.97, 0.16, 16),
-      cakeTop: new THREE.CylinderGeometry(0.98, 0.98, 0.18, 16),
-      lootHalo: new THREE.RingGeometry(1.15, 1.85, 20),
-      potionBody: new THREE.SphereGeometry(18, 18, 14),
-      potionLiquid: new THREE.SphereGeometry(14.5, 16, 12),
-      potionNeck: new THREE.CylinderGeometry(6, 7.5, 10, 12),
-      potionCork: new THREE.CylinderGeometry(5.2, 4.6, 6.5, 10),
-      potionRing: new THREE.TorusGeometry(26, 2.2, 8, 28),
-      magnetRing: new THREE.TorusGeometry(1, 0.025, 8, 36),
+      cakeBody: new THREE.CylinderGeometry(0.95, 0.95, 0.82, 12),
+      cakeJam: new THREE.CylinderGeometry(0.97, 0.97, 0.16, 12),
+      cakeTop: new THREE.CylinderGeometry(0.98, 0.98, 0.18, 12),
+      lootHalo: new THREE.RingGeometry(1.15, 1.85, 16),
+      potionBody: new THREE.SphereGeometry(18, 14, 12),
+      potionLiquid: new THREE.SphereGeometry(14.5, 12, 10),
+      potionNeck: new THREE.CylinderGeometry(6, 7.5, 10, 10),
+      potionCork: new THREE.CylinderGeometry(5.2, 4.6, 6.5, 8),
+      potionRing: new THREE.TorusGeometry(26, 2.2, 6, 22),
+      magnetRing: new THREE.TorusGeometry(1, 0.025, 6, 28),
       crownBase: new THREE.CylinderGeometry(11, 9, 7, 6),
       crownSpike: new THREE.ConeGeometry(3.5, 8, 5),
       crownGem: new THREE.OctahedronGeometry(2.6, 0),
@@ -146,7 +146,7 @@ window.GameRenderer3D = class GameRenderer3D {
       cheek: new THREE.MeshStandardMaterial({ color: '#ff6b9d', roughness: 0.4, transparent: true, opacity: 0.55 }),
       pearl: new THREE.MeshStandardMaterial({ color: '#fff3d1', roughness: 0.12, metalness: 0.35, emissive: '#332244' }),
       cyberCyan: new THREE.MeshStandardMaterial({ color: '#00f5d4', emissive: '#00d9ff', emissiveIntensity: 0.85, roughness: 0.1 }),
-      beeWingMat: new THREE.MeshPhysicalMaterial({ color: '#e6f7ff', roughness: 0.1, transparent: true, opacity: 0.62 }),
+      beeWingMat: new THREE.MeshStandardMaterial({ color: '#e6f7ff', roughness: 0.15, transparent: true, opacity: 0.62 }),
       flameMat: new THREE.MeshStandardMaterial({ color: '#ff6d00', emissive: '#ff3d00', emissiveIntensity: 0.9, roughness: 0.2 }),
       boostTailMat: new THREE.MeshBasicMaterial({ color: '#ffbe0b', transparent: true, opacity: 0.72 }),
       speedTailMat: new THREE.MeshBasicMaterial({ color: '#3a86ff', transparent: true, opacity: 0.76 }),
@@ -159,20 +159,19 @@ window.GameRenderer3D = class GameRenderer3D {
       cakeSponge: new THREE.MeshStandardMaterial({ color: '#fff0c4', roughness: 0.68 }),
       cakeJam: new THREE.MeshStandardMaterial({ color: '#ff3b6b', roughness: 0.3 }),
       cork: new THREE.MeshStandardMaterial({ color: '#c68b59', roughness: 0.85 }),
-      glass: new THREE.MeshPhysicalMaterial({
+      glass: new THREE.MeshStandardMaterial({
         color: '#ffffff',
         roughness: 0.08,
-        metalness: 0.05,
-        transmission: 0.55,
+        metalness: 0.15,
         transparent: true,
-        opacity: 0.52
+        opacity: 0.36
       }),
       gold: new THREE.MeshStandardMaterial({ color: '#ffbe0b', roughness: 0.22, metalness: 0.78 }),
       ruby: new THREE.MeshStandardMaterial({ color: '#ff0054', roughness: 0.12, metalness: 0.25, emissive: '#550018' }),
       lootGlow: new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
       magnetRing: new THREE.MeshBasicMaterial({ color: '#ff4d6d', transparent: true, opacity: 0.55 }),
       freezeRing: new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.6 }),
-      ghostMat: new THREE.MeshPhysicalMaterial({ color: '#b8f2ff', emissive: '#00b4d8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.45 }),
+      ghostMat: new THREE.MeshStandardMaterial({ color: '#b8f2ff', emissive: '#00b4d8', emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.45 }),
       boostGlow: new THREE.MeshBasicMaterial({ color: '#ffcf33', transparent: true, opacity: 0.24 }),
       speedGlow: new THREE.MeshBasicMaterial({ color: '#3a86ff', transparent: true, opacity: 0.26 })
     };
@@ -456,12 +455,10 @@ window.GameRenderer3D = class GameRenderer3D {
     if (type === 'jelly') {
       const m = new THREE.Mesh(this.geo.jelly, colMat);
       m.scale.set(radius * 1.15, radius * 0.72, radius * 0.85);
-      m.castShadow = true;
       g.add(m);
     } else if (type === 'candy') {
       const center = new THREE.Mesh(this.geo.candyCenter, colMat);
       center.scale.setScalar(radius);
-      center.castShadow = true;
       g.add(center);
 
       for (const dir of [-1, 1]) {
@@ -474,9 +471,8 @@ window.GameRenderer3D = class GameRenderer3D {
     } else if (type === 'cookie') {
       const base = new THREE.Mesh(this.geo.cookie, this.commonMat.cookieDough);
       base.scale.setScalar(radius);
-      base.castShadow = true;
       g.add(base);
-      const chips = [[-0.4, -0.3], [0.4, -0.25], [0, 0.42], [-0.35, 0.35], [0.42, 0.32]];
+      const chips = [[-0.4, -0.3], [0.4, -0.25], [0, 0.42]];
       for (const [cx, cz] of chips) {
         const ch = new THREE.Mesh(this.geo.chip, this.commonMat.choco);
         ch.scale.setScalar(radius);
@@ -793,13 +789,18 @@ window.GameRenderer3D = class GameRenderer3D {
     const radius = worm.radius;
     const hasSpikes = skin.accessory === 'dragon' || skin.accessory === 'magma';
 
-    // Ensure enough segment meshes (with dorsal spikes for dragon/magma!)
-    while (obj.segMeshes.length < count) {
+    // Adaptive stride: keeps large worms silky smooth at 50% fewer draw calls
+    const stride = count > 75 ? 2 : 1;
+    const renderCount = Math.ceil(count / stride);
+
+    // Ensure enough segment meshes (with cached base material!)
+    while (obj.segMeshes.length < renderCount) {
       const idx = obj.segMeshes.length;
       const mat = this.getSkinMaterial(skin, idx);
       const mesh = new THREE.Mesh(this.geo.segSphere, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.userData.baseMat = mat;
+      mesh.castShadow = (idx % 2 === 0);
+      mesh.receiveShadow = false;
 
       if (hasSpikes && idx > 0 && idx % 3 === 0) {
         const spikeMat = skin.accessory === 'dragon' ? this.commonMat.gold : this.commonMat.flameMat;
@@ -811,9 +812,18 @@ window.GameRenderer3D = class GameRenderer3D {
       obj.group.add(mesh);
       obj.segMeshes.push(mesh);
     }
-    while (obj.segMeshes.length > count) {
+    while (obj.segMeshes.length > renderCount) {
       const mesh = obj.segMeshes.pop();
       obj.group.remove(mesh);
+    }
+
+    // Only swap materials when ghost state actually toggles!
+    const isGhost = Boolean(worm.ghost);
+    if (obj.wasGhost !== isGhost) {
+      obj.wasGhost = isGhost;
+      for (let m = 0; m < obj.segMeshes.length; m++) {
+        obj.segMeshes[m].material = isGhost ? this.commonMat.ghostMat : obj.segMeshes[m].userData.baseMat;
+      }
     }
 
     const headX = (prevSegs && prevCount > 0) ? window.GameRenderer.lerp(prevSegs[0], segs[0], interpT) : segs[0];
@@ -835,7 +845,8 @@ window.GameRenderer3D = class GameRenderer3D {
     let prevTailX = headX;
     let prevTailZ = headZ;
 
-    for (let i = 0; i < count; i++) {
+    for (let m = 0; m < renderCount; m++) {
+      const i = Math.min(count - 1, m * stride);
       const cx = segs[i * 2];
       const cz = segs[i * 2 + 1];
       const x = (prevSegs && i < prevCount) ? window.GameRenderer.lerp(prevSegs[i * 2], cx, interpT) : cx;
@@ -843,25 +854,21 @@ window.GameRenderer3D = class GameRenderer3D {
 
       const tailFactor = i > count - 7 ? (0.46 + (count - i) * 0.078) : (i === 0 ? 1.08 : 1);
 
-      // Gulp ripple travels from head down the first 9 segments when eating!
       let gulpBoost = 1;
       if (eatElapsed < 0.45 && i < 10) {
         const waveCenter = eatElapsed * 22;
         const dist = Math.abs(i - waveCenter);
-        if (dist < 2.2) {
-          gulpBoost = 1 + (1 - dist / 2.2) * 0.22;
-        }
+        if (dist < 2.2) gulpBoost = 1 + (1 - dist / 2.2) * 0.22;
       }
 
       const r = radius * tailFactor * invulnPulse * gulpBoost;
       const waveY = Math.sin(now * 0.008 - i * 0.42) * (worm.boosting ? 2.4 : 1.0);
-      const mesh = obj.segMeshes[i];
+      const mesh = obj.segMeshes[m];
       mesh.position.set(x, r * 0.92 + waveY, z);
       mesh.scale.set(r, r * 0.94, r);
-      mesh.material = worm.ghost ? this.commonMat.ghostMat : this.getSkinMaterial(skin, i);
 
-      if (i === count - 2) { prevTailX = x; prevTailZ = z; }
-      if (i === count - 1) { tailX = x; tailZ = z; }
+      if (m === renderCount - 2) { prevTailX = x; prevTailZ = z; }
+      if (m === renderCount - 1) { tailX = x; tailZ = z; }
     }
 
     // Position 3D head accessories & animate eyebrows/wings/rings
@@ -980,7 +987,7 @@ window.GameRenderer3D = class GameRenderer3D {
   resize(w, h) {
     this.width = w;
     this.height = h;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
