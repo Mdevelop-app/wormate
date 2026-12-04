@@ -10,11 +10,14 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="gameCanvas"></canvas>
+  <canvas id="gameCanvas3d"></canvas>
+  <canvas id="overlayCanvas"></canvas>
+  <canvas id="gameCanvas" class="hidden"></canvas>
 
-  <!-- Top-left controls: Sound toggle + Multiplayer/Local status badge -->
+  <!-- Top-left controls: Sound toggle + 3D/2D toggle + Multiplayer/Local status badge -->
   <div class="top-left-bar">
     <button id="soundToggle" class="icon-btn" title="Ieslēgt / izslēgt skaņu">🔊</button>
+    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 3D / 2D grafiku">3D</button>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
   </div>
 
@@ -129,8 +132,10 @@
   <!-- Connection status banner -->
   <div id="connBanner" class="conn-banner hidden">Savienojas ar serveri...</div>
 
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="skins.js"></script>
   <script src="renderer.js"></script>
+  <script src="renderer3d.js"></script>
   <script src="local-engine.js"></script>
   <script src="game.js"></script>
 </body>

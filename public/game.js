@@ -3,6 +3,8 @@
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
+  const canvas3d = document.getElementById('gameCanvas3d');
+  const overlayCanvas = document.getElementById('overlayCanvas');
   const minimapCanvas = document.getElementById('minimapCanvas');
   const minimapCtx = minimapCanvas.getContext('2d');
   const skinPreviewCanvas = document.getElementById('skinPreviewCanvas');
@@ -23,6 +25,43 @@
   const nextSkinBtn = document.getElementById('nextSkinBtn');
   const skinNameLabel = document.getElementById('skinNameLabel');
   const soundToggle = document.getElementById('soundToggle');
+  const graphicsToggle = document.getElementById('graphicsToggle');
+
+  // Initialize Pro 3D WebGL Renderer (default ON when supported)
+  let renderer3d = null;
+  let use3D = localStorage.getItem('wormate_3d') !== '0';
+  if (window.THREE && window.GameRenderer3D) {
+    try {
+      renderer3d = new window.GameRenderer3D(canvas3d, overlayCanvas);
+    } catch (e) {
+      console.warn('WebGL 3D init failed, falling back to 2D:', e);
+      use3D = false;
+    }
+  } else {
+    use3D = false;
+  }
+
+  function applyGraphicsMode() {
+    if (use3D && renderer3d) {
+      canvas3d.classList.remove('hidden');
+      overlayCanvas.classList.remove('hidden');
+      canvas.classList.add('hidden');
+      graphicsToggle.textContent = '3D';
+    } else {
+      canvas3d.classList.add('hidden');
+      overlayCanvas.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      graphicsToggle.textContent = '2D';
+    }
+  }
+  applyGraphicsMode();
+
+  graphicsToggle.addEventListener('click', () => {
+    if (!renderer3d) return;
+    use3D = !use3D;
+    localStorage.setItem('wormate_3d', use3D ? '1' : '0');
+    applyGraphicsMode();
+  });
 
   const leaderboardList = document.getElementById('leaderboardList');
   const hudScore = document.getElementById('hudScore');
@@ -130,6 +169,7 @@
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (renderer3d) renderer3d.resize(width, height);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -165,6 +205,10 @@
   const BURST_COLORS = ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'];
 
   function spawnParticles(x, y, color, count = 6, speedMax = 140) {
+    if (use3D && renderer3d) {
+      renderer3d.spawnParticles(x, y, color, count, speedMax);
+      return;
+    }
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * speedMax;
@@ -183,7 +227,11 @@
 
   function spawnDeathBurst(x, y) {
     spawnParticles(x, y, null, 22, 240);
-    shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
+    if (use3D && renderer3d) {
+      renderer3d.spawnShockwave(x, y);
+    } else {
+      shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
+    }
   }
 
   function spawnFloatingText(x, y, text, color = '#248249') {
@@ -457,20 +505,20 @@
     if (e.code === 'Space') keyBoost = false;
   });
 
-  canvas.addEventListener('touchstart', (e) => {
+  window.addEventListener('touchstart', (e) => {
     if (!isPlaying) return;
     const t = e.touches[0];
     inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
     if (e.touches.length >= 2) mouseBoost = true;
   }, { passive: true });
 
-  canvas.addEventListener('touchmove', (e) => {
+  window.addEventListener('touchmove', (e) => {
     if (!isPlaying) return;
     const t = e.touches[0];
     inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
   }, { passive: true });
 
-  canvas.addEventListener('touchend', (e) => {
+  window.addEventListener('touchend', (e) => {
     if (e.touches.length < 2) mouseBoost = false;
   }, { passive: true });
 
@@ -580,92 +628,122 @@
       }
       camZoom += (targetZoom - camZoom) * Math.min(1, dt * 4);
 
-      R.drawBackground(ctx, width, height, camX, camY, camZoom, worldRadius, now);
+      if (use3D && renderer3d) {
+        renderer3d.renderFrame({
+          state: currState,
+          prevMap,
+          interpT,
+          now,
+          dt,
+          camX,
+          camY,
+          camZoom,
+          worldRadius,
+          myWormId,
+          floatingTexts
+        });
+      } else {
+        R.drawBackground(ctx, width, height, camX, camY, camZoom, worldRadius, now);
 
-      ctx.save();
-      ctx.translate(width / 2, height / 2);
-      ctx.scale(camZoom, camZoom);
-      ctx.translate(-camX, -camY);
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-camX, -camY);
 
-      for (const f of currState.foods) R.drawSweet(ctx, f, now);
-      for (const p of currState.powerups) R.drawPowerup(ctx, p, now);
+        for (const f of currState.foods) R.drawSweet(ctx, f, now);
+        for (const p of currState.powerups) R.drawPowerup(ctx, p, now);
 
-      // Draw other worms, then player's worm on top
-      for (const w of currState.worms) {
-        if (w.id === myWormId) continue;
-        const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId);
-        if (w.boosting && pts && pts.length > 2 && Math.random() < 0.35) {
-          const tail = pts[pts.length - 1];
-          spawnParticles(tail.x, tail.y, w.speed ? '#3a86ff' : '#ffbe0b', 1, 55);
+        // Draw other worms, then player's worm on top
+        for (const w of currState.worms) {
+          if (w.id === myWormId) continue;
+          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId);
+          if (w.boosting && pts && pts.length > 2 && Math.random() < 0.35) {
+            const tail = pts[pts.length - 1];
+            spawnParticles(tail.x, tail.y, w.speed ? '#3a86ff' : '#ffbe0b', 1, 55);
+          }
         }
-      }
-      if (myWormObj) {
-        const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId);
-        if (myWormObj.boosting && pts && pts.length > 2 && Math.random() < 0.5) {
-          const tail = pts[pts.length - 1];
-          spawnParticles(tail.x, tail.y, myWormObj.speed ? '#3a86ff' : '#ffbe0b', 1, 65);
+        if (myWormObj) {
+          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId);
+          if (myWormObj.boosting && pts && pts.length > 2 && Math.random() < 0.5) {
+            const tail = pts[pts.length - 1];
+            spawnParticles(tail.x, tail.y, myWormObj.speed ? '#3a86ff' : '#ffbe0b', 1, 65);
+          }
         }
-      }
 
-      // Shockwaves
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const sw = shockwaves[i];
-        sw.life -= dt;
-        if (sw.life <= 0) {
-          shockwaves.splice(i, 1);
-          continue;
+        // Shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          if (sw.life <= 0) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          const progress = 1 - sw.life / sw.maxLife;
+          const r = R.lerp(16, sw.maxR, progress);
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 190, 11, ${(1 - progress) * 0.7})`;
+          ctx.lineWidth = 6 * (1 - progress) + 1;
+          ctx.stroke();
         }
-        const progress = 1 - sw.life / sw.maxLife;
-        const r = R.lerp(16, sw.maxR, progress);
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 190, 11, ${(1 - progress) * 0.7})`;
-        ctx.lineWidth = 6 * (1 - progress) + 1;
-        ctx.stroke();
-      }
 
-      // Particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.life -= dt;
-        if (pt.life <= 0) {
-          particles.splice(i, 1);
-          continue;
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.92;
+          pt.vy *= 0.92;
+
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fillStyle = pt.color;
+          ctx.fill();
         }
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vx *= 0.92;
-        pt.vy *= 0.92;
+        ctx.globalAlpha = 1;
 
-        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-        ctx.fillStyle = pt.color;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Floating texts
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const ft = floatingTexts[i];
-        ft.life -= dt;
-        if (ft.life <= 0) {
-          floatingTexts.splice(i, 1);
-          continue;
+        // Floating texts
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+          }
+          ft.y -= 38 * dt;
+          ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+          ctx.font = '700 16px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
         }
-        ft.y -= 38 * dt;
-        ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
-        ctx.font = '700 16px Fredoka, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeText(ft.text, ft.x, ft.y);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
-      }
-      ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1;
 
-      ctx.restore();
+        ctx.restore();
+      }
+    } else if (use3D && renderer3d) {
+      renderer3d.renderFrame({
+        state: null,
+        prevMap: new Map(),
+        interpT: 0,
+        now,
+        dt,
+        camX: 0,
+        camY: 0,
+        camZoom: 1,
+        worldRadius,
+        myWormId: null,
+        floatingTexts
+      });
     } else {
       R.drawBackground(ctx, width, height, 0, 0, 1, worldRadius, now);
     }

@@ -14,11 +14,31 @@ html, body {
   background: #e9f5db;
 }
 
-#gameCanvas {
+#gameCanvas,
+#gameCanvas3d,
+#overlayCanvas {
+  position: fixed;
+  inset: 0;
   display: block;
   width: 100vw;
   height: 100vh;
+}
+
+#gameCanvas,
+#gameCanvas3d {
   cursor: crosshair;
+}
+
+#overlayCanvas {
+  pointer-events: none;
+  z-index: 5;
+}
+
+.mode-3d-btn {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 14px !important;
+  font-weight: 700;
+  color: #167a3a;
 }
 
 .hidden {
