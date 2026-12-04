@@ -23,6 +23,7 @@ window.GameRenderer3D = class GameRenderer3D {
     this.renderer.outputEncoding = THREE.sRGBEncoding;
 
     // Scene & pastel sky fog
+    this.themeId = localStorage.getItem('wormate_theme') || 'meadow';
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#dff0ca');
     this.scene.fog = new THREE.Fog('#dff0ca', 1600, 3400);
@@ -36,7 +37,12 @@ window.GameRenderer3D = class GameRenderer3D {
     this.initSharedAssets();
 
     this.arenaGroup = null;
-    this.builtWorldRadius = 0;
+    this.floorMesh = null;
+    this.wallMesh = null;
+    this.beaconsGroup = null;
+    this.goldenCakeMesh = null;
+    this.builtTheme = null;
+    this.BASE_RADIUS = 2600;
 
     // Active 3D object pools keyed by entity ID
     this.foodMeshes = new Map();
@@ -165,6 +171,8 @@ window.GameRenderer3D = class GameRenderer3D {
       ruby: new THREE.MeshStandardMaterial({ color: '#ff0054', roughness: 0.12, metalness: 0.25, emissive: '#550018' }),
       lootGlow: new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
       magnetRing: new THREE.MeshBasicMaterial({ color: '#ff4d6d', transparent: true, opacity: 0.55 }),
+      freezeRing: new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.6 }),
+      ghostMat: new THREE.MeshPhysicalMaterial({ color: '#b8f2ff', emissive: '#00b4d8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.45 }),
       boostGlow: new THREE.MeshBasicMaterial({ color: '#ffcf33', transparent: true, opacity: 0.24 }),
       speedGlow: new THREE.MeshBasicMaterial({ color: '#3a86ff', transparent: true, opacity: 0.26 })
     };
@@ -203,7 +211,51 @@ window.GameRenderer3D = class GameRenderer3D {
     return m;
   }
 
-  buildHexTexture() {
+  setTheme(themeId) {
+    if (this.themeId === themeId) return;
+    this.themeId = themeId;
+    localStorage.setItem('wormate_theme', themeId);
+    this.builtTheme = null; // triggers clean rebuild on next frame
+  }
+
+  getThemeConfig(themeId) {
+    if (themeId === 'neon') {
+      return {
+        sky: '#0c0f24',
+        outer: '#26081c',
+        bg: '#111530',
+        hexA: '#151a3a',
+        hexB: '#1c224a',
+        hexStroke: 'rgba(0, 245, 212, 0.34)',
+        beacons: ['#00f5d4', '#ff006e', '#8338ec', '#3a86ff', '#ffbe0b'],
+        sunIntensity: 0.72
+      };
+    }
+    if (themeId === 'ice') {
+      return {
+        sky: '#d6effc',
+        outer: '#9cc4dc',
+        bg: '#e2f5ff',
+        hexA: '#d7f0fc',
+        hexB: '#eef9ff',
+        hexStroke: 'rgba(72, 169, 224, 0.32)',
+        beacons: ['#00b4d8', '#90e0ef', '#ffffff', '#48cae4', '#3a86ff'],
+        sunIntensity: 1.05
+      };
+    }
+    return {
+      sky: '#dff0ca',
+      outer: '#e6b8c2',
+      bg: '#e6f3d4',
+      hexA: '#e2f0cf',
+      hexB: '#f0f8e4',
+      hexStroke: 'rgba(130, 175, 100, 0.28)',
+      beacons: ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'],
+      sunIntensity: 0.95
+    };
+  }
+
+  buildHexTexture(themeCfg) {
     const r = 56;
     const w = r * 3;
     const h = Math.sqrt(3) * r;
@@ -212,7 +264,7 @@ window.GameRenderer3D = class GameRenderer3D {
     c.height = Math.ceil(h);
     const p = c.getContext('2d');
 
-    p.fillStyle = '#e6f3d4';
+    p.fillStyle = themeCfg.bg;
     p.fillRect(0, 0, c.width, c.height);
 
     const drawHex = (cx, cy, fill) => {
@@ -228,15 +280,15 @@ window.GameRenderer3D = class GameRenderer3D {
       p.fillStyle = fill;
       p.fill();
       p.lineWidth = 2.5;
-      p.strokeStyle = 'rgba(130, 175, 100, 0.28)';
+      p.strokeStyle = themeCfg.hexStroke;
       p.stroke();
     };
 
-    drawHex(0, 0, '#e2f0cf');
-    drawHex(w, 0, '#e2f0cf');
-    drawHex(0, h, '#e2f0cf');
-    drawHex(w, h, '#e2f0cf');
-    drawHex(w / 2, h / 2, '#f0f8e4');
+    drawHex(0, 0, themeCfg.hexA);
+    drawHex(w, 0, themeCfg.hexA);
+    drawHex(0, h, themeCfg.hexA);
+    drawHex(w, h, themeCfg.hexA);
+    drawHex(w / 2, h / 2, themeCfg.hexB);
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -264,73 +316,136 @@ window.GameRenderer3D = class GameRenderer3D {
     return tex;
   }
 
-  ensureArena(worldRadius) {
-    if (this.builtWorldRadius === worldRadius && this.arenaGroup) return;
-    if (this.arenaGroup) this.scene.remove(this.arenaGroup);
+  createGoldenCakeMesh() {
+    const g = new THREE.Group();
+    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(38, 40, 22, 24), this.commonMat.gold);
+    tier1.position.y = 11;
+    tier1.castShadow = true;
+    g.add(tier1);
 
-    this.builtWorldRadius = worldRadius;
-    this.arenaGroup = new THREE.Group();
+    const cream1 = new THREE.Mesh(new THREE.TorusGeometry(38, 3.5, 8, 24), this.commonMat.whiteGloss);
+    cream1.rotation.x = Math.PI / 2;
+    cream1.position.y = 22;
+    g.add(cream1);
 
-    // Outer danger floor
-    const outerGeo = new THREE.PlaneGeometry(worldRadius * 4.5, worldRadius * 4.5);
-    const outerMat = new THREE.MeshStandardMaterial({ color: '#e6b8c2', roughness: 0.92 });
-    const outerMesh = new THREE.Mesh(outerGeo, outerMat);
-    outerMesh.rotation.x = -Math.PI / 2;
-    outerMesh.position.y = -3;
-    this.arenaGroup.add(outerMesh);
+    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(26, 28, 18, 24), this.commonMat.gold);
+    tier2.position.y = 31;
+    tier2.castShadow = true;
+    g.add(tier2);
 
-    // Main circular hex meadow floor
-    const floorGeo = new THREE.CircleGeometry(worldRadius, 96);
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: this.buildHexTexture(),
-      roughness: 0.82,
-      metalness: 0.02
-    });
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.receiveShadow = true;
-    this.arenaGroup.add(floorMesh);
+    const cream2 = new THREE.Mesh(new THREE.TorusGeometry(26, 3, 8, 24), this.commonMat.whiteGloss);
+    cream2.rotation.x = Math.PI / 2;
+    cream2.position.y = 40;
+    g.add(cream2);
 
-    // 3D candy striped arena barrier torus
-    this.borderTex = this.buildStripedBorderTexture();
-    const wallGeo = new THREE.TorusGeometry(worldRadius, 18, 16, 120);
-    const wallMat = new THREE.MeshStandardMaterial({
-      map: this.borderTex,
-      roughness: 0.35,
-      metalness: 0.08
-    });
-    const wallMesh = new THREE.Mesh(wallGeo, wallMat);
-    wallMesh.rotation.x = Math.PI / 2;
-    wallMesh.position.y = 14;
-    wallMesh.castShadow = true;
-    wallMesh.receiveShadow = true;
-    this.arenaGroup.add(wallMesh);
-
-    // Decorative 3D glowing candy beacons spaced around the arena rim
-    const beaconColors = ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'];
-    const beaconCount = 24;
-    for (let i = 0; i < beaconCount; i++) {
-      const a = (i / beaconCount) * Math.PI * 2;
-      const bx = Math.cos(a) * (worldRadius + 46);
-      const bz = Math.sin(a) * (worldRadius + 46);
-      const pillar = new THREE.Mesh(this.geo.rimPillar, this.commonMat.whiteGloss);
-      pillar.position.set(bx, 45, bz);
-      pillar.castShadow = true;
-      this.arenaGroup.add(pillar);
-
-      const orbColor = beaconColors[i % beaconColors.length];
-      const orbMat = new THREE.MeshStandardMaterial({
-        color: orbColor,
-        emissive: orbColor,
-        emissiveIntensity: 0.45,
-        roughness: 0.18
-      });
-      const orb = new THREE.Mesh(this.geo.rimOrb, orbMat);
-      orb.position.set(bx, 102, bz);
-      this.arenaGroup.add(orb);
+    // 3 glowing birthday candles
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const cx = Math.cos(a) * 11;
+      const cz = Math.sin(a) * 11;
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 14, 8), this.commonMat.whiteGloss);
+      candle.position.set(cx, 47, cz);
+      g.add(candle);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(3.2, 8, 8), this.commonMat.flameMat);
+      flame.position.set(cx, 57, cz);
+      g.add(flame);
     }
 
-    this.scene.add(this.arenaGroup);
+    // Golden floor halo
+    const halo = new THREE.Mesh(new THREE.RingGeometry(48, 66, 32), this.commonMat.lootGlow);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 2;
+    g.add(halo);
+    g.visible = false;
+    this.scene.add(g);
+    return g;
+  }
+
+  ensureArena(worldRadius) {
+    if (this.builtTheme !== this.themeId || !this.arenaGroup) {
+      if (this.arenaGroup) this.scene.remove(this.arenaGroup);
+      this.builtTheme = this.themeId;
+
+      const cfg = this.getThemeConfig(this.themeId);
+      this.scene.background = new THREE.Color(cfg.sky);
+      this.scene.fog = new THREE.Fog(cfg.sky, 1600, 3500);
+      this.sun.intensity = cfg.sunIntensity;
+
+      this.arenaGroup = new THREE.Group();
+
+      // Outer danger floor
+      const outerGeo = new THREE.PlaneGeometry(this.BASE_RADIUS * 4.5, this.BASE_RADIUS * 4.5);
+      const outerMat = new THREE.MeshStandardMaterial({ color: cfg.outer, roughness: 0.92 });
+      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      outerMesh.rotation.x = -Math.PI / 2;
+      outerMesh.position.y = -3;
+      this.arenaGroup.add(outerMesh);
+
+      // Scalable arena ring container (scales smoothly in Battle Royale!)
+      this.scalableArena = new THREE.Group();
+
+      const floorGeo = new THREE.CircleGeometry(this.BASE_RADIUS, 96);
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: this.buildHexTexture(cfg),
+        roughness: this.themeId === 'ice' ? 0.35 : 0.8,
+        metalness: this.themeId === 'ice' ? 0.15 : 0.04
+      });
+      this.floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      this.floorMesh.rotation.x = -Math.PI / 2;
+      this.floorMesh.receiveShadow = true;
+      this.scalableArena.add(this.floorMesh);
+
+      this.borderTex = this.buildStripedBorderTexture();
+      const wallGeo = new THREE.TorusGeometry(this.BASE_RADIUS, 18, 16, 120);
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: this.borderTex,
+        emissive: this.themeId === 'neon' ? '#ff0055' : '#000000',
+        emissiveIntensity: this.themeId === 'neon' ? 0.45 : 0,
+        roughness: 0.35,
+        metalness: 0.08
+      });
+      this.wallMesh = new THREE.Mesh(wallGeo, wallMat);
+      this.wallMesh.rotation.x = Math.PI / 2;
+      this.wallMesh.position.y = 14;
+      this.wallMesh.castShadow = true;
+      this.wallMesh.receiveShadow = true;
+      this.scalableArena.add(this.wallMesh);
+
+      const beaconCount = 24;
+      for (let i = 0; i < beaconCount; i++) {
+        const a = (i / beaconCount) * Math.PI * 2;
+        const bx = Math.cos(a) * (this.BASE_RADIUS + 46);
+        const bz = Math.sin(a) * (this.BASE_RADIUS + 46);
+        const pillar = new THREE.Mesh(this.geo.rimPillar, this.commonMat.whiteGloss);
+        pillar.position.set(bx, 45, bz);
+        pillar.castShadow = true;
+        this.scalableArena.add(pillar);
+
+        const orbColor = cfg.beacons[i % cfg.beacons.length];
+        const orbMat = new THREE.MeshStandardMaterial({
+          color: orbColor,
+          emissive: orbColor,
+          emissiveIntensity: this.themeId === 'neon' ? 0.95 : 0.45,
+          roughness: 0.18
+        });
+        const orb = new THREE.Mesh(this.geo.rimOrb, orbMat);
+        orb.position.set(bx, 102, bz);
+        this.scalableArena.add(orb);
+      }
+
+      this.arenaGroup.add(this.scalableArena);
+      this.scene.add(this.arenaGroup);
+
+      if (!this.goldenCakeMesh) {
+        this.goldenCakeMesh = this.createGoldenCakeMesh();
+      }
+    }
+
+    // Smoothly scale arena floor & wall for Battle Royale shrinking!
+    if (this.scalableArena) {
+      const scale = Math.max(0.12, worldRadius / this.BASE_RADIUS);
+      this.scalableArena.scale.set(scale, 1, scale);
+    }
   }
 
   createSweetMesh(f) {
@@ -651,8 +766,14 @@ window.GameRenderer3D = class GameRenderer3D {
     magnetRing.visible = false;
     group.add(magnetRing);
 
+    // Freeze 3D frost ring (toggled visible when freeze active)
+    const freezeRing = new THREE.Mesh(this.geo.magnetRing, this.commonMat.freezeRing);
+    freezeRing.rotation.x = Math.PI / 2;
+    freezeRing.visible = false;
+    group.add(freezeRing);
+
     this.scene.add(group);
-    return { group, segMeshes, headExtras, eyes, brows, animParts, boostFlame, crown, magnetRing, skinId: worm.skin };
+    return { group, segMeshes, headExtras, eyes, brows, animParts, boostFlame, crown, magnetRing, freezeRing, skinId: worm.skin };
   }
 
   syncWormObject(worm, prevWorm, interpT, now) {
@@ -737,6 +858,7 @@ window.GameRenderer3D = class GameRenderer3D {
       const mesh = obj.segMeshes[i];
       mesh.position.set(x, r * 0.92 + waveY, z);
       mesh.scale.set(r, r * 0.94, r);
+      mesh.material = worm.ghost ? this.commonMat.ghostMat : this.getSkinMaterial(skin, i);
 
       if (i === count - 2) { prevTailX = x; prevTailZ = z; }
       if (i === count - 1) { tailX = x; tailZ = z; }
@@ -805,7 +927,16 @@ window.GameRenderer3D = class GameRenderer3D {
       obj.magnetRing.rotation.z = now * 0.003;
     }
 
-    return { headX, headY: radius * 2.0, headZ, tailX, tailZ };
+    // Freeze 3D frost aura
+    obj.freezeRing.visible = Boolean(worm.freeze);
+    if (worm.freeze) {
+      const fR = 360 * (0.94 + Math.sin(now * 0.009) * 0.06);
+      obj.freezeRing.position.set(headX, 5, headZ);
+      obj.freezeRing.scale.setScalar(fR);
+      obj.freezeRing.rotation.z = -now * 0.0025;
+    }
+
+    return { headX, headY: radius * 2.0, headZ, tailX, tailZ, emote: worm.emote };
   }
 
   spawnParticles(x, y, color, count = 6, speedMax = 140) {
@@ -939,6 +1070,21 @@ window.GameRenderer3D = class GameRenderer3D {
         }
       }
 
+      // 2b. Golden Cake Boss Event
+      if (this.goldenCakeMesh) {
+        if (state.goldenCake) {
+          this.goldenCakeMesh.visible = true;
+          this.goldenCakeMesh.position.set(
+            state.goldenCake.x,
+            4 + Math.sin(now * 0.004) * 5,
+            state.goldenCake.y
+          );
+          this.goldenCakeMesh.rotation.y = now * 0.0014;
+        } else {
+          this.goldenCakeMesh.visible = false;
+        }
+      }
+
       // 3. Sync Worms & collect screen labels
       const activeWormIds = new Set();
       const labels = [];
@@ -952,6 +1098,7 @@ window.GameRenderer3D = class GameRenderer3D {
           labels.push({
             name: w.name,
             isMe: w.id === myWormId,
+            emote: info.emote,
             x: info.headX,
             y: info.headY,
             z: info.headZ
@@ -1002,17 +1149,33 @@ window.GameRenderer3D = class GameRenderer3D {
       // Render Three.js WebGL scene
       this.renderer.render(this.scene, this.camera);
 
-      // Draw crisp 2D projected worm name tags on overlay
-      octx.font = '800 13px Nunito, sans-serif';
+      // Draw crisp 2D projected worm name tags & emote bubbles on overlay
       octx.textAlign = 'center';
       octx.lineWidth = 4;
       octx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       for (const lb of labels) {
         const scr = this.projectToScreen(lb.x, lb.y + 18, lb.z);
         if (!scr.visible) continue;
+        octx.font = '800 13px Nunito, sans-serif';
         octx.strokeText(lb.name, scr.x, scr.y - 8);
-        octx.fillStyle = lb.isMe ? '#157a36' : '#293b25';
+        octx.fillStyle = lb.isMe ? '#157a36' : (this.themeId === 'neon' ? '#ffffff' : '#293b25');
         octx.fillText(lb.name, scr.x, scr.y - 8);
+
+        if (lb.emote) {
+          octx.font = '26px sans-serif';
+          octx.fillText(lb.emote, scr.x, scr.y - 32);
+        }
+      }
+
+      // Golden Cake floating callout
+      if (state.goldenCake) {
+        const scr = this.projectToScreen(state.goldenCake.x, 82, state.goldenCake.y);
+        if (scr.visible) {
+          octx.font = '700 16px Fredoka, sans-serif';
+          octx.strokeText('🎂 +150', scr.x, scr.y);
+          octx.fillStyle = '#ffbe0b';
+          octx.fillText('🎂 +150', scr.x, scr.y);
+        }
       }
 
       // Draw projected power-up icons above floating flasks for instant clarity
@@ -1020,7 +1183,7 @@ window.GameRenderer3D = class GameRenderer3D {
       for (const p of state.powerups) {
         const scr = this.projectToScreen(p[1], 56, p[2]);
         if (!scr.visible) continue;
-        const icon = p[3] === 'magnet' ? '🧲' : p[3] === 'x2' ? '⭐x2' : p[3] === 'speed' ? '⚡' : '🔭';
+        const icon = p[3] === 'magnet' ? '🧲' : p[3] === 'x2' ? '⭐x2' : p[3] === 'speed' ? '⚡' : p[3] === 'radar' ? '🔭' : p[3] === 'ghost' ? '👻' : '❄️';
         octx.strokeText(icon, scr.x, scr.y);
         octx.fillStyle = '#ffffff';
         octx.fillText(icon, scr.x, scr.y);

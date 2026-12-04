@@ -116,6 +116,56 @@ window.WORM_SKINS = [
       return palette[Math.floor(i / 2) % palette.length];
     },
     emissiveAt() { return '#000000'; }
+  },
+  // Legendary Shop Skins (unlocked with coins!)
+  {
+    id: 'gold_emperor',
+    label: '👑 Zelta Imperators',
+    accessory: 'latvia',
+    price: 150,
+    roughness: 0.14,
+    metalness: 0.85,
+    colorAt(i) {
+      return i % 3 === 0 ? '#fff0a6' : '#ffbe0b';
+    },
+    emissiveAt(i) { return i % 3 === 0 ? '#4d3600' : '#261800'; }
+  },
+  {
+    id: 'diamond_king',
+    label: '💎 Dimanta Karalis',
+    accessory: 'unicorn',
+    price: 250,
+    roughness: 0.08,
+    metalness: 0.72,
+    colorAt(i) {
+      return i % 2 === 0 ? '#90e0ef' : '#00b4d8';
+    },
+    emissiveAt(i) { return i % 2 === 0 ? '#004e64' : '#002a3d'; }
+  },
+  {
+    id: 'lightning',
+    label: '⚡ Zibens Dievs',
+    accessory: 'dragon',
+    price: 350,
+    roughness: 0.14,
+    metalness: 0.62,
+    colorAt(i) {
+      return i % 3 === 0 ? '#ffee32' : '#0077b6';
+    },
+    emissiveAt(i) { return i % 3 === 0 ? '#9e8800' : '#001d3d'; }
+  },
+  {
+    id: 'cosmic_boss',
+    label: '👾 Kosmosa Boss',
+    accessory: 'galaxy',
+    price: 500,
+    roughness: 0.12,
+    metalness: 0.78,
+    colorAt(i) {
+      const palette = ['#ff006e', '#8338ec', '#00f5d4', '#3a0ca3'];
+      return palette[i % palette.length];
+    },
+    emissiveAt(i) { return i % 2 === 0 ? '#4a0033' : '#003545'; }
   }
 ];
 

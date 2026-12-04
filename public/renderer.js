@@ -4,7 +4,9 @@ window.GameRenderer = (() => {
     magnet: { label: '🧲 Magnēts', color: '#ff4d6d', max: 14 },
     x2: { label: '⭐ x2 Punkti', color: '#ff9f1c', max: 15 },
     speed: { label: '⚡ Turbo', color: '#3a86ff', max: 10 },
-    radar: { label: '🔭 Radars', color: '#8338ec', max: 14 }
+    radar: { label: '🔭 Radars', color: '#8338ec', max: 14 },
+    ghost: { label: '👻 Spoks', color: '#00d2d3', max: 6 },
+    freeze: { label: '❄️ Ledus', color: '#4cc9f0', max: 6 }
   };
 
   // Pre-rendered hexagonal honeycomb pattern for buttery 60+ FPS background
@@ -423,7 +425,7 @@ window.GameRenderer = (() => {
     ctx.stroke();
 
     // Crisp icon inside bottle
-    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : '🔭';
+    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '🔭' : type === 'ghost' ? '👻' : '❄️';
     ctx.fillStyle = meta.color;
     ctx.font = type === 'x2' ? '700 16px Fredoka, sans-serif' : '17px sans-serif';
     ctx.textAlign = 'center';
@@ -690,6 +692,19 @@ window.GameRenderer = (() => {
       minimapCtx.arc(px, py, 2.6, 0, Math.PI * 2);
       minimapCtx.fillStyle = '#8338ec';
       minimapCtx.fill();
+    }
+
+    // Golden Cake boss marker
+    if (state.goldenCake) {
+      const gx = cx + (state.goldenCake.x / worldRadius) * r;
+      const gy = cy + (state.goldenCake.y / worldRadius) * r;
+      minimapCtx.beginPath();
+      minimapCtx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+      minimapCtx.fillStyle = '#ffbe0b';
+      minimapCtx.fill();
+      minimapCtx.lineWidth = 2;
+      minimapCtx.strokeStyle = '#ffffff';
+      minimapCtx.stroke();
     }
 
     // Worms

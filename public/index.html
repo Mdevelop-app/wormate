@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Wormate.io — Saldumu Arēna</title>
+  <title>Wormate.io 3D Pro — Saldumu Arēna</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -14,57 +14,97 @@
   <canvas id="overlayCanvas"></canvas>
   <canvas id="gameCanvas" class="hidden"></canvas>
 
-  <!-- Top-left controls: Sound toggle + 3D/2D toggle + Multiplayer/Local status badge -->
+  <!-- Top-left controls: SFX, Music, 3D/2D, Connection Mode, Coins -->
   <div class="top-left-bar">
-    <button id="soundToggle" class="icon-btn" title="Ieslēgt / izslēgt skaņu">🔊</button>
-    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 3D / 2D grafiku">3D</button>
+    <button id="soundToggle" class="icon-btn" title="Skaņas efekti">🔊</button>
+    <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
+    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 3D / 2D">3D</button>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
+    <div id="coinsBadge" class="coins-badge">🪙 80</div>
   </div>
 
-  <!-- Live Kill Feed -->
+  <!-- Live Kill Feed & Event Banner -->
+  <div id="eventBanner" class="event-banner hidden"></div>
   <div id="killFeed" class="kill-feed"></div>
 
   <!-- Start Menu Overlay -->
   <div id="menuOverlay" class="overlay">
-    <div class="menu-card">
-      <div class="logo-wrap">
-        <h1 class="logo">
-          <span class="l1">W</span><span class="l2">O</span><span class="l3">R</span><span class="l4">M</span><span class="l5">A</span><span class="l6">T</span><span class="l7">E</span><span class="l8">.io</span>
-        </h1>
-        <p class="subtitle">Ēd saldumus, audz liels un pārspēj visus!</p>
-      </div>
-
-      <div class="skin-preview-box">
-        <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">◀</button>
-        <div class="skin-canvas-wrap">
-          <canvas id="skinPreviewCanvas" width="240" height="84"></canvas>
-          <div id="skinNameLabel" class="skin-name">Varavīksne</div>
+    <div class="menu-layout">
+      <div class="menu-card">
+        <div class="logo-wrap">
+          <h1 class="logo">
+            <span class="l1">W</span><span class="l2">O</span><span class="l3">R</span><span class="l4">M</span><span class="l5">A</span><span class="l6">T</span><span class="l7">E</span><span class="l8"> 3D</span>
+          </h1>
+          <div id="recordsStrip" class="records-strip">🏆 Rekords: 0 • 📏 0 • ⚔️ 0</div>
         </div>
-        <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">▶</button>
+
+        <!-- Skin Selector + Shop Unlock -->
+        <div class="skin-preview-box">
+          <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">◀</button>
+          <div class="skin-canvas-wrap">
+            <canvas id="skinPreviewCanvas" width="220" height="76"></canvas>
+            <div id="skinNameLabel" class="skin-name">🦄 Vienradzis</div>
+          </div>
+          <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">▶</button>
+        </div>
+
+        <button id="unlockSkinBtn" class="unlock-btn hidden">🔒 Atbloķēt par 150 🪙</button>
+
+        <!-- Nickname & Private Room Code -->
+        <div class="input-row">
+          <input
+            id="nicknameInput"
+            type="text"
+            maxlength="16"
+            placeholder="Tavs vārds..."
+            autocomplete="off"
+          />
+          <input
+            id="roomInput"
+            type="text"
+            maxlength="10"
+            placeholder="Istaba (PUBLIC)"
+            title="Ievadi vienādu kodu ar draugiem privātai istabai"
+            autocomplete="off"
+          />
+        </div>
+
+        <!-- Mode & Biome selectors -->
+        <div class="selector-row">
+          <div class="seg-group" id="modeSelector">
+            <button class="seg-btn active" data-mode="classic">🍬 Klasiskais</button>
+            <button class="seg-btn" data-mode="royale">🔥 Battle Royale</button>
+          </div>
+        </div>
+
+        <div class="selector-row">
+          <div class="seg-group" id="themeSelector">
+            <button class="seg-btn active" data-theme="meadow">🌿 Pļava</button>
+            <button class="seg-btn" data-theme="neon">🌃 Neona nakts</button>
+            <button class="seg-btn" data-theme="ice">❄️ Ledus</button>
+          </div>
+        </div>
+
+        <button id="playBtn" class="play-btn">SPĒLĒT!</button>
+
+        <div class="controls-hint">
+          <span>🖱️ Pele — stūrē • ⚡ Klikšķis / Space — paātrinājums • 1–4 — emocijas</span>
+        </div>
+
+        <div class="potion-legend">
+          <span class="pill magnet">🧲 Magnēts</span>
+          <span class="pill x2">⭐ x2</span>
+          <span class="pill speed">⚡ Turbo</span>
+          <span class="pill radar">🔭 Radars</span>
+          <span class="pill ghost">👻 Spoks</span>
+          <span class="pill freeze">❄️ Ledus</span>
+        </div>
       </div>
 
-      <div class="input-group">
-        <input
-          id="nicknameInput"
-          type="text"
-          maxlength="16"
-          placeholder="Ievadi savu vārdu..."
-          autocomplete="off"
-        />
-      </div>
-
-      <button id="playBtn" class="play-btn">SPĒLĒT!</button>
-
-      <div class="controls-hint">
-        <span>🖱️ Peles kursors — stūrēšana</span>
-        <span>⚡ Kreisais klikšķis / Space — paātrinājums</span>
-      </div>
-
-      <div class="potion-legend">
-        <span class="pill magnet">🧲 Magnēts</span>
-        <span class="pill x2">⭐ x2 Punkti</span>
-        <span class="pill speed">⚡ Turbo</span>
-        <span class="pill radar">🔭 Radars</span>
+      <!-- Daily Missions Side Card -->
+      <div class="missions-card">
+        <div class="missions-title">🎯 Dienas misijas</div>
+        <div id="missionsList" class="missions-list"></div>
       </div>
     </div>
   </div>
@@ -74,6 +114,7 @@
     <div class="menu-card gameover-card">
       <h2 class="gameover-title">Spēle beigusies!</h2>
       <p id="killedByText" class="killed-by">Tevi pieveica: —</p>
+      <div id="coinsEarnedPill" class="coins-earned">+15 🪙 nopelnītas!</div>
 
       <div class="stats-grid">
         <div class="stat-box">
@@ -95,7 +136,7 @@
       </div>
 
       <button id="respawnBtn" class="play-btn">SPĒLĒT VĒLREIZ</button>
-      <button id="backToMenuBtn" class="secondary-btn">Mainīt skinu</button>
+      <button id="backToMenuBtn" class="secondary-btn">Izvēlne / Veikals</button>
     </div>
   </div>
 
@@ -103,8 +144,16 @@
   <div id="hud" class="hidden">
     <!-- Leaderboard -->
     <div class="leaderboard-panel">
-      <div class="lb-title">🏆 Līderi</div>
+      <div id="lbTitle" class="lb-title">🏆 Līderi</div>
       <ol id="leaderboardList" class="lb-list"></ol>
+    </div>
+
+    <!-- Bottom Center Emotes -->
+    <div class="emotes-bar">
+      <button class="emote-btn" data-emote="😎" title="Taustiņš 1"><span>1</span>😎</button>
+      <button class="emote-btn" data-emote="😂" title="Taustiņš 2"><span>2</span>😂</button>
+      <button class="emote-btn" data-emote="🔥" title="Taustiņš 3"><span>3</span>🔥</button>
+      <button class="emote-btn" data-emote="💀" title="Taustiņš 4"><span>4</span>💀</button>
     </div>
 
     <!-- Bottom Left Score & Powerups -->
@@ -139,6 +188,8 @@
   <div id="connBanner" class="conn-banner hidden">Savienojas ar serveri...</div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="progression.js"></script>
   <script src="skins.js"></script>
   <script src="renderer.js"></script>
   <script src="renderer3d.js"></script>

@@ -5,24 +5,18 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const WORLD_RADIUS = 2600;
+const BASE_WORLD_RADIUS = 2600;
+const BR_MIN_RADIUS = 440;
 const TICK_RATE = 30;
 const DT = 1 / TICK_RATE;
-const TARGET_FOOD_COUNT = 680;
-const TARGET_POWERUP_COUNT = 12;
+const TARGET_FOOD_COUNT = 640;
+const TARGET_POWERUP_COUNT = 13;
 const MIN_TOTAL_WORMS = 16;
 
 const SKIN_IDS = [
-  'rainbow',
-  'dragon',
-  'cyber',
-  'latvia',
-  'bumblebee',
-  'watermelon',
-  'candycane',
-  'galaxy',
-  'magma',
-  'berry'
+  'rainbow', 'dragon', 'cyber', 'latvia', 'bumblebee',
+  'magma', 'galaxy', 'watermelon', 'candycane', 'berry',
+  'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
 ];
 
 const BOT_NAMES = [
@@ -44,12 +38,14 @@ const FOOD_TYPES = [
 ];
 const FOOD_WEIGHT_TOTAL = FOOD_TYPES.reduce((s, f) => s + f.weight, 0);
 
-const POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar'];
+const POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze'];
 const POWERUP_DURATIONS = {
   magnet: 14,
   x2: 15,
   speed: 10,
-  radar: 14
+  radar: 14,
+  ghost: 6,
+  freeze: 6
 };
 
 const CANDY_COLORS = [
@@ -57,24 +53,18 @@ const CANDY_COLORS = [
   '#ffbe0b', '#fb5607', '#ff006e', '#06d6a0', '#ff70a6'
 ];
 
+const ALLOWED_EMOTES = ['😎', '😂', '🔥', '💀'];
+
 let nextId = 1;
-const worms = new Map();
-const foods = new Map();
-const powerups = new Map();
-const clients = new Map(); // ws -> { id, wormId, viewRadius }
-let tickEvents = []; // per-tick bursts & kill feed events
+const rooms = new Map(); // roomKey -> Room
+const clients = new Map(); // ws -> { id, roomKey, wormId }
 
-function rand(min, max) {
-  return Math.random() * (max - min) + min;
-}
-
-function randInt(min, max) {
-  return Math.floor(rand(min, max + 1));
-}
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
 
 function randomPointInCircle(maxRadius) {
   const angle = Math.random() * Math.PI * 2;
-  const r = Math.sqrt(Math.random()) * maxRadius;
+  const r = Math.sqrt(Math.random()) * Math.max(80, maxRadius);
   return { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
 }
 
@@ -103,643 +93,720 @@ function pickFoodType(highValueOnly = false) {
   return FOOD_TYPES[0];
 }
 
-function spawnFood(x, y, forcedType = null, isLoot = false) {
-  const pos = (x !== undefined && y !== undefined)
-    ? { x, y }
-    : randomPointInCircle(WORLD_RADIUS - 80);
-
-  // Clamp inside arena
-  const dist = Math.hypot(pos.x, pos.y);
-  if (dist > WORLD_RADIUS - 50) {
-    const scale = (WORLD_RADIUS - 50) / dist;
-    pos.x *= scale;
-    pos.y *= scale;
-  }
-
-  const ft = forcedType
-    ? FOOD_TYPES.find(f => f.type === forcedType) || pickFoodType()
-    : pickFoodType(isLoot);
-
-  const id = nextId++;
-  const food = {
-    id,
-    x: pos.x,
-    y: pos.y,
-    type: ft.type,
-    value: isLoot ? Math.round(ft.value * 1.4) : ft.value,
-    radius: ft.radius,
-    color: CANDY_COLORS[Math.floor(Math.random() * CANDY_COLORS.length)],
-    rot: rand(0, Math.PI * 2),
-    loot: isLoot,
-    phase: rand(0, Math.PI * 2)
-  };
-  foods.set(id, food);
-  return food;
-}
-
-function spawnPowerup() {
-  const pos = randomPointInCircle(WORLD_RADIUS - 260);
-  const id = nextId++;
-  const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
-  const p = {
-    id,
-    x: pos.x,
-    y: pos.y,
-    type,
-    radius: 22,
-    phase: rand(0, Math.PI * 2)
-  };
-  powerups.set(id, p);
-  return p;
-}
-
 function getWormRadius(score) {
-  // Starts sleek (12) and visibly thickens into a giant boss worm (up to 46)
   return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48);
 }
 
 function getTargetSegments(score) {
-  // Starts at 12 segments and visibly stretches up to 380 segments as you eat
   return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42));
 }
 
-function createWorm({ name, skin, isBot = false, ws = null }) {
-  const id = nextId++;
-  // Find a relatively safe spawn point away from other worms' heads
-  let spawnPos = randomPointInCircle(WORLD_RADIUS * 0.72);
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const candidate = randomPointInCircle(WORLD_RADIUS * 0.75);
-    let safe = true;
-    for (const other of worms.values()) {
-      const d = Math.hypot(candidate.x - other.x, candidate.y - other.y);
-      if (d < 340) {
-        safe = false;
-        break;
-      }
-    }
-    if (safe) {
-      spawnPos = candidate;
-      break;
-    }
+class GameRoom {
+  constructor(code, mode = 'classic') {
+    this.code = code;
+    this.mode = mode === 'royale' ? 'royale' : 'classic';
+    this.worldRadius = BASE_WORLD_RADIUS;
+    this.worms = new Map();
+    this.foods = new Map();
+    this.powerups = new Map();
+    this.clients = new Set(); // ws set
+    this.tickEvents = [];
+
+    // Golden Cake boss event
+    this.goldenCake = null;
+    this.goldenCakeTimer = 28;
+
+    // Battle Royale state
+    this.brResetTimer = 0;
+    this.brWinner = null;
+
+    this.seedWorld();
   }
 
-  const angle = rand(-Math.PI, Math.PI);
-  const startScore = isBot ? randInt(25, 260) : 20;
-  const radius = getWormRadius(startScore);
-  const segCount = getTargetSegments(startScore);
-  const spacing = radius * 0.42;
+  seedWorld() {
+    this.worldRadius = BASE_WORLD_RADIUS;
+    this.worms.clear();
+    this.foods.clear();
+    this.powerups.clear();
+    this.goldenCake = null;
+    this.goldenCakeTimer = 28;
+    this.brResetTimer = 0;
+    this.brWinner = null;
 
-  const segments = [];
-  for (let i = 0; i < segCount; i++) {
-    segments.push({
-      x: spawnPos.x - Math.cos(angle) * spacing * i,
-      y: spawnPos.y - Math.sin(angle) * spacing * i
-    });
+    for (let i = 0; i < TARGET_FOOD_COUNT; i++) this.spawnFood();
+    for (let i = 0; i < TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
+    for (let i = 0; i < MIN_TOTAL_WORMS; i++) this.spawnBot();
   }
 
-  const worm = {
-    id,
-    name: (name || 'Tārpiņš').slice(0, 16),
-    skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * SKIN_IDS.length)],
-    isBot,
-    ws,
-    x: spawnPos.x,
-    y: spawnPos.y,
-    angle,
-    targetAngle: angle,
-    score: startScore,
-    radius,
-    boosting: false,
-    boostDropTimer: 0,
-    kills: 0,
-    spawnTime: Date.now(),
-    invulnTimer: 2.5,
-    effects: {
-      magnet: 0,
-      x2: 0,
-      speed: 0,
-      radar: 0
-    },
-    segments,
-    // Bot AI state
-    aiTimer: 0,
-    aiWanderAngle: angle,
-    aiPersonality: Math.random() // 0..1 cautious to greedy
-  };
+  spawnFood(x, y, forcedType = null, isLoot = false) {
+    const maxR = Math.max(120, this.worldRadius - 80);
+    const pos = (x !== undefined && y !== undefined) ? { x, y } : randomPointInCircle(maxR);
+    const dist = Math.hypot(pos.x, pos.y);
+    if (dist > maxR) {
+      const scale = maxR / dist;
+      pos.x *= scale;
+      pos.y *= scale;
+    }
 
-  worms.set(id, worm);
-  return worm;
-}
+    const ft = forcedType
+      ? FOOD_TYPES.find(f => f.type === forcedType) || pickFoodType()
+      : pickFoodType(isLoot);
 
-function spawnBot() {
-  const usedNames = new Set([...worms.values()].map(w => w.name));
-  const available = BOT_NAMES.filter(n => !usedNames.has(n));
-  const name = available.length > 0
-    ? available[Math.floor(Math.random() * available.length)]
-    : `Bots #${randInt(10, 99)}`;
-  const skin = SKIN_IDS[Math.floor(Math.random() * SKIN_IDS.length)];
-  return createWorm({ name, skin, isBot: true });
-}
-
-function updateBotAI(worm) {
-  worm.aiTimer -= DT;
-
-  // 1. Wall avoidance (highest priority)
-  const distFromCenter = Math.hypot(worm.x, worm.y);
-  if (distFromCenter > WORLD_RADIUS - 320) {
-    const toCenter = Math.atan2(-worm.y, -worm.x);
-    worm.targetAngle = toCenter;
-    worm.boosting = false;
-    return;
+    const id = nextId++;
+    const food = {
+      id,
+      x: pos.x,
+      y: pos.y,
+      type: ft.type,
+      value: isLoot ? Math.round(ft.value * 1.4) : ft.value,
+      radius: ft.radius,
+      color: CANDY_COLORS[Math.floor(Math.random() * CANDY_COLORS.length)],
+      loot: isLoot
+    };
+    this.foods.set(id, food);
+    return food;
   }
 
-  // 2. Danger avoidance: check other worms' segments ahead
-  let avoidX = 0;
-  let avoidY = 0;
-  let dangerLevel = 0;
-  const lookAhead = 190 + worm.radius * 3.2;
-
-  for (const other of worms.values()) {
-    if (other.id === worm.id) continue;
-    // Quick bounding check with head first, then sample segments
-    const step = other.segments.length > 50 ? 2 : 1;
-    for (let i = 0; i < other.segments.length; i += step) {
-      const seg = other.segments[i];
-      const dx = seg.x - worm.x;
-      const dy = seg.y - worm.y;
-      const distSq = dx * dx + dy * dy;
-      if (distSq < lookAhead * lookAhead) {
-        const dist = Math.sqrt(distSq) || 1;
-        const angleToSeg = Math.atan2(dy, dx);
-        const relAngle = Math.abs(normalizeAngle(angleToSeg - worm.angle));
-        if (relAngle < Math.PI * 0.65 || dist < worm.radius + other.radius + 55) {
-          const weight = Math.pow((lookAhead - dist) / lookAhead, 2) * (i === 0 ? 1.4 : 1.0);
-          avoidX -= (dx / dist) * weight;
-          avoidY -= (dy / dist) * weight;
-          dangerLevel += weight;
-        }
-      }
-    }
+  spawnPowerup() {
+    const pos = randomPointInCircle(Math.max(160, this.worldRadius - 240));
+    const id = nextId++;
+    const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+    const p = { id, x: pos.x, y: pos.y, type, radius: 22 };
+    this.powerups.set(id, p);
+    return p;
   }
 
-  if (dangerLevel > 0.35) {
-    worm.targetAngle = Math.atan2(avoidY, avoidX);
-    worm.boosting = dangerLevel > 1.3 && worm.score > 45;
-    return;
-  }
-
-  // 3. Seek power-ups or high-value food
-  if (worm.aiTimer <= 0) {
-    worm.aiTimer = rand(0.18, 0.42);
-    let bestTarget = null;
-    let bestScore = -Infinity;
-
-    // Check powerups first
-    for (const p of powerups.values()) {
-      const d = Math.hypot(p.x - worm.x, p.y - worm.y);
-      if (d < 520) {
-        const val = 420 / (d + 40);
-        if (val > bestScore) {
-          bestScore = val;
-          bestTarget = { x: p.x, y: p.y, boost: d < 260 && worm.score > 60 };
-        }
-      }
-    }
-
-    // Check nearby foods
-    const searchRadius = 460;
-    for (const f of foods.values()) {
-      const dx = f.x - worm.x;
-      const dy = f.y - worm.y;
-      if (Math.abs(dx) > searchRadius || Math.abs(dy) > searchRadius) continue;
-      const d = Math.hypot(dx, dy);
-      if (d < searchRadius) {
-        const lootBonus = f.loot ? 3.2 : 1.0;
-        const val = (f.value * lootBonus * 18) / (d + 35);
-        if (val > bestScore) {
-          bestScore = val;
-          bestTarget = {
-            x: f.x,
-            y: f.y,
-            boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35
-          };
-        }
-      }
-    }
-
-    if (bestTarget) {
-      worm.targetAngle = Math.atan2(bestTarget.y - worm.y, bestTarget.x - worm.x);
-      worm.boosting = Boolean(bestTarget.boost);
-    } else {
-      worm.aiWanderAngle += rand(-0.65, 0.65);
-      worm.targetAngle = worm.aiWanderAngle;
-      worm.boosting = false;
-    }
-  }
-}
-
-function killWorm(worm, killer = null, reason = 'wall') {
-  if (!worms.has(worm.id)) return;
-  worms.delete(worm.id);
-
-  // Drop juicy sweets along the dead worm's body
-  const step = Math.max(1, Math.floor(worm.segments.length / Math.min(48, Math.max(10, Math.floor(worm.score / 8)))));
-  for (let i = 0; i < worm.segments.length; i += step) {
-    const seg = worm.segments[i];
-    const jitter = worm.radius * 0.7;
-    spawnFood(
-      seg.x + rand(-jitter, jitter),
-      seg.y + rand(-jitter, jitter),
-      null,
-      true
-    );
-  }
-
-  if (killer && worms.has(killer.id)) {
-    killer.kills += 1;
-    tickEvents.push({
-      type: 'kill',
-      killer: killer.name,
-      victim: worm.name,
-      x: Math.round(worm.x),
-      y: Math.round(worm.y)
-    });
-  } else {
-    tickEvents.push({
-      type: 'burst',
-      x: Math.round(worm.x),
-      y: Math.round(worm.y)
-    });
-  }
-
-  // Notify human player if applicable
-  if (worm.ws && worm.ws.readyState === 1) {
-    const survivalSec = Math.floor((Date.now() - worm.spawnTime) / 1000);
-    worm.ws.send(JSON.stringify({
-      type: 'dead',
-      score: Math.floor(worm.score),
-      length: worm.segments.length,
-      kills: worm.kills,
-      survivalSec,
-      killedBy: killer ? killer.name : (reason === 'wall' ? 'Arēnas robeža' : 'Sadursme')
-    }));
-  }
-
-  // Clear client's wormId
-  if (worm.ws && clients.has(worm.ws)) {
-    clients.get(worm.ws).wormId = null;
-  }
-}
-
-function tick() {
-  // Maintain food & powerups
-  while (foods.size < TARGET_FOOD_COUNT) {
-    spawnFood();
-  }
-  while (powerups.size < TARGET_POWERUP_COUNT) {
-    spawnPowerup();
-  }
-
-  // Maintain bots so arena is lively
-  while (worms.size < MIN_TOTAL_WORMS) {
-    spawnBot();
-  }
-
-  // 1. Update worms movement & effects
-  for (const worm of worms.values()) {
-    if (worm.invulnTimer > 0) {
-      worm.invulnTimer = Math.max(0, worm.invulnTimer - DT);
-    }
-    for (const key of POWERUP_TYPES) {
-      if (worm.effects[key] > 0) {
-        worm.effects[key] = Math.max(0, worm.effects[key] - DT);
-      }
-    }
-
-    if (worm.isBot) {
-      updateBotAI(worm);
-    }
-
-    const hasSpeedBuff = worm.effects.speed > 0;
-    const canBoost = worm.boosting && (worm.score > 28 || hasSpeedBuff);
-    const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 13) * 0.012));
-    worm.angle = lerpAngle(worm.angle, worm.targetAngle, turnSpeed * DT);
-
-    let speed = 215;
-    if (hasSpeedBuff && canBoost) {
-      speed = 435;
-    } else if (canBoost) {
-      speed = 380;
-    } else if (hasSpeedBuff) {
-      speed = 335;
-    }
-
-    worm.x += Math.cos(worm.angle) * speed * DT;
-    worm.y += Math.sin(worm.angle) * speed * DT;
-
-    // Boosting mass cost & trail candy
-    if (canBoost && !hasSpeedBuff) {
-      const cost = 13 * DT;
-      worm.score = Math.max(25, worm.score - cost);
-      worm.boostDropTimer += DT;
-      if (worm.boostDropTimer >= 0.24) {
-        worm.boostDropTimer = 0;
-        const tail = worm.segments[worm.segments.length - 1];
-        if (tail) {
-          spawnFood(
-            tail.x + rand(-6, 6),
-            tail.y + rand(-6, 6),
-            'jelly',
-            false
-          );
-        }
-      }
-    } else {
-      worm.boostDropTimer = 0;
-    }
-
-    // Update size & smooth segment following
-    worm.radius = getWormRadius(worm.score);
-    const spacing = worm.radius * 0.42;
-    const targetLen = getTargetSegments(worm.score);
-
-    worm.segments[0].x = worm.x;
-    worm.segments[0].y = worm.y;
-
-    for (let i = 1; i < worm.segments.length; i++) {
-      const prev = worm.segments[i - 1];
-      const curr = worm.segments[i];
-      const dx = prev.x - curr.x;
-      const dy = prev.y - curr.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > spacing) {
-        const move = dist - spacing;
-        curr.x += (dx / dist) * move;
-        curr.y += (dy / dist) * move;
-      }
-    }
-
-    while (worm.segments.length < targetLen) {
-      const last = worm.segments[worm.segments.length - 1];
-      worm.segments.push({ x: last.x, y: last.y });
-    }
-    while (worm.segments.length > targetLen && worm.segments.length > 10) {
-      worm.segments.pop();
-    }
-  }
-
-  // 2. Food eating & magnet suction
-  const eatenEvents = new Map(); // wormId -> [{ x, y, value, color }]
-  for (const worm of worms.values()) {
-    const eatDist = worm.radius + 14;
-    const magnetRange = worm.effects.magnet > 0 ? (240 + worm.radius * 3.5) : (worm.radius + 46);
-    const pullStrength = worm.effects.magnet > 0 ? 520 : 190;
-
-    for (const [fid, f] of foods) {
-      const dx = worm.x - f.x;
-      const dy = worm.y - f.y;
-      const maxR = magnetRange + f.radius;
-      if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist < eatDist + f.radius * 0.7) {
-        const mult = worm.effects.x2 > 0 ? 2 : 1;
-        const gained = f.value * mult;
-        worm.score += gained;
-        foods.delete(fid);
-
-        if (!worm.isBot) {
-          if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
-          eatenEvents.get(worm.id).push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
-        }
-      } else if (dist < maxR) {
-        // Pull food smoothly toward mouth
-        const pull = (pullStrength * DT) * (1 - dist / maxR + 0.35);
-        f.x += (dx / dist) * Math.min(dist, pull);
-        f.y += (dy / dist) * Math.min(dist, pull);
-      }
-    }
-
-    // Power-up pickup
-    for (const [pid, p] of powerups) {
-      const d = Math.hypot(worm.x - p.x, worm.y - p.y);
-      if (d < worm.radius + p.radius + 6) {
-        worm.effects[p.type] = POWERUP_DURATIONS[p.type];
-        powerups.delete(pid);
-        if (worm.ws && worm.ws.readyState === 1) {
-          worm.ws.send(JSON.stringify({
-            type: 'powerup',
-            effect: p.type,
-            duration: POWERUP_DURATIONS[p.type]
-          }));
-        }
-      }
-    }
-  }
-
-  // 3. Collisions (boundary & worm-vs-worm)
-  const deaths = []; // { worm, killer, reason }
-  const wormList = [...worms.values()];
-
-  for (const w of wormList) {
-    // Boundary check
-    if (Math.hypot(w.x, w.y) > WORLD_RADIUS - w.radius * 0.55) {
-      deaths.push({ worm: w, killer: null, reason: 'wall' });
-      continue;
-    }
-
-    if (w.invulnTimer > 0) continue;
-
-    let hit = false;
-    for (const other of wormList) {
-      if (other.id === w.id || other.invulnTimer > 0) continue;
-
-      const hitDist = w.radius * 0.72 + other.radius * 0.78;
-      const hitDistSq = hitDist * hitDist;
-
-      // Head-to-head check
-      const hdx = w.x - other.x;
-      const hdy = w.y - other.y;
-      if (hdx * hdx + hdy * hdy < hitDistSq) {
-        if (w.score <= other.score) {
-          deaths.push({ worm: w, killer: other, reason: 'worm' });
-          hit = true;
+  createWorm({ name, skin, isBot = false, ws = null }) {
+    const id = nextId++;
+    let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const candidate = randomPointInCircle(this.worldRadius * 0.74);
+      let safe = true;
+      for (const other of this.worms.values()) {
+        if (Math.hypot(candidate.x - other.x, candidate.y - other.y) < 320) {
+          safe = false;
           break;
         }
       }
-
-      // Head-to-body check (skip segment 0 already checked)
-      for (let i = 1; i < other.segments.length; i++) {
-        const seg = other.segments[i];
-        const dx = w.x - seg.x;
-        const dy = w.y - seg.y;
-        if (dx * dx + dy * dy < hitDistSq) {
-          deaths.push({ worm: w, killer: other, reason: 'worm' });
-          hit = true;
-          break;
-        }
-      }
-      if (hit) break;
-    }
-  }
-
-  for (const d of deaths) {
-    killWorm(d.worm, d.killer, d.reason);
-  }
-
-  // 4. Broadcast snapshots to connected clients
-  broadcastState(eatenEvents);
-  tickEvents = [];
-}
-
-function broadcastState(eatenEvents) {
-  if (clients.size === 0) return;
-
-  // Build leaderboard (top 10)
-  const sortedWorms = [...worms.values()].sort((a, b) => b.score - a.score);
-  const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
-  const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({
-    id: w.id,
-    rank: idx + 1,
-    name: w.name,
-    score: Math.floor(w.score),
-    skin: w.skin
-  }));
-
-  // Minimap dots (lightweight)
-  const minimapWorms = sortedWorms.map(w => ({
-    id: w.id,
-    x: Math.round(w.x),
-    y: Math.round(w.y),
-    leader: w.id === leaderId
-  }));
-  const minimapPowerups = [...powerups.values()].map(p => ({
-    x: Math.round(p.x),
-    y: Math.round(p.y),
-    type: p.type
-  }));
-
-  let onlinePlayers = 0;
-  for (const w of worms.values()) {
-    if (!w.isBot) onlinePlayers++;
-  }
-
-  for (const [ws, client] of clients) {
-    if (ws.readyState !== 1) continue;
-
-    const myWorm = client.wormId ? worms.get(client.wormId) : null;
-    // Camera center: player's worm, or spectate leader / center
-    const camX = myWorm ? myWorm.x : (sortedWorms[0] ? sortedWorms[0].x : 0);
-    const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
-    const radarMult = (myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0;
-    const sizeBonus = myWorm ? Math.min(450, (myWorm.radius - 13) * 18) : 0;
-    const viewW = (1150 + sizeBonus) * radarMult;
-    const viewH = (760 + sizeBonus * 0.7) * radarMult;
-
-    // Visible foods
-    const visFoods = [];
-    for (const f of foods.values()) {
-      if (Math.abs(f.x - camX) <= viewW && Math.abs(f.y - camY) <= viewH) {
-        visFoods.push([
-          f.id,
-          Math.round(f.x),
-          Math.round(f.y),
-          f.type,
-          f.radius,
-          f.color,
-          f.loot ? 1 : 0
-        ]);
-      }
+      if (safe) { spawnPos = candidate; break; }
     }
 
-    // Visible powerups
-    const visPowerups = [];
-    for (const p of powerups.values()) {
-      if (Math.abs(p.x - camX) <= viewW && Math.abs(p.y - camY) <= viewH) {
-        visPowerups.push([p.id, Math.round(p.x), Math.round(p.y), p.type]);
-      }
-    }
+    const angle = rand(-Math.PI, Math.PI);
+    const startScore = isBot ? randInt(25, 240) : 20;
+    const radius = getWormRadius(startScore);
+    const segCount = getTargetSegments(startScore);
+    const spacing = radius * 0.42;
 
-    // Visible worms (include if any segment is inside viewport)
-    const visWorms = [];
-    for (const w of worms.values()) {
-      let inView = Math.abs(w.x - camX) <= viewW + 200 && Math.abs(w.y - camY) <= viewH + 200;
-      if (!inView) {
-        for (let i = 0; i < w.segments.length; i += 4) {
-          const s = w.segments[i];
-          if (Math.abs(s.x - camX) <= viewW + 100 && Math.abs(s.y - camY) <= viewH + 100) {
-            inView = true;
-            break;
-          }
-        }
-      }
-      if (!inView) continue;
-
-      // Pack segments flat: [x0, y0, x1, y1, ...]
-      const segs = new Array(w.segments.length * 2);
-      for (let i = 0; i < w.segments.length; i++) {
-        segs[i * 2] = Math.round(w.segments[i].x * 10) / 10;
-        segs[i * 2 + 1] = Math.round(w.segments[i].y * 10) / 10;
-      }
-
-      visWorms.push({
-        id: w.id,
-        name: w.name,
-        skin: w.skin,
-        angle: Math.round(w.angle * 1000) / 1000,
-        radius: Math.round(w.radius * 10) / 10,
-        score: Math.floor(w.score),
-        boosting: w.boosting && (w.score > 28 || w.effects.speed > 0),
-        invuln: w.invulnTimer > 0,
-        leader: w.id === leaderId,
-        magnet: w.effects.magnet > 0,
-        speed: w.effects.speed > 0,
-        x2: w.effects.x2 > 0,
-        segs
+    const segments = [];
+    for (let i = 0; i < segCount; i++) {
+      segments.push({
+        x: spawnPos.x - Math.cos(angle) * spacing * i,
+        y: spawnPos.y - Math.sin(angle) * spacing * i
       });
     }
 
-    let me = null;
-    if (myWorm) {
-      const rank = sortedWorms.findIndex(w => w.id === myWorm.id) + 1;
-      me = {
-        id: myWorm.id,
-        score: Math.floor(myWorm.score),
-        length: myWorm.segments.length,
-        kills: myWorm.kills,
-        rank,
-        totalWorms: sortedWorms.length,
-        effects: {
-          magnet: Math.round(myWorm.effects.magnet * 10) / 10,
-          x2: Math.round(myWorm.effects.x2 * 10) / 10,
-          speed: Math.round(myWorm.effects.speed * 10) / 10,
-          radar: Math.round(myWorm.effects.radar * 10) / 10
-        }
-      };
-    }
-
-    const payload = {
-      type: 'state',
-      worldRadius: WORLD_RADIUS,
-      onlinePlayers,
-      camX: Math.round(camX),
-      camY: Math.round(camY),
-      me,
-      worms: visWorms,
-      foods: visFoods,
-      powerups: visPowerups,
-      leaderboard,
-      minimap: {
-        worms: minimapWorms,
-        powerups: minimapPowerups
-      },
-      eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : [],
-      events: tickEvents
+    const worm = {
+      id,
+      name: (name || 'Tārpiņš').slice(0, 16),
+      skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 10)],
+      isBot,
+      ws,
+      x: spawnPos.x,
+      y: spawnPos.y,
+      angle,
+      targetAngle: angle,
+      score: startScore,
+      radius,
+      boosting: false,
+      boostDropTimer: 0,
+      kills: 0,
+      spawnTime: Date.now(),
+      invulnTimer: 2.5,
+      emote: null,
+      emoteTimer: 0,
+      slowed: false,
+      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0 },
+      segments,
+      aiTimer: 0,
+      aiWanderAngle: angle,
+      aiPersonality: Math.random()
     };
 
-    ws.send(JSON.stringify(payload));
+    this.worms.set(id, worm);
+    return worm;
+  }
+
+  spawnBot() {
+    const usedNames = new Set([...this.worms.values()].map(w => w.name));
+    const available = BOT_NAMES.filter(n => !usedNames.has(n));
+    const name = available.length > 0
+      ? available[Math.floor(Math.random() * available.length)]
+      : `Bots #${randInt(10, 99)}`;
+    const skin = SKIN_IDS[Math.floor(Math.random() * 10)];
+    return this.createWorm({ name, skin, isBot: true });
+  }
+
+  updateBotAI(worm) {
+    worm.aiTimer -= DT;
+
+    // 1. Wall avoidance
+    if (Math.hypot(worm.x, worm.y) > this.worldRadius - 300) {
+      worm.targetAngle = Math.atan2(-worm.y, -worm.x);
+      worm.boosting = false;
+      return;
+    }
+
+    // 2. Danger avoidance (unless ghost mode active)
+    if (worm.effects.ghost <= 0) {
+      let avoidX = 0;
+      let avoidY = 0;
+      let dangerLevel = 0;
+      const lookAhead = 190 + worm.radius * 3.0;
+
+      for (const other of this.worms.values()) {
+        if (other.id === worm.id || other.effects.ghost > 0) continue;
+        const step = other.segments.length > 50 ? 2 : 1;
+        for (let i = 0; i < other.segments.length; i += step) {
+          const seg = other.segments[i];
+          const dx = seg.x - worm.x;
+          const dy = seg.y - worm.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < lookAhead * lookAhead) {
+            const dist = Math.sqrt(distSq) || 1;
+            const relAngle = Math.abs(normalizeAngle(Math.atan2(dy, dx) - worm.angle));
+            if (relAngle < Math.PI * 0.65 || dist < worm.radius + other.radius + 55) {
+              const weight = Math.pow((lookAhead - dist) / lookAhead, 2) * (i === 0 ? 1.4 : 1.0);
+              avoidX -= (dx / dist) * weight;
+              avoidY -= (dy / dist) * weight;
+              dangerLevel += weight;
+            }
+          }
+        }
+      }
+
+      if (dangerLevel > 0.35) {
+        worm.targetAngle = Math.atan2(avoidY, avoidX);
+        worm.boosting = dangerLevel > 1.3 && worm.score > 45;
+        return;
+      }
+    }
+
+    // 3. Seek Golden Cake, powerups, or high-value sweets
+    if (worm.aiTimer <= 0) {
+      worm.aiTimer = rand(0.18, 0.4);
+      let bestTarget = null;
+      let bestScore = -Infinity;
+
+      if (this.goldenCake) {
+        const d = Math.hypot(this.goldenCake.x - worm.x, this.goldenCake.y - worm.y);
+        if (d < 850) {
+          bestScore = 2500 / (d + 50);
+          bestTarget = { x: this.goldenCake.x, y: this.goldenCake.y, boost: d < 420 && worm.score > 50 };
+        }
+      }
+
+      for (const p of this.powerups.values()) {
+        const d = Math.hypot(p.x - worm.x, p.y - worm.y);
+        if (d < 500) {
+          const val = 420 / (d + 40);
+          if (val > bestScore) {
+            bestScore = val;
+            bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 };
+          }
+        }
+      }
+
+      const searchRadius = 460;
+      for (const f of this.foods.values()) {
+        const dx = f.x - worm.x;
+        const dy = f.y - worm.y;
+        if (Math.abs(dx) > searchRadius || Math.abs(dy) > searchRadius) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < searchRadius) {
+          const lootBonus = f.loot ? 3.2 : 1.0;
+          const val = (f.value * lootBonus * 18) / (d + 35);
+          if (val > bestScore) {
+            bestScore = val;
+            bestTarget = {
+              x: f.x,
+              y: f.y,
+              boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35
+            };
+          }
+        }
+      }
+
+      if (bestTarget) {
+        worm.targetAngle = Math.atan2(bestTarget.y - worm.y, bestTarget.x - worm.x);
+        worm.boosting = Boolean(bestTarget.boost);
+      } else {
+        worm.aiWanderAngle += rand(-0.65, 0.65);
+        worm.targetAngle = worm.aiWanderAngle;
+        worm.boosting = false;
+      }
+    }
+  }
+
+  killWorm(worm, killer = null, reason = 'wall') {
+    if (!this.worms.has(worm.id)) return;
+    this.worms.delete(worm.id);
+
+    const step = Math.max(1, Math.floor(worm.segments.length / Math.min(48, Math.max(10, Math.floor(worm.score / 8)))));
+    for (let i = 0; i < worm.segments.length; i += step) {
+      const seg = worm.segments[i];
+      const jitter = worm.radius * 0.7;
+      this.spawnFood(seg.x + rand(-jitter, jitter), seg.y + rand(-jitter, jitter), null, true);
+    }
+
+    if (killer && this.worms.has(killer.id)) {
+      killer.kills += 1;
+      this.tickEvents.push({
+        type: 'kill',
+        killer: killer.name,
+        victim: worm.name,
+        x: Math.round(worm.x),
+        y: Math.round(worm.y)
+      });
+    } else {
+      this.tickEvents.push({
+        type: 'burst',
+        x: Math.round(worm.x),
+        y: Math.round(worm.y)
+      });
+    }
+
+    if (worm.ws && worm.ws.readyState === 1) {
+      const survivalSec = Math.floor((Date.now() - worm.spawnTime) / 1000);
+      worm.ws.send(JSON.stringify({
+        type: 'dead',
+        score: Math.floor(worm.score),
+        length: worm.segments.length,
+        kills: worm.kills,
+        survivalSec,
+        killedBy: killer ? killer.name : (reason === 'wall' ? 'Arēnas robeža' : 'Sadursme')
+      }));
+    }
+
+    if (worm.ws && clients.has(worm.ws)) {
+      clients.get(worm.ws).wormId = null;
+    }
+  }
+
+  tick() {
+    // Battle Royale shrinking & win check
+    if (this.mode === 'royale') {
+      if (this.brResetTimer > 0) {
+        this.brResetTimer -= DT;
+        if (this.brResetTimer <= 0) {
+          this.seedWorld();
+          this.tickEvents.push({ type: 'banner', text: '🔥 Jauns Battle Royale raunds sākās!' });
+        }
+      } else {
+        if (this.worldRadius > BR_MIN_RADIUS) {
+          this.worldRadius = Math.max(BR_MIN_RADIUS, this.worldRadius - 22 * DT);
+        }
+        // Cull foods/powerups outside shrunk wall
+        for (const [fid, f] of this.foods) {
+          if (Math.hypot(f.x, f.y) > this.worldRadius - 30) this.foods.delete(fid);
+        }
+        for (const [pid, p] of this.powerups) {
+          if (Math.hypot(p.x, p.y) > this.worldRadius - 40) this.powerups.delete(pid);
+        }
+
+        if (this.worms.size <= 1) {
+          const winner = [...this.worms.values()][0];
+          this.brWinner = winner ? winner.name : 'Neizšķirts';
+          this.brResetTimer = 5.0;
+          this.tickEvents.push({
+            type: 'br_win',
+            winner: this.brWinner,
+            winnerId: winner ? winner.id : null
+          });
+        }
+      }
+    } else {
+      // Classic mode keeps arena populated
+      while (this.worms.size < MIN_TOTAL_WORMS) this.spawnBot();
+    }
+
+    // Maintain foods & powerups proportional to arena area
+    const areaRatio = Math.pow(this.worldRadius / BASE_WORLD_RADIUS, 2);
+    const foodTarget = Math.max(90, Math.floor(TARGET_FOOD_COUNT * areaRatio));
+    while (this.foods.size < foodTarget) this.spawnFood();
+    while (this.powerups.size < Math.max(4, Math.floor(TARGET_POWERUP_COUNT * areaRatio))) this.spawnPowerup();
+
+    // Golden Cake Boss Event
+    if (!this.goldenCake) {
+      this.goldenCakeTimer -= DT;
+      if (this.goldenCakeTimer <= 0) {
+        const pos = randomPointInCircle(Math.min(380, this.worldRadius * 0.45));
+        this.goldenCake = { id: nextId++, x: pos.x, y: pos.y, value: 150, radius: 42 };
+        this.tickEvents.push({ type: 'banner', text: '🎂 Zelta Torte parādījās centrā (+150)!' });
+      }
+    }
+
+    // Check Freeze auras before movement
+    for (const w of this.worms.values()) w.slowed = false;
+    for (const freezer of this.worms.values()) {
+      if (freezer.effects.freeze <= 0) continue;
+      for (const other of this.worms.values()) {
+        if (other.id === freezer.id) continue;
+        if (Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) {
+          other.slowed = true;
+        }
+      }
+    }
+
+    // 1. Update worms
+    for (const worm of this.worms.values()) {
+      if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - DT);
+      if (worm.emoteTimer > 0) {
+        worm.emoteTimer = Math.max(0, worm.emoteTimer - DT);
+        if (worm.emoteTimer <= 0) worm.emote = null;
+      }
+      for (const key of POWERUP_TYPES) {
+        if (worm.effects[key] > 0) worm.effects[key] = Math.max(0, worm.effects[key] - DT);
+      }
+
+      if (worm.isBot) this.updateBotAI(worm);
+
+      const hasSpeedBuff = worm.effects.speed > 0;
+      const canBoost = worm.boosting && (worm.score > 24 || hasSpeedBuff);
+      const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
+      worm.angle = lerpAngle(worm.angle, worm.targetAngle, turnSpeed * DT);
+
+      let speed = 215;
+      if (hasSpeedBuff && canBoost) speed = 435;
+      else if (canBoost) speed = 380;
+      else if (hasSpeedBuff) speed = 335;
+      if (worm.slowed) speed *= 0.55;
+
+      worm.x += Math.cos(worm.angle) * speed * DT;
+      worm.y += Math.sin(worm.angle) * speed * DT;
+
+      if (canBoost && !hasSpeedBuff) {
+        worm.score = Math.max(20, worm.score - 13 * DT);
+        worm.boostDropTimer += DT;
+        if (worm.boostDropTimer >= 0.24) {
+          worm.boostDropTimer = 0;
+          const tail = worm.segments[worm.segments.length - 1];
+          if (tail) this.spawnFood(tail.x + rand(-6, 6), tail.y + rand(-6, 6), 'jelly', false);
+        }
+      } else {
+        worm.boostDropTimer = 0;
+      }
+
+      worm.radius = getWormRadius(worm.score);
+      const spacing = worm.radius * 0.42;
+      const targetLen = getTargetSegments(worm.score);
+
+      worm.segments[0].x = worm.x;
+      worm.segments[0].y = worm.y;
+
+      for (let i = 1; i < worm.segments.length; i++) {
+        const prev = worm.segments[i - 1];
+        const curr = worm.segments[i];
+        const dx = prev.x - curr.x;
+        const dy = prev.y - curr.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > spacing) {
+          const move = dist - spacing;
+          curr.x += (dx / dist) * move;
+          curr.y += (dy / dist) * move;
+        }
+      }
+
+      while (worm.segments.length < targetLen) {
+        const last = worm.segments[worm.segments.length - 1];
+        worm.segments.push({ x: last.x, y: last.y });
+      }
+      while (worm.segments.length > targetLen && worm.segments.length > 10) {
+        worm.segments.pop();
+      }
+    }
+
+    // 2. Eating sweets, Golden Cake & powerups
+    const eatenEvents = new Map();
+    for (const worm of this.worms.values()) {
+      const eatDist = worm.radius + 14;
+      const magnetRange = worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 46);
+      const pullStrength = worm.effects.magnet > 0 ? 540 : 195;
+
+      // Golden Cake check
+      if (this.goldenCake) {
+        const d = Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y);
+        if (d < worm.radius + this.goldenCake.radius) {
+          const mult = worm.effects.x2 > 0 ? 2 : 1;
+          const gained = this.goldenCake.value * mult;
+          worm.score += gained;
+          this.tickEvents.push({
+            type: 'golden_cake',
+            by: worm.name,
+            byId: worm.id,
+            x: Math.round(this.goldenCake.x),
+            y: Math.round(this.goldenCake.y),
+            value: gained
+          });
+          if (!worm.isBot) {
+            if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
+            eatenEvents.get(worm.id).push({ x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), v: gained, c: '#ffbe0b' });
+          }
+          this.goldenCake = null;
+          this.goldenCakeTimer = 50;
+        }
+      }
+
+      for (const [fid, f] of this.foods) {
+        const dx = worm.x - f.x;
+        const dy = worm.y - f.y;
+        const maxR = magnetRange + f.radius;
+        if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < eatDist + f.radius * 0.7) {
+          const mult = worm.effects.x2 > 0 ? 2 : 1;
+          const gained = f.value * mult;
+          worm.score += gained;
+          this.foods.delete(fid);
+
+          if (!worm.isBot) {
+            if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
+            eatenEvents.get(worm.id).push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
+          }
+        } else if (dist < maxR) {
+          const pull = (pullStrength * DT) * (1 - dist / maxR + 0.35);
+          f.x += (dx / dist) * Math.min(dist, pull);
+          f.y += (dy / dist) * Math.min(dist, pull);
+        }
+      }
+
+      for (const [pid, p] of this.powerups) {
+        if (Math.hypot(worm.x - p.x, worm.y - p.y) < worm.radius + p.radius + 6) {
+          worm.effects[p.type] = POWERUP_DURATIONS[p.type];
+          this.powerups.delete(pid);
+          if (worm.ws && worm.ws.readyState === 1) {
+            worm.ws.send(JSON.stringify({ type: 'powerup', effect: p.type, duration: POWERUP_DURATIONS[p.type] }));
+          }
+        }
+      }
+    }
+
+    // 3. Collisions (Ghost worms phase safely through other worms!)
+    const deaths = [];
+    const wormList = [...this.worms.values()];
+
+    for (const w of wormList) {
+      if (Math.hypot(w.x, w.y) > this.worldRadius - w.radius * 0.55) {
+        deaths.push({ worm: w, killer: null, reason: 'wall' });
+        continue;
+      }
+      if (w.invulnTimer > 0 || w.effects.ghost > 0) continue;
+
+      let hit = false;
+      for (const other of wormList) {
+        if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
+        const hitDist = w.radius * 0.72 + other.radius * 0.78;
+        const hitDistSq = hitDist * hitDist;
+
+        const hdx = w.x - other.x;
+        const hdy = w.y - other.y;
+        if (hdx * hdx + hdy * hdy < hitDistSq && w.score <= other.score) {
+          deaths.push({ worm: w, killer: other, reason: 'worm' });
+          hit = true;
+          break;
+        }
+
+        for (let i = 1; i < other.segments.length; i++) {
+          const seg = other.segments[i];
+          const dx = w.x - seg.x;
+          const dy = w.y - seg.y;
+          if (dx * dx + dy * dy < hitDistSq) {
+            deaths.push({ worm: w, killer: other, reason: 'worm' });
+            hit = true;
+            break;
+          }
+        }
+        if (hit) break;
+      }
+    }
+
+    for (const d of deaths) this.killWorm(d.worm, d.killer, d.reason);
+
+    this.broadcastState(eatenEvents);
+    this.tickEvents = [];
+  }
+
+  broadcastState(eatenEvents) {
+    if (this.clients.size === 0) return;
+
+    const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
+    const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
+    const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({
+      id: w.id,
+      rank: idx + 1,
+      name: w.name,
+      score: Math.floor(w.score),
+      skin: w.skin
+    }));
+
+    let onlinePlayers = 0;
+    for (const w of this.worms.values()) if (!w.isBot) onlinePlayers++;
+
+    const minimapWorms = sortedWorms.map(w => ({
+      id: w.id,
+      x: Math.round(w.x),
+      y: Math.round(w.y),
+      leader: w.id === leaderId
+    }));
+    const minimapPowerups = [...this.powerups.values()].map(p => ({
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      type: p.type
+    }));
+
+    for (const ws of this.clients) {
+      if (ws.readyState !== 1) continue;
+      const client = clients.get(ws);
+      const myWorm = (client && client.wormId) ? this.worms.get(client.wormId) : null;
+
+      const camX = myWorm ? myWorm.x : (sortedWorms[0] ? sortedWorms[0].x : 0);
+      const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
+      const radarMult = (myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0;
+      const sizeBonus = myWorm ? Math.min(550, (myWorm.radius - 12) * 18) : 0;
+      const viewW = (1180 + sizeBonus) * radarMult;
+      const viewH = (790 + sizeBonus * 0.7) * radarMult;
+
+      const visFoods = [];
+      for (const f of this.foods.values()) {
+        if (Math.abs(f.x - camX) <= viewW && Math.abs(f.y - camY) <= viewH) {
+          visFoods.push([f.id, Math.round(f.x), Math.round(f.y), f.type, f.radius, f.color, f.loot ? 1 : 0]);
+        }
+      }
+
+      const visPowerups = [];
+      for (const p of this.powerups.values()) {
+        if (Math.abs(p.x - camX) <= viewW && Math.abs(p.y - camY) <= viewH) {
+          visPowerups.push([p.id, Math.round(p.x), Math.round(p.y), p.type]);
+        }
+      }
+
+      const visWorms = [];
+      for (const w of this.worms.values()) {
+        let inView = Math.abs(w.x - camX) <= viewW + 220 && Math.abs(w.y - camY) <= viewH + 220;
+        if (!inView) {
+          for (let i = 0; i < w.segments.length; i += 4) {
+            const s = w.segments[i];
+            if (Math.abs(s.x - camX) <= viewW + 120 && Math.abs(s.y - camY) <= viewH + 120) {
+              inView = true;
+              break;
+            }
+          }
+        }
+        if (!inView) continue;
+
+        const segs = new Array(w.segments.length * 2);
+        for (let i = 0; i < w.segments.length; i++) {
+          segs[i * 2] = Math.round(w.segments[i].x * 10) / 10;
+          segs[i * 2 + 1] = Math.round(w.segments[i].y * 10) / 10;
+        }
+
+        visWorms.push({
+          id: w.id,
+          name: w.name,
+          skin: w.skin,
+          angle: Math.round(w.angle * 1000) / 1000,
+          radius: Math.round(w.radius * 10) / 10,
+          score: Math.floor(w.score),
+          boosting: w.boosting && (w.score > 24 || w.effects.speed > 0),
+          invuln: w.invulnTimer > 0,
+          leader: w.id === leaderId,
+          magnet: w.effects.magnet > 0,
+          speed: w.effects.speed > 0,
+          x2: w.effects.x2 > 0,
+          ghost: w.effects.ghost > 0,
+          freeze: w.effects.freeze > 0,
+          slowed: w.slowed,
+          emote: w.emote,
+          segs
+        });
+      }
+
+      let me = null;
+      if (myWorm) {
+        const rank = sortedWorms.findIndex(w => w.id === myWorm.id) + 1;
+        me = {
+          id: myWorm.id,
+          score: Math.floor(myWorm.score),
+          length: myWorm.segments.length,
+          kills: myWorm.kills,
+          rank,
+          totalWorms: sortedWorms.length,
+          effects: {
+            magnet: Math.round(myWorm.effects.magnet * 10) / 10,
+            x2: Math.round(myWorm.effects.x2 * 10) / 10,
+            speed: Math.round(myWorm.effects.speed * 10) / 10,
+            radar: Math.round(myWorm.effects.radar * 10) / 10,
+            ghost: Math.round(myWorm.effects.ghost * 10) / 10,
+            freeze: Math.round(myWorm.effects.freeze * 10) / 10
+          }
+        };
+      }
+
+      ws.send(JSON.stringify({
+        type: 'state',
+        room: this.code,
+        mode: this.mode,
+        worldRadius: Math.round(this.worldRadius),
+        onlinePlayers,
+        aliveCount: sortedWorms.length,
+        camX: Math.round(camX),
+        camY: Math.round(camY),
+        goldenCake: this.goldenCake ? { x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), r: this.goldenCake.radius } : null,
+        me,
+        worms: visWorms,
+        foods: visFoods,
+        powerups: visPowerups,
+        leaderboard,
+        minimap: { worms: minimapWorms, powerups: minimapPowerups },
+        eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : [],
+        events: this.tickEvents
+      }));
+    }
   }
 }
+
+function getOrCreateRoom(code, mode) {
+  const cleanCode = (typeof code === 'string' && code.trim())
+    ? code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'PUBLIC'
+    : 'PUBLIC';
+  const cleanMode = mode === 'royale' ? 'royale' : 'classic';
+  const key = `${cleanMode}:${cleanCode}`;
+  if (!rooms.has(key)) {
+    rooms.set(key, new GameRoom(cleanCode, cleanMode));
+  }
+  return { key, room: rooms.get(key) };
+}
+
+function moveClientToRoom(ws, key, room) {
+  const client = clients.get(ws);
+  if (!client) return;
+  if (client.roomKey && rooms.has(client.roomKey)) {
+    const oldRoom = rooms.get(client.roomKey);
+    if (client.wormId && oldRoom.worms.has(client.wormId)) {
+      oldRoom.killWorm(oldRoom.worms.get(client.wormId), null, 'switch');
+    }
+    oldRoom.clients.delete(ws);
+    if (oldRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') {
+      rooms.delete(client.roomKey);
+    }
+  }
+  client.roomKey = key;
+  client.wormId = null;
+  room.clients.add(ws);
+}
+
+// Create default public room
+getOrCreateRoom('PUBLIC', 'classic');
 
 // Express + WebSocket setup
 const app = express();
@@ -749,36 +816,41 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
-  const client = { id: nextId++, wormId: null };
+  const { key, room } = getOrCreateRoom('PUBLIC', 'classic');
+  const client = { id: nextId++, roomKey: key, wormId: null };
   clients.set(ws, client);
+  room.clients.add(ws);
 
   ws.send(JSON.stringify({
     type: 'welcome',
-    worldRadius: WORLD_RADIUS,
+    worldRadius: BASE_WORLD_RADIUS,
     skins: SKIN_IDS
   }));
 
   ws.on('message', (raw) => {
     let msg;
-    try {
-      msg = JSON.parse(raw);
-    } catch {
-      return;
-    }
+    try { msg = JSON.parse(raw); } catch { return; }
 
     if (msg.type === 'join') {
-      // If already alive, ignore
-      if (client.wormId && worms.has(client.wormId)) return;
+      const target = getOrCreateRoom(msg.room, msg.mode);
+      if (client.roomKey !== target.key) {
+        moveClientToRoom(ws, target.key, target.room);
+      }
+      const activeRoom = target.room;
+      if (client.wormId && activeRoom.worms.has(client.wormId)) return;
+
       const name = typeof msg.name === 'string' && msg.name.trim()
         ? msg.name.trim().slice(0, 16)
         : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'rainbow';
-      const worm = createWorm({ name, skin, isBot: false, ws });
+      const worm = activeRoom.createWorm({ name, skin, isBot: false, ws });
       client.wormId = worm.id;
-      ws.send(JSON.stringify({ type: 'joined', wormId: worm.id }));
+      ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
     } else if (msg.type === 'input') {
-      if (!client.wormId) return;
-      const worm = worms.get(client.wormId);
+      if (!client.wormId || !client.roomKey) return;
+      const activeRoom = rooms.get(client.roomKey);
+      if (!activeRoom) return;
+      const worm = activeRoom.worms.get(client.wormId);
       if (!worm) return;
       if (typeof msg.angle === 'number' && Number.isFinite(msg.angle)) {
         worm.targetAngle = normalizeAngle(msg.angle);
@@ -786,39 +858,52 @@ wss.on('connection', (ws) => {
       if (typeof msg.boosting === 'boolean') {
         worm.boosting = msg.boosting;
       }
+    } else if (msg.type === 'emote') {
+      if (!client.wormId || !client.roomKey) return;
+      const activeRoom = rooms.get(client.roomKey);
+      const worm = activeRoom && activeRoom.worms.get(client.wormId);
+      if (!worm) return;
+      if (ALLOWED_EMOTES.includes(msg.icon)) {
+        worm.emote = msg.icon;
+        worm.emoteTimer = 2.6;
+      }
     }
   });
 
   ws.on('close', () => {
-    if (client.wormId && worms.has(client.wormId)) {
-      killWorm(worms.get(client.wormId), null, 'disconnect');
+    if (client.roomKey && rooms.has(client.roomKey)) {
+      const activeRoom = rooms.get(client.roomKey);
+      if (client.wormId && activeRoom.worms.has(client.wormId)) {
+        activeRoom.killWorm(activeRoom.worms.get(client.wormId), null, 'disconnect');
+      }
+      activeRoom.clients.delete(ws);
+      if (activeRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') {
+        rooms.delete(client.roomKey);
+      }
     }
     clients.delete(ws);
   });
 });
 
-// Seed initial world
-for (let i = 0; i < TARGET_FOOD_COUNT; i++) spawnFood();
-for (let i = 0; i < TARGET_POWERUP_COUNT; i++) spawnPowerup();
-for (let i = 0; i < MIN_TOTAL_WORMS; i++) spawnBot();
-
-setInterval(tick, 1000 / TICK_RATE);
+setInterval(() => {
+  for (const room of rooms.values()) {
+    room.tick();
+  }
+}, 1000 / TICK_RATE);
 
 function getLocalIPs() {
   const nets = os.networkInterfaces();
   const ips = [];
   for (const name of Object.keys(nets)) {
     for (const net of nets[name]) {
-      if (net.family === 'IPv4' && !net.internal) {
-        ips.push(net.address);
-      }
+      if (net.family === 'IPv4' && !net.internal) ips.push(net.address);
     }
   }
   return ips;
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🪱 Wormate.io klons palaists!`);
+  console.log(`\n🪱 Wormate.io 3D Pro serveris palaists!`);
   console.log(`   Lokāli:  http://localhost:${PORT}`);
   for (const ip of getLocalIPs()) {
     console.log(`   Tīklā:   http://${ip}:${PORT}  (draugi var pievienoties!)`);

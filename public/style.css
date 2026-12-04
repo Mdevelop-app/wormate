@@ -96,6 +96,262 @@ html, body {
   background: rgba(244, 240, 255, 0.9);
 }
 
+.coins-badge {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(135deg, #fff6cc, #ffe580);
+  font-family: 'Fredoka', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #8a5600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+/* Event Announcement Banner */
+.event-banner {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  background: linear-gradient(135deg, #ffbe0b, #ff8800);
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 26px rgba(255, 136, 0, 0.42);
+  animation: popIn 0.25s ease;
+  pointer-events: none;
+}
+
+/* Menu layout with Missions card */
+.menu-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  max-width: 760px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.records-strip {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #536b4b;
+  background: #f2f9eb;
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #d5e8c6;
+}
+
+.unlock-btn {
+  width: 100%;
+  margin-top: -6px;
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: none;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #7c4a00;
+  background: linear-gradient(180deg, #ffe169 0%, #ffbe0b 100%);
+  box-shadow: 0 4px 0 #cc8e00;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.unlock-btn:active {
+  transform: translateY(2px);
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.input-row input {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 2.5px solid #cfe3be;
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: #2b3a27;
+  text-align: center;
+  outline: none;
+  background: #fafff6;
+}
+
+.input-row input:focus {
+  border-color: #52b788;
+  box-shadow: 0 0 0 3px rgba(82, 183, 136, 0.22);
+}
+
+.selector-row {
+  margin-bottom: 9px;
+}
+
+.seg-group {
+  display: flex;
+  gap: 6px;
+  background: #edf5e4;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1.5px solid #d4e6c4;
+}
+
+.seg-btn {
+  flex: 1;
+  border: none;
+  border-radius: 10px;
+  padding: 7px 8px;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #546b4c;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.seg-btn.active {
+  background: #ffffff;
+  color: #1c7c3d;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.pill.ghost { background: #00b4d8; }
+.pill.freeze { background: #48cae4; color: #123b52; }
+
+/* Missions Side Card */
+.missions-card {
+  width: 245px;
+  background: rgba(255, 255, 255, 0.93);
+  border-radius: 24px;
+  padding: 20px 18px;
+  box-shadow:
+    0 16px 40px rgba(25, 45, 20, 0.22),
+    0 0 0 4px rgba(255, 255, 255, 0.55);
+}
+
+.missions-title {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #2d4227;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mission-item {
+  background: #f4faee;
+  border: 2px solid #d9eccb;
+  border-radius: 14px;
+  padding: 9px 11px;
+}
+
+.mission-item.done {
+  background: #e9faef;
+  border-color: #7bd69b;
+}
+
+.mission-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #344a2e;
+  margin-bottom: 5px;
+}
+
+.mission-reward {
+  color: #b57200;
+  font-family: 'Fredoka', sans-serif;
+}
+
+.mission-bar-bg {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.mission-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #52d17c, #ffbe0b);
+}
+
+.coins-earned {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fff3c4;
+  border: 2px solid #ffbe0b;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #8f5700;
+}
+
+/* Bottom Center Emotes Bar */
+.emotes-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.emote-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  font-size: 21px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  transition: transform 0.12s ease;
+}
+
+.emote-btn:hover {
+  transform: scale(1.12) translateY(-2px);
+  background: #ffffff;
+}
+
+.emote-btn span {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #6b7f66;
+}
+
 /* Live Kill Feed */
 .kill-feed {
   position: fixed;

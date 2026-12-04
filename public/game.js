@@ -1,5 +1,7 @@
 (() => {
   const R = window.GameRenderer;
+  const Audio = window.GameAudio;
+  const Prog = window.GameProgression;
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
@@ -15,19 +17,45 @@
   const gameOverOverlay = document.getElementById('gameOverOverlay');
   const hud = document.getElementById('hud');
   const connBanner = document.getElementById('connBanner');
+  const eventBanner = document.getElementById('eventBanner');
   const modeBadge = document.getElementById('modeBadge');
+  const coinsBadge = document.getElementById('coinsBadge');
   const killFeed = document.getElementById('killFeed');
+  const recordsStrip = document.getElementById('recordsStrip');
+  const missionsList = document.getElementById('missionsList');
   const nicknameInput = document.getElementById('nicknameInput');
+  const roomInput = document.getElementById('roomInput');
   const playBtn = document.getElementById('playBtn');
   const respawnBtn = document.getElementById('respawnBtn');
   const backToMenuBtn = document.getElementById('backToMenuBtn');
   const prevSkinBtn = document.getElementById('prevSkinBtn');
   const nextSkinBtn = document.getElementById('nextSkinBtn');
+  const unlockSkinBtn = document.getElementById('unlockSkinBtn');
   const skinNameLabel = document.getElementById('skinNameLabel');
   const soundToggle = document.getElementById('soundToggle');
+  const musicToggle = document.getElementById('musicToggle');
   const graphicsToggle = document.getElementById('graphicsToggle');
+  const modeSelector = document.getElementById('modeSelector');
+  const themeSelector = document.getElementById('themeSelector');
 
-  // Initialize Pro 3D WebGL Renderer (default ON when supported)
+  const lbTitle = document.getElementById('lbTitle');
+  const leaderboardList = document.getElementById('leaderboardList');
+  const hudScore = document.getElementById('hudScore');
+  const hudLength = document.getElementById('hudLength');
+  const hudTier = document.getElementById('hudTier');
+  const growthBarFill = document.getElementById('growthBarFill');
+  const hudRank = document.getElementById('hudRank');
+  const hudKills = document.getElementById('hudKills');
+  const activeEffectsEl = document.getElementById('activeEffects');
+
+  const killedByText = document.getElementById('killedByText');
+  const coinsEarnedPill = document.getElementById('coinsEarnedPill');
+  const finalScore = document.getElementById('finalScore');
+  const finalLength = document.getElementById('finalLength');
+  const finalKills = document.getElementById('finalKills');
+  const finalTime = document.getElementById('finalTime');
+
+  // Initialize Pro 3D WebGL Renderer
   let renderer3d = null;
   let use3D = localStorage.getItem('wormate_3d') !== '0';
   if (window.THREE && window.GameRenderer3D) {
@@ -63,104 +91,128 @@
     applyGraphicsMode();
   });
 
-  const leaderboardList = document.getElementById('leaderboardList');
-  const hudScore = document.getElementById('hudScore');
-  const hudLength = document.getElementById('hudLength');
-  const hudTier = document.getElementById('hudTier');
-  const growthBarFill = document.getElementById('growthBarFill');
-  const hudRank = document.getElementById('hudRank');
-  const hudKills = document.getElementById('hudKills');
-  const activeEffectsEl = document.getElementById('activeEffects');
-
-  const killedByText = document.getElementById('killedByText');
-  const finalScore = document.getElementById('finalScore');
-  const finalLength = document.getElementById('finalLength');
-  const finalKills = document.getElementById('finalKills');
-  const finalTime = document.getElementById('finalTime');
-
-  // User preferences
-  let selectedSkinIdx = Number(localStorage.getItem('wormate_skin_idx') || 0) % window.WORM_SKINS.length;
-  nicknameInput.value = localStorage.getItem('wormate_nick') || '';
-  let soundEnabled = localStorage.getItem('wormate_sound') !== '0';
-  soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
-
-  // Procedural Web Audio API sound engine
-  let audioCtx = null;
-  let lastEatSoundTime = 0;
-
-  function ensureAudio() {
-    if (!soundEnabled) return null;
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-
-  function playEatSound(value) {
-    const nowMs = performance.now();
-    if (nowMs - lastEatSoundTime < 55) return;
-    lastEatSoundTime = nowMs;
-    const ac = ensureAudio();
-    if (!ac) return;
-
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    const baseFreq = value >= 10 ? 520 : 420;
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq + Math.random() * 140, ac.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, ac.currentTime + 0.08);
-    gain.gain.setValueAtTime(0.08, ac.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.09);
-
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start();
-    osc.stop(ac.currentTime + 0.095);
-  }
-
-  function playPowerupSound() {
-    const ac = ensureAudio();
-    if (!ac) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
-      osc.type = 'triangle';
-      const t = ac.currentTime + i * 0.065;
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.11, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      osc.connect(gain);
-      gain.connect(ac.destination);
-      osc.start(t);
-      osc.stop(t + 0.19);
-    });
-  }
-
-  function playDeathSound() {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(320, ac.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(75, ac.currentTime + 0.42);
-    gain.gain.setValueAtTime(0.11, ac.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.44);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start();
-    osc.stop(ac.currentTime + 0.45);
-  }
+  // Audio buttons
+  soundToggle.textContent = Audio.isSfxEnabled() ? '🔊' : '🔇';
+  musicToggle.style.opacity = Audio.isMusicEnabled() ? '1' : '0.45';
 
   soundToggle.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    localStorage.setItem('wormate_sound', soundEnabled ? '1' : '0');
-    soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+    soundToggle.textContent = Audio.toggleSfx() ? '🔊' : '🔇';
   });
 
-  // HiDPI canvas resize
+  musicToggle.addEventListener('click', () => {
+    musicToggle.style.opacity = Audio.toggleMusic() ? '1' : '0.45';
+  });
+
+  // Preferences
+  let selectedSkinIdx = Number(localStorage.getItem('wormate_skin_idx') || 0) % window.WORM_SKINS.length;
+  let selectedMode = localStorage.getItem('wormate_mode') || 'classic';
+  let selectedTheme = localStorage.getItem('wormate_theme') || 'meadow';
+  nicknameInput.value = localStorage.getItem('wormate_nick') || '';
+  roomInput.value = localStorage.getItem('wormate_room') || '';
+
+  // Sync mode & theme selector buttons
+  function syncSelectorUI() {
+    modeSelector.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === selectedMode);
+    });
+    themeSelector.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.theme === selectedTheme);
+    });
+    if (renderer3d) renderer3d.setTheme(selectedTheme);
+  }
+  syncSelectorUI();
+
+  modeSelector.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    selectedMode = btn.dataset.mode;
+    localStorage.setItem('wormate_mode', selectedMode);
+    syncSelectorUI();
+  });
+
+  themeSelector.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    selectedTheme = btn.dataset.theme;
+    localStorage.setItem('wormate_theme', selectedTheme);
+    syncSelectorUI();
+  });
+
+  // Profile, Records, Coins & Missions UI
+  function refreshProfileUI() {
+    const p = Prog.getProfile();
+    coinsBadge.textContent = `🪙 ${p.coins}`;
+    recordsStrip.textContent = `🏆 Rekords: ${p.bestScore} • 📏 ${p.bestLength} • ⚔️ ${p.bestKills}`;
+
+    missionsList.innerHTML = p.missions.map(m => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      return `
+        <div class="mission-item ${m.claimed ? 'done' : ''}">
+          <div class="mission-top">
+            <span>${m.claimed ? '✅ ' : ''}${m.label}</span>
+            <span class="mission-reward">+${m.reward} 🪙</span>
+          </div>
+          <div class="mission-bar-bg">
+            <div class="mission-bar-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    updateSkinLabel();
+  }
+
+  let bannerTimer = null;
+  function showEventBanner(text) {
+    eventBanner.textContent = text;
+    eventBanner.classList.remove('hidden');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => eventBanner.classList.add('hidden'), 3600);
+  }
+
+  // Skin selector & shop unlock
+  function updateSkinLabel() {
+    const skin = window.WORM_SKINS[selectedSkinIdx];
+    const unlocked = Prog.isSkinUnlocked(skin);
+    skinNameLabel.textContent = unlocked ? skin.label : `🔒 ${skin.label}`;
+    localStorage.setItem('wormate_skin_idx', String(selectedSkinIdx));
+
+    if (unlocked) {
+      unlockSkinBtn.classList.add('hidden');
+      playBtn.disabled = false;
+      playBtn.style.opacity = '1';
+    } else {
+      unlockSkinBtn.classList.remove('hidden');
+      unlockSkinBtn.textContent = `🔓 Atbloķēt par ${skin.price} 🪙`;
+      playBtn.disabled = true;
+      playBtn.style.opacity = '0.55';
+    }
+  }
+
+  unlockSkinBtn.addEventListener('click', () => {
+    const skin = window.WORM_SKINS[selectedSkinIdx];
+    if (Prog.unlockSkin(skin)) {
+      Audio.playLevelUp();
+      showEventBanner(`✨ Atbloķēts skins: ${skin.label}!`);
+      refreshProfileUI();
+    } else {
+      showEventBanner(`🪙 Nepietiek monētu! Vajag ${skin.price} 🪙`);
+    }
+  });
+
+  prevSkinBtn.addEventListener('click', () => {
+    selectedSkinIdx = (selectedSkinIdx - 1 + window.WORM_SKINS.length) % window.WORM_SKINS.length;
+    updateSkinLabel();
+  });
+
+  nextSkinBtn.addEventListener('click', () => {
+    selectedSkinIdx = (selectedSkinIdx + 1) % window.WORM_SKINS.length;
+    updateSkinLabel();
+  });
+
+  refreshProfileUI();
+
+  // HiDPI resize
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let width = window.innerWidth;
   let height = window.innerHeight;
@@ -177,7 +229,7 @@
   window.addEventListener('resize', resize);
   resize();
 
-  // State
+  // Game state
   let ws = null;
   let localEngine = null;
   let connected = false;
@@ -185,6 +237,8 @@
   let worldRadius = 2600;
   let myWormId = null;
   let isPlaying = false;
+  let lastTierName = 'Mazulis';
+  let lastKillsCount = 0;
 
   let prevState = null;
   let currState = null;
@@ -201,7 +255,7 @@
   let keyBoost = false;
   let lastInputSent = 0;
 
-  // Visual FX
+  // FX
   const particles = [];
   const shockwaves = [];
   const floatingTexts = [];
@@ -216,25 +270,18 @@
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * speedMax;
       particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
         r: 2.5 + Math.random() * 4,
         color: color || BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)],
-        life: 0.45 + Math.random() * 0.28,
-        maxLife: 0.73
+        life: 0.45 + Math.random() * 0.28, maxLife: 0.73
       });
     }
   }
 
   function spawnDeathBurst(x, y) {
     spawnParticles(x, y, null, 22, 240);
-    if (use3D && renderer3d) {
-      renderer3d.spawnShockwave(x, y);
-    } else {
-      shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
-    }
+    if (use3D && renderer3d) renderer3d.spawnShockwave(x, y);
+    else shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
   }
 
   function spawnFloatingText(x, y, text, color = '#248249') {
@@ -253,29 +300,9 @@
     el.className = 'kill-toast';
     el.innerHTML = `<span class="killer">${escapeHtml(killer)}</span> pieveica <span class="victim">${escapeHtml(victim)}</span>!`;
     killFeed.appendChild(el);
-    while (killFeed.children.length > 3) {
-      killFeed.removeChild(killFeed.firstChild);
-    }
+    while (killFeed.children.length > 3) killFeed.removeChild(killFeed.firstChild);
     setTimeout(() => el.remove(), 3600);
   }
-
-  // Skin selector preview
-  function updateSkinLabel() {
-    const skin = window.WORM_SKINS[selectedSkinIdx];
-    skinNameLabel.textContent = skin.label;
-    localStorage.setItem('wormate_skin_idx', String(selectedSkinIdx));
-  }
-  updateSkinLabel();
-
-  prevSkinBtn.addEventListener('click', () => {
-    selectedSkinIdx = (selectedSkinIdx - 1 + window.WORM_SKINS.length) % window.WORM_SKINS.length;
-    updateSkinLabel();
-  });
-
-  nextSkinBtn.addEventListener('click', () => {
-    selectedSkinIdx = (selectedSkinIdx + 1) % window.WORM_SKINS.length;
-    updateSkinLabel();
-  });
 
   function renderSkinPreview(t) {
     const pctx = skinPreviewCtx;
@@ -284,16 +311,16 @@
     pctx.clearRect(0, 0, pw, ph);
 
     const skin = window.WORM_SKINS[selectedSkinIdx];
-    const segCount = 16;
-    const radius = 17;
-    const startX = 195;
+    const segCount = 15;
+    const radius = 16;
+    const startX = 180;
     const baseY = ph / 2 + 2;
 
     const pts = [];
     for (let i = 0; i < segCount; i++) {
       pts.push({
-        x: startX - i * 10.5,
-        y: baseY + Math.sin(t * 0.0055 - i * 0.45) * 11
+        x: startX - i * 10,
+        y: baseY + Math.sin(t * 0.0055 - i * 0.45) * 10
       });
     }
 
@@ -313,15 +340,21 @@
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
   }
 
-  // Networking & Local Fallback
-  function setModeBadge(isOnline, onlineCount = 0) {
+  function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {
     if (isOnline) {
       modeBadge.className = 'mode-badge online';
-      modeBadge.textContent = `🟢 Tiešsaistē • ${onlineCount} spēlētāji`;
+      modeBadge.textContent = `🟢 Tiešsaistē (${roomCode}) • ${onlineCount}`;
     } else {
       modeBadge.className = 'mode-badge offline';
       modeBadge.textContent = '🤖 Lokālais režīms (AI)';
     }
+  }
+
+  function handleMissionCompleted(m) {
+    if (!m) return;
+    Audio.playLevelUp();
+    showEventBanner(`🎯 Misija izpildīta: ${m.label} (+${m.reward} 🪙)!`);
+    refreshProfileUI();
   }
 
   function handleMessage(msg) {
@@ -330,24 +363,33 @@
     } else if (msg.type === 'joined') {
       myWormId = msg.wormId;
       isPlaying = true;
+      lastTierName = 'Mazulis';
+      lastKillsCount = 0;
       menuOverlay.classList.add('hidden');
       gameOverOverlay.classList.add('hidden');
       hud.classList.remove('hidden');
     } else if (msg.type === 'powerup') {
-      playPowerupSound();
+      Audio.playPowerup();
       const names = {
         magnet: '🧲 Magnēts!',
         x2: '⭐ x2 Punkti!',
         speed: '⚡ Turbo ātrums!',
-        radar: '🔭 Radars!'
+        radar: '🔭 Radars!',
+        ghost: '👻 Spoka režīms!',
+        freeze: '❄️ Ledus vilnis!'
       };
       spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#8338ec');
     } else if (msg.type === 'dead') {
       isPlaying = false;
       myWormId = null;
-      playDeathSound();
+      Audio.playDeath();
       hud.classList.add('hidden');
+
+      const earned = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills });
+      refreshProfileUI();
+
       killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
+      coinsEarnedPill.textContent = `+${earned} 🪙 nopelnītas!`;
       finalScore.textContent = msg.score;
       finalLength.textContent = msg.length;
       finalKills.textContent = msg.kills;
@@ -358,28 +400,49 @@
     } else if (msg.type === 'state') {
       prevState = currState;
       currState = msg;
+      worldRadius = msg.worldRadius || worldRadius;
       lastStateTime = performance.now();
 
       if (!localEngine) {
-        setModeBadge(true, msg.onlinePlayers || 0);
+        setModeBadge(true, msg.onlinePlayers || 0, msg.room || 'PUBLIC');
       }
 
       if (msg.eaten && msg.eaten.length > 0) {
         if (use3D && renderer3d && myWormId) {
           renderer3d.triggerEatPulse(myWormId, performance.now());
         }
+        handleMissionCompleted(Prog.recordEat(msg.eaten.length));
         for (const e of msg.eaten) {
-          spawnParticles(e.x, e.y, e.c, e.v >= 10 ? 9 : 5, 110);
-          if (e.v >= 6) spawnFloatingText(e.x, e.y - 8, `+${e.v}`, '#ff9f1c');
-          playEatSound(e.v);
+          spawnParticles(e.x, e.y, e.c, e.v >= 100 ? 24 : e.v >= 10 ? 9 : 5, e.v >= 100 ? 240 : 110);
+          if (e.v >= 6) spawnFloatingText(e.x, e.y - 8, `+${e.v}`, e.v >= 100 ? '#ffbe0b' : '#ff9f1c');
+          Audio.playEat(e.v);
         }
       }
 
       if (msg.events && msg.events.length > 0) {
         for (const ev of msg.events) {
-          spawnDeathBurst(ev.x, ev.y);
           if (ev.type === 'kill') {
+            spawnDeathBurst(ev.x, ev.y);
             pushKillToast(ev.killer, ev.victim);
+          } else if (ev.type === 'burst') {
+            spawnDeathBurst(ev.x, ev.y);
+          } else if (ev.type === 'banner') {
+            showEventBanner(ev.text);
+          } else if (ev.type === 'golden_cake') {
+            spawnDeathBurst(ev.x, ev.y);
+            Audio.playGoldenCake();
+            showEventBanner(`🎂 ${ev.by} apēda Zelta Torti (+${ev.value})!`);
+            if (ev.byId === myWormId) {
+              Prog.addCoins(35);
+              refreshProfileUI();
+            }
+          } else if (ev.type === 'br_win') {
+            Audio.playGoldenCake();
+            showEventBanner(`🏆 Battle Royale uzvarētājs: ${ev.winner}!`);
+            if (ev.winnerId === myWormId) {
+              Prog.addCoins(100);
+              refreshProfileUI();
+            }
           }
         }
       }
@@ -390,10 +453,7 @@
 
   function startLocalFallback() {
     if (localEngine) return;
-    if (ws) {
-      try { ws.close(); } catch {}
-      ws = null;
-    }
+    if (ws) { try { ws.close(); } catch {} ws = null; }
     connected = true;
     connBanner.classList.add('hidden');
     setModeBadge(false);
@@ -401,30 +461,18 @@
   }
 
   function sendMsg(obj) {
-    if (localEngine) {
-      localEngine.send(obj);
-    } else if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify(obj));
-    }
+    if (localEngine) localEngine.send(obj);
+    else if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
   }
 
   function connect() {
-    if (location.protocol === 'file:') {
-      startLocalFallback();
-      return;
-    }
+    if (location.protocol === 'file:') { startLocalFallback(); return; }
 
-    // Allow pointing static frontend to a remote multiplayer server via ?server=wss://...
     const customServer = new URLSearchParams(location.search).get('server');
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = customServer || `${proto}//${location.host}`;
 
-    try {
-      ws = new WebSocket(wsUrl);
-    } catch {
-      startLocalFallback();
-      return;
-    }
+    try { ws = new WebSocket(wsUrl); } catch { startLocalFallback(); return; }
 
     connBanner.textContent = 'Savienojas ar serveri...';
     connBanner.classList.remove('hidden');
@@ -438,7 +486,7 @@
       connected = true;
       everConnectedWS = true;
       connBanner.classList.add('hidden');
-      setModeBadge(true, 0);
+      setModeBadge(true, 0, 'PUBLIC');
     });
 
     ws.addEventListener('message', (ev) => {
@@ -448,18 +496,11 @@
     });
 
     ws.addEventListener('error', () => {
-      if (!everConnectedWS) {
-        clearTimeout(fallbackTimer);
-        startLocalFallback();
-      }
+      if (!everConnectedWS) { clearTimeout(fallbackTimer); startLocalFallback(); }
     });
 
     ws.addEventListener('close', () => {
-      if (!everConnectedWS) {
-        clearTimeout(fallbackTimer);
-        startLocalFallback();
-        return;
-      }
+      if (!everConnectedWS) { clearTimeout(fallbackTimer); startLocalFallback(); return; }
       connected = false;
       isPlaying = false;
       connBanner.textContent = 'Savienojums pārtrūka. Mēģina pieslēgties...';
@@ -470,11 +511,14 @@
 
   function joinGame() {
     if (!connected) return;
-    ensureAudio();
+    const skin = window.WORM_SKINS[selectedSkinIdx];
+    if (!Prog.isSkinUnlocked(skin)) return;
+    Audio.unlock();
     const nick = nicknameInput.value.trim() || 'Spēlētājs';
+    const room = roomInput.value.trim().toUpperCase() || 'PUBLIC';
     localStorage.setItem('wormate_nick', nick);
-    const skin = window.WORM_SKINS[selectedSkinIdx].id;
-    sendMsg({ type: 'join', name: nick, skin });
+    localStorage.setItem('wormate_room', room === 'PUBLIC' ? '' : room);
+    sendMsg({ type: 'join', name: nick, skin: skin.id, room, mode: selectedMode });
   }
 
   playBtn.addEventListener('click', joinGame);
@@ -482,34 +526,39 @@
   backToMenuBtn.addEventListener('click', () => {
     gameOverOverlay.classList.add('hidden');
     menuOverlay.classList.remove('hidden');
+    refreshProfileUI();
   });
-  nicknameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') joinGame();
+  nicknameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinGame(); });
+  roomInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinGame(); });
+
+  // Emotes (keys 1-4 or buttons)
+  const EMOTE_KEYS = { Digit1: '😎', Digit2: '😂', Digit3: '🔥', Digit4: '💀' };
+  function triggerEmote(icon) {
+    if (!isPlaying) return;
+    Audio.playEmote();
+    sendMsg({ type: 'emote', icon });
+  }
+  document.querySelectorAll('.emote-btn').forEach(btn => {
+    btn.addEventListener('click', () => triggerEmote(btn.dataset.emote));
   });
 
   // Mouse, keyboard & touch controls
   window.addEventListener('mousemove', (e) => {
     inputAngle = Math.atan2(e.clientY - height / 2, e.clientX - width / 2);
   });
-
-  window.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && isPlaying) mouseBoost = true;
-  });
-
-  window.addEventListener('mouseup', (e) => {
-    if (e.button === 0) mouseBoost = false;
-  });
+  window.addEventListener('mousedown', (e) => { if (e.button === 0 && isPlaying) mouseBoost = true; });
+  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseBoost = false; });
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && isPlaying) {
+    if (!isPlaying) return;
+    if (e.code === 'Space') {
       keyBoost = true;
       e.preventDefault();
+    } else if (EMOTE_KEYS[e.code]) {
+      triggerEmote(EMOTE_KEYS[e.code]);
     }
   });
-
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') keyBoost = false;
-  });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') keyBoost = false; });
 
   window.addEventListener('touchstart', (e) => {
     if (!isPlaying) return;
@@ -517,16 +566,12 @@
     inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
     if (e.touches.length >= 2) mouseBoost = true;
   }, { passive: true });
-
   window.addEventListener('touchmove', (e) => {
     if (!isPlaying) return;
     const t = e.touches[0];
     inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
   }, { passive: true });
-
-  window.addEventListener('touchend', (e) => {
-    if (e.touches.length < 2) mouseBoost = false;
-  }, { passive: true });
+  window.addEventListener('touchend', (e) => { if (e.touches.length < 2) mouseBoost = false; }, { passive: true });
 
   function sendInput(now) {
     if (!isPlaying || !connected) return;
@@ -539,7 +584,6 @@
     });
   }
 
-  // Growth tiers for visual progression
   const GROWTH_TIERS = [
     { name: 'Mazulis', min: 0, max: 120 },
     { name: 'Mednieks', min: 120, max: 350 },
@@ -548,7 +592,6 @@
     { name: '👑 Leģenda', min: 1800, max: 4000 }
   ];
 
-  // HUD updates
   function updateHUD(state) {
     if (!state.me) return;
 
@@ -557,9 +600,27 @@
     hudRank.textContent = `#${state.me.rank}/${state.me.totalWorms}`;
     hudKills.textContent = state.me.kills;
 
+    lbTitle.textContent = state.mode === 'royale'
+      ? `🔥 Dzīvi: ${state.aliveCount || state.me.totalWorms}`
+      : '🏆 Līderi';
+
+    // Track score & kill missions live
+    handleMissionCompleted(Prog.recordScore(state.me.score, state.me.length));
+    if (state.me.kills > lastKillsCount) {
+      lastKillsCount = state.me.kills;
+      handleMissionCompleted(Prog.recordKill(state.me.kills));
+    }
+
     let tier = GROWTH_TIERS[0];
     for (const t of GROWTH_TIERS) {
       if (state.me.score >= t.min) tier = t;
+    }
+    if (tier.name !== lastTierName) {
+      if (state.me.score >= 120) {
+        Audio.playLevelUp();
+        showEventBanner(`⬆️ Jauns līmenis: ${tier.name}!`);
+      }
+      lastTierName = tier.name;
     }
     hudTier.textContent = tier.name;
     const pct = Math.min(100, Math.max(6, ((state.me.score - tier.min) / (tier.max - tier.min)) * 100));
@@ -569,12 +630,13 @@
     for (const [key, secs] of Object.entries(state.me.effects)) {
       if (secs > 0) {
         const meta = R.EFFECT_META[key];
-        const pct = Math.min(100, (secs / meta.max) * 100);
+        if (!meta) continue;
+        const epct = Math.min(100, (secs / meta.max) * 100);
         effHtml += `
           <div class="effect-badge">
             <span>${meta.label}</span>
             <div class="effect-bar-bg">
-              <div class="effect-bar-fill" style="width:${pct}%;background:${meta.color}"></div>
+              <div class="effect-bar-fill" style="width:${epct}%;background:${meta.color}"></div>
             </div>
             <span>${Math.ceil(secs)}s</span>
           </div>
@@ -602,7 +664,7 @@
     R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId);
   }
 
-  // Main render loop (60/120+ FPS with smooth snapshot interpolation)
+  // Main render loop
   let lastFrameTime = performance.now();
 
   function frame(now) {
@@ -668,7 +730,6 @@
         });
       } else {
         R.drawBackground(ctx, width, height, camX, camY, camZoom, worldRadius, now);
-
         ctx.save();
         ctx.translate(width / 2, height / 2);
         ctx.scale(camZoom, camZoom);
@@ -677,7 +738,6 @@
         for (const f of currState.foods) R.drawSweet(ctx, f, now);
         for (const p of currState.powerups) R.drawPowerup(ctx, p, now);
 
-        // Draw other worms, then player's worm on top
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;
           const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId);
@@ -694,36 +754,24 @@
           }
         }
 
-        // Shockwaves
         for (let i = shockwaves.length - 1; i >= 0; i--) {
           const sw = shockwaves[i];
           sw.life -= dt;
-          if (sw.life <= 0) {
-            shockwaves.splice(i, 1);
-            continue;
-          }
+          if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
           const progress = 1 - sw.life / sw.maxLife;
-          const r = R.lerp(16, sw.maxR, progress);
           ctx.beginPath();
-          ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+          ctx.arc(sw.x, sw.y, R.lerp(16, sw.maxR, progress), 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(255, 190, 11, ${(1 - progress) * 0.7})`;
           ctx.lineWidth = 6 * (1 - progress) + 1;
           ctx.stroke();
         }
 
-        // Particles
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.life -= dt;
-          if (pt.life <= 0) {
-            particles.splice(i, 1);
-            continue;
-          }
-          pt.x += pt.vx * dt;
-          pt.y += pt.vy * dt;
-          pt.vx *= 0.92;
-          pt.vy *= 0.92;
-
+          if (pt.life <= 0) { particles.splice(i, 1); continue; }
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          pt.vx *= 0.92; pt.vy *= 0.92;
           ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
@@ -732,14 +780,10 @@
         }
         ctx.globalAlpha = 1;
 
-        // Floating texts
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
           const ft = floatingTexts[i];
           ft.life -= dt;
-          if (ft.life <= 0) {
-            floatingTexts.splice(i, 1);
-            continue;
-          }
+          if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
           ft.y -= 38 * dt;
           ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
           ctx.font = '700 16px Fredoka, sans-serif';
@@ -751,22 +795,12 @@
           ctx.fillText(ft.text, ft.x, ft.y);
         }
         ctx.globalAlpha = 1;
-
         ctx.restore();
       }
     } else if (use3D && renderer3d) {
       renderer3d.renderFrame({
-        state: null,
-        prevMap: new Map(),
-        interpT: 0,
-        now,
-        dt,
-        camX: 0,
-        camY: 0,
-        camZoom: 1,
-        worldRadius,
-        myWormId: null,
-        floatingTexts
+        state: null, prevMap: new Map(), interpT: 0, now, dt,
+        camX: 0, camY: 0, camZoom: 1, worldRadius, myWormId: null, floatingTexts
       });
     } else {
       R.drawBackground(ctx, width, height, 0, 0, 1, worldRadius, now);
