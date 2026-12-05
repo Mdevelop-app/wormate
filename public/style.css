@@ -108,6 +108,131 @@ html, body {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
+.level-badge {
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  font-family: 'Fredoka', sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0369a1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.rubies-badge {
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(135deg, #ffe4ec, #ffb3c9);
+  font-family: 'Fredoka', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #a3003b;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.pill.shield { background: #06d6a0; color: #0b4a38; }
+
+/* Evolution Skills & Missions Tabs */
+.side-tabs {
+  display: flex;
+  gap: 6px;
+  background: #edf5e4;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.side-tab {
+  flex: 1;
+  border: none;
+  border-radius: 9px;
+  padding: 6px 8px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: #546b4c;
+  background: transparent;
+  cursor: pointer;
+}
+
+.side-tab.active {
+  background: #ffffff;
+  color: #1c7c3d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skill-item {
+  background: #f4faee;
+  border: 2px solid #d9eccb;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2d4227;
+}
+
+.skill-desc {
+  font-size: 11px;
+  font-weight: 700;
+  color: #677d61;
+  margin: 2px 0 6px;
+}
+
+.skill-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.skill-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.skill-pip {
+  width: 12px;
+  height: 6px;
+  border-radius: 99px;
+  background: #d5e6c8;
+}
+
+.skill-pip.filled {
+  background: #22a854;
+}
+
+.skill-buy-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 4px 9px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ffe169, #ffbe0b);
+  color: #7c4a00;
+  cursor: pointer;
+}
+
+.skill-buy-btn:disabled {
+  background: #dce8d3;
+  color: #6b7d65;
+  cursor: default;
+}
+
 /* Event Announcement Banner */
 .event-banner {
   position: fixed;

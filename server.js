@@ -11,6 +11,9 @@ const TICK_RATE = 30;
 const DT = 1 / TICK_RATE;
 const TARGET_FOOD_COUNT = 640;
 const TARGET_POWERUP_COUNT = 13;
+const TARGET_BUG_COUNT = 14;
+const TARGET_DRAGONFLY_COUNT = 6;
+const TARGET_CHEST_COUNT = 5;
 const MIN_TOTAL_WORMS = 16;
 
 const SKIN_IDS = [
@@ -20,32 +23,33 @@ const SKIN_IDS = [
 ];
 
 const BOT_NAMES = [
-  'Saldummīlis', 'Kūciņa', 'Virtulis', 'Zibens', 'Lācītis',
-  'Karamelīte', 'TurboTārps', 'Čempions', 'Mellenīte', 'Zefīrs',
-  'Šokolāde', 'Pūķis', 'Konfekte', 'Vētra', 'Smaidiņš',
-  'Medus', 'Pica', 'Vafele', 'Oga', 'Kosmoss',
+  'Kobra', 'Vipera', 'Pūķis', 'Zibens', 'Lācītis',
+  'Smaragds', 'TurboČūska', 'Čempions', 'Mellenīte', 'Zefīrs',
+  'Šokolāde', 'Anakonda', 'Mamba', 'Vētra', 'Smaidiņš',
+  'Medus', 'Karamelīte', 'Vafele', 'Oga', 'Kosmoss',
   'Nindzja', 'Kapteinis', 'Rēgs', 'Sprīdītis'
 ];
 
 const FOOD_TYPES = [
-  { type: 'jelly', value: 2, radius: 7, weight: 38 },
+  { type: 'jelly', value: 2, radius: 7, weight: 40 },
   { type: 'candy', value: 3, radius: 9, weight: 26 },
   { type: 'cookie', value: 5, radius: 11, weight: 14 },
-  { type: 'lollipop', value: 7, radius: 13, weight: 9 },
+  { type: 'lollipop', value: 7, radius: 13, weight: 8 },
   { type: 'cupcake', value: 8, radius: 14, weight: 6 },
   { type: 'donut', value: 11, radius: 15, weight: 4 },
-  { type: 'cake', value: 15, radius: 17, weight: 3 }
+  { type: 'cake', value: 15, radius: 17, weight: 2 }
 ];
 const FOOD_WEIGHT_TOTAL = FOOD_TYPES.reduce((s, f) => s + f.weight, 0);
 
-const POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze'];
+const POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
 const POWERUP_DURATIONS = {
   magnet: 14,
   x2: 15,
   speed: 10,
   radar: 14,
   ghost: 6,
-  freeze: 6
+  freeze: 6,
+  shield: 14
 };
 
 const CANDY_COLORS = [
@@ -53,14 +57,16 @@ const CANDY_COLORS = [
   '#ffbe0b', '#fb5607', '#ff006e', '#06d6a0', '#ff70a6'
 ];
 
+const BUG_COLORS = ['#ff3b5c', '#ffbe0b', '#00f5d4', '#9b5de5', '#ff6d00'];
 const ALLOWED_EMOTES = ['😎', '😂', '🔥', '💀'];
 
 let nextId = 1;
-const rooms = new Map(); // roomKey -> Room
-const clients = new Map(); // ws -> { id, roomKey, wormId }
+const rooms = new Map();
+const clients = new Map();
 
 function rand(min, max) { return Math.random() * (max - min) + min; }
 function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function clampSkill(v) { return Math.max(1, Math.min(5, Math.floor(Number(v) || 1))); }
 
 function randomPointInCircle(maxRadius) {
   const angle = Math.random() * Math.PI * 2;
@@ -109,14 +115,13 @@ class GameRoom {
     this.worms = new Map();
     this.foods = new Map();
     this.powerups = new Map();
-    this.clients = new Set(); // ws set
+    this.creatures = new Map(); // living beetles & dragonflies!
+    this.chests = new Map(); // golden treasure chests!
+    this.clients = new Set();
     this.tickEvents = [];
 
-    // Golden Cake boss event
     this.goldenCake = null;
     this.goldenCakeTimer = 28;
-
-    // Battle Royale state
     this.brResetTimer = 0;
     this.brWinner = null;
 
@@ -128,6 +133,8 @@ class GameRoom {
     this.worms.clear();
     this.foods.clear();
     this.powerups.clear();
+    this.creatures.clear();
+    this.chests.clear();
     this.goldenCake = null;
     this.goldenCakeTimer = 28;
     this.brResetTimer = 0;
@@ -135,6 +142,9 @@ class GameRoom {
 
     for (let i = 0; i < TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
+    for (let i = 0; i < TARGET_BUG_COUNT; i++) this.spawnCreature('beetle');
+    for (let i = 0; i < TARGET_DRAGONFLY_COUNT; i++) this.spawnCreature('dragonfly');
+    for (let i = 0; i < TARGET_CHEST_COUNT; i++) this.spawnChest();
     for (let i = 0; i < MIN_TOTAL_WORMS; i++) this.spawnBot();
   }
 
@@ -176,17 +186,42 @@ class GameRoom {
     return p;
   }
 
-  createWorm({ name, skin, isBot = false, ws = null }) {
+  spawnCreature(kind = 'beetle') {
+    const pos = randomPointInCircle(Math.max(180, this.worldRadius - 240));
+    const id = nextId++;
+    const isFly = kind === 'dragonfly';
+    const c = {
+      id,
+      kind,
+      x: pos.x,
+      y: pos.y,
+      angle: rand(-Math.PI, Math.PI),
+      speed: isFly ? 175 : 88,
+      radius: isFly ? 18 : 16,
+      value: isFly ? 45 : 28,
+      color: BUG_COLORS[Math.floor(Math.random() * BUG_COLORS.length)],
+      turnTimer: rand(0.4, 1.5)
+    };
+    this.creatures.set(id, c);
+    return c;
+  }
+
+  spawnChest() {
+    const pos = randomPointInCircle(Math.max(200, this.worldRadius - 300));
+    const id = nextId++;
+    const ch = { id, x: pos.x, y: pos.y, radius: 28 };
+    this.chests.set(id, ch);
+    return ch;
+  }
+
+  createWorm({ name, skin, isBot = false, ws = null, skills = null }) {
     const id = nextId++;
     let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
       const candidate = randomPointInCircle(this.worldRadius * 0.74);
       let safe = true;
       for (const other of this.worms.values()) {
-        if (Math.hypot(candidate.x - other.x, candidate.y - other.y) < 320) {
-          safe = false;
-          break;
-        }
+        if (Math.hypot(candidate.x - other.x, candidate.y - other.y) < 320) { safe = false; break; }
       }
       if (safe) { spawnPos = candidate; break; }
     }
@@ -207,10 +242,16 @@ class GameRoom {
 
     const worm = {
       id,
-      name: (name || 'Tārpiņš').slice(0, 16),
+      name: (name || 'Čūska').slice(0, 16),
       skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 10)],
       isBot,
       ws,
+      skills: {
+        magnet: clampSkill(skills && skills.magnet),
+        boost: clampSkill(skills && skills.boost),
+        greed: clampSkill(skills && skills.greed),
+        vision: clampSkill(skills && skills.vision)
+      },
       x: spawnPos.x,
       y: spawnPos.y,
       angle,
@@ -225,7 +266,7 @@ class GameRoom {
       emote: null,
       emoteTimer: 0,
       slowed: false,
-      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0 },
+      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
       segments,
       aiTimer: 0,
       aiWanderAngle: angle,
@@ -246,21 +287,47 @@ class GameRoom {
     return this.createWorm({ name, skin, isBot: true });
   }
 
+  updateCreatures() {
+    for (const c of this.creatures.values()) {
+      c.turnTimer -= DT;
+
+      // Stay inside arena
+      if (Math.hypot(c.x, c.y) > this.worldRadius - 180) {
+        c.angle = lerpAngle(c.angle, Math.atan2(-c.y, -c.x), 5 * DT);
+      } else {
+        // Gently flee from very close snakes
+        let fleeAngle = null;
+        for (const w of this.worms.values()) {
+          const d = Math.hypot(c.x - w.x, c.y - w.y);
+          if (d < 170) {
+            fleeAngle = Math.atan2(c.y - w.y, c.x - w.x);
+            break;
+          }
+        }
+        if (fleeAngle !== null) {
+          c.angle = lerpAngle(c.angle, fleeAngle, 4.5 * DT);
+        } else if (c.turnTimer <= 0) {
+          c.turnTimer = rand(0.5, 1.6);
+          c.angle = normalizeAngle(c.angle + rand(-1.1, 1.1));
+        }
+      }
+
+      c.x += Math.cos(c.angle) * c.speed * DT;
+      c.y += Math.sin(c.angle) * c.speed * DT;
+    }
+  }
+
   updateBotAI(worm) {
     worm.aiTimer -= DT;
 
-    // 1. Wall avoidance
     if (Math.hypot(worm.x, worm.y) > this.worldRadius - 300) {
       worm.targetAngle = Math.atan2(-worm.y, -worm.x);
       worm.boosting = false;
       return;
     }
 
-    // 2. Danger avoidance (unless ghost mode active)
     if (worm.effects.ghost <= 0) {
-      let avoidX = 0;
-      let avoidY = 0;
-      let dangerLevel = 0;
+      let avoidX = 0, avoidY = 0, dangerLevel = 0;
       const lookAhead = 190 + worm.radius * 3.0;
 
       for (const other of this.worms.values()) {
@@ -268,8 +335,7 @@ class GameRoom {
         const step = other.segments.length > 50 ? 2 : 1;
         for (let i = 0; i < other.segments.length; i += step) {
           const seg = other.segments[i];
-          const dx = seg.x - worm.x;
-          const dy = seg.y - worm.y;
+          const dx = seg.x - worm.x, dy = seg.y - worm.y;
           const distSq = dx * dx + dy * dy;
           if (distSq < lookAhead * lookAhead) {
             const dist = Math.sqrt(distSq) || 1;
@@ -291,11 +357,9 @@ class GameRoom {
       }
     }
 
-    // 3. Seek Golden Cake, powerups, or high-value sweets
     if (worm.aiTimer <= 0) {
       worm.aiTimer = rand(0.18, 0.4);
-      let bestTarget = null;
-      let bestScore = -Infinity;
+      let bestTarget = null, bestScore = -Infinity;
 
       if (this.goldenCake) {
         const d = Math.hypot(this.goldenCake.x - worm.x, this.goldenCake.y - worm.y);
@@ -305,33 +369,40 @@ class GameRoom {
         }
       }
 
+      // Hunt chests & bugs!
+      for (const ch of this.chests.values()) {
+        const d = Math.hypot(ch.x - worm.x, ch.y - worm.y);
+        if (d < 540) {
+          const val = 900 / (d + 40);
+          if (val > bestScore) { bestScore = val; bestTarget = { x: ch.x, y: ch.y, boost: d < 240 && worm.score > 50 }; }
+        }
+      }
+      for (const c of this.creatures.values()) {
+        const d = Math.hypot(c.x - worm.x, c.y - worm.y);
+        if (d < 440) {
+          const val = (c.value * 22) / (d + 40);
+          if (val > bestScore) { bestScore = val; bestTarget = { x: c.x, y: c.y, boost: d < 220 && worm.score > 55 }; }
+        }
+      }
+
       for (const p of this.powerups.values()) {
         const d = Math.hypot(p.x - worm.x, p.y - worm.y);
         if (d < 500) {
           const val = 420 / (d + 40);
-          if (val > bestScore) {
-            bestScore = val;
-            bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 };
-          }
+          if (val > bestScore) { bestScore = val; bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 }; }
         }
       }
 
       const searchRadius = 460;
       for (const f of this.foods.values()) {
-        const dx = f.x - worm.x;
-        const dy = f.y - worm.y;
+        const dx = f.x - worm.x, dy = f.y - worm.y;
         if (Math.abs(dx) > searchRadius || Math.abs(dy) > searchRadius) continue;
         const d = Math.hypot(dx, dy);
         if (d < searchRadius) {
-          const lootBonus = f.loot ? 3.2 : 1.0;
-          const val = (f.value * lootBonus * 18) / (d + 35);
+          const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
           if (val > bestScore) {
             bestScore = val;
-            bestTarget = {
-              x: f.x,
-              y: f.y,
-              boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35
-            };
+            bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 };
           }
         }
       }
@@ -360,19 +431,9 @@ class GameRoom {
 
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
-      this.tickEvents.push({
-        type: 'kill',
-        killer: killer.name,
-        victim: worm.name,
-        x: Math.round(worm.x),
-        y: Math.round(worm.y)
-      });
+      this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
     } else {
-      this.tickEvents.push({
-        type: 'burst',
-        x: Math.round(worm.x),
-        y: Math.round(worm.y)
-      });
+      this.tickEvents.push({ type: 'burst', x: Math.round(worm.x), y: Math.round(worm.y) });
     }
 
     if (worm.ws && worm.ws.readyState === 1) {
@@ -387,13 +448,10 @@ class GameRoom {
       }));
     }
 
-    if (worm.ws && clients.has(worm.ws)) {
-      clients.get(worm.ws).wormId = null;
-    }
+    if (worm.ws && clients.has(worm.ws)) clients.get(worm.ws).wormId = null;
   }
 
   tick() {
-    // Battle Royale shrinking & win check
     if (this.mode === 'royale') {
       if (this.brResetTimer > 0) {
         this.brResetTimer -= DT;
@@ -405,37 +463,38 @@ class GameRoom {
         if (this.worldRadius > BR_MIN_RADIUS) {
           this.worldRadius = Math.max(BR_MIN_RADIUS, this.worldRadius - 22 * DT);
         }
-        // Cull foods/powerups outside shrunk wall
-        for (const [fid, f] of this.foods) {
-          if (Math.hypot(f.x, f.y) > this.worldRadius - 30) this.foods.delete(fid);
-        }
-        for (const [pid, p] of this.powerups) {
-          if (Math.hypot(p.x, p.y) > this.worldRadius - 40) this.powerups.delete(pid);
-        }
+        for (const [fid, f] of this.foods) if (Math.hypot(f.x, f.y) > this.worldRadius - 30) this.foods.delete(fid);
+        for (const [pid, p] of this.powerups) if (Math.hypot(p.x, p.y) > this.worldRadius - 40) this.powerups.delete(pid);
+        for (const [cid, ch] of this.chests) if (Math.hypot(ch.x, ch.y) > this.worldRadius - 40) this.chests.delete(cid);
 
         if (this.worms.size <= 1) {
           const winner = [...this.worms.values()][0];
           this.brWinner = winner ? winner.name : 'Neizšķirts';
           this.brResetTimer = 5.0;
-          this.tickEvents.push({
-            type: 'br_win',
-            winner: this.brWinner,
-            winnerId: winner ? winner.id : null
-          });
+          this.tickEvents.push({ type: 'br_win', winner: this.brWinner, winnerId: winner ? winner.id : null });
         }
       }
     } else {
-      // Classic mode keeps arena populated
       while (this.worms.size < MIN_TOTAL_WORMS) this.spawnBot();
     }
 
-    // Maintain foods & powerups proportional to arena area
     const areaRatio = Math.pow(this.worldRadius / BASE_WORLD_RADIUS, 2);
     const foodTarget = Math.max(90, Math.floor(TARGET_FOOD_COUNT * areaRatio));
     while (this.foods.size < foodTarget) this.spawnFood();
     while (this.powerups.size < Math.max(4, Math.floor(TARGET_POWERUP_COUNT * areaRatio))) this.spawnPowerup();
 
-    // Golden Cake Boss Event
+    // Maintain living beetles, dragonflies & treasure chests
+    let beetleCount = 0, flyCount = 0;
+    for (const c of this.creatures.values()) {
+      if (c.kind === 'dragonfly') flyCount++;
+      else beetleCount++;
+    }
+    while (beetleCount < Math.max(4, Math.floor(TARGET_BUG_COUNT * areaRatio))) { this.spawnCreature('beetle'); beetleCount++; }
+    while (flyCount < Math.max(2, Math.floor(TARGET_DRAGONFLY_COUNT * areaRatio))) { this.spawnCreature('dragonfly'); flyCount++; }
+    while (this.chests.size < Math.max(2, Math.floor(TARGET_CHEST_COUNT * areaRatio))) this.spawnChest();
+
+    this.updateCreatures();
+
     if (!this.goldenCake) {
       this.goldenCakeTimer -= DT;
       if (this.goldenCakeTimer <= 0) {
@@ -445,15 +504,12 @@ class GameRoom {
       }
     }
 
-    // Check Freeze auras before movement
     for (const w of this.worms.values()) w.slowed = false;
     for (const freezer of this.worms.values()) {
       if (freezer.effects.freeze <= 0) continue;
       for (const other of this.worms.values()) {
         if (other.id === freezer.id) continue;
-        if (Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) {
-          other.slowed = true;
-        }
+        if (Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
       }
     }
 
@@ -475,9 +531,10 @@ class GameRoom {
       const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = lerpAngle(worm.angle, worm.targetAngle, turnSpeed * DT);
 
+      const boostSkillBonus = 1 + (worm.skills.boost - 1) * 0.04;
       let speed = 215;
-      if (hasSpeedBuff && canBoost) speed = 435;
-      else if (canBoost) speed = 380;
+      if (hasSpeedBuff && canBoost) speed = 435 * boostSkillBonus;
+      else if (canBoost) speed = 380 * boostSkillBonus;
       else if (hasSpeedBuff) speed = 335;
       if (worm.slowed) speed *= 0.55;
 
@@ -485,7 +542,8 @@ class GameRoom {
       worm.y += Math.sin(worm.angle) * speed * DT;
 
       if (canBoost && !hasSpeedBuff) {
-        worm.score = Math.max(20, worm.score - 13 * DT);
+        const boostCostMult = Math.max(0.5, 1 - (worm.skills.boost - 1) * 0.12);
+        worm.score = Math.max(20, worm.score - 13 * boostCostMult * DT);
         worm.boostDropTimer += DT;
         if (worm.boostDropTimer >= 0.24) {
           worm.boostDropTimer = 0;
@@ -506,8 +564,7 @@ class GameRoom {
       for (let i = 1; i < worm.segments.length; i++) {
         const prev = worm.segments[i - 1];
         const curr = worm.segments[i];
-        const dx = prev.x - curr.x;
-        const dy = prev.y - curr.y;
+        const dx = prev.x - curr.x, dy = prev.y - curr.y;
         const dist = Math.hypot(dx, dy);
         if (dist > spacing) {
           const move = dist - spacing;
@@ -520,32 +577,26 @@ class GameRoom {
         const last = worm.segments[worm.segments.length - 1];
         worm.segments.push({ x: last.x, y: last.y });
       }
-      while (worm.segments.length > targetLen && worm.segments.length > 10) {
-        worm.segments.pop();
-      }
+      while (worm.segments.length > targetLen && worm.segments.length > 10) worm.segments.pop();
     }
 
-    // 2. Eating sweets, Golden Cake & powerups
+    // 2. Eating nectar, living bugs/dragonflies, treasure chests, Golden Cake & powerups
     const eatenEvents = new Map();
     for (const worm of this.worms.values()) {
+      const greedMult = 1 + (worm.skills.greed - 1) * 0.12;
+      const magMult = 1 + (worm.skills.magnet - 1) * 0.15;
       const eatDist = worm.radius + 14;
-      const magnetRange = worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 46);
-      const pullStrength = worm.effects.magnet > 0 ? 540 : 195;
+      const magnetRange = (worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 48)) * magMult;
+      const pullStrength = worm.effects.magnet > 0 ? 540 : 210;
 
-      // Golden Cake check
+      // Golden Cake
       if (this.goldenCake) {
-        const d = Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y);
-        if (d < worm.radius + this.goldenCake.radius) {
-          const mult = worm.effects.x2 > 0 ? 2 : 1;
-          const gained = this.goldenCake.value * mult;
+        if (Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
+          const gained = Math.round(this.goldenCake.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
           worm.score += gained;
           this.tickEvents.push({
-            type: 'golden_cake',
-            by: worm.name,
-            byId: worm.id,
-            x: Math.round(this.goldenCake.x),
-            y: Math.round(this.goldenCake.y),
-            value: gained
+            type: 'golden_cake', by: worm.name, byId: worm.id,
+            x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), value: gained
           });
           if (!worm.isBot) {
             if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
@@ -556,19 +607,54 @@ class GameRoom {
         }
       }
 
+      // Living Beetles & Dragonflies
+      for (const [cid, c] of this.creatures) {
+        if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
+          const gained = Math.round(c.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          worm.score += gained;
+          if (c.kind === 'dragonfly') {
+            worm.effects.speed = Math.max(worm.effects.speed, 4);
+          }
+          for (let k = 0; k < 4; k++) {
+            this.spawnFood(c.x + rand(-28, 28), c.y + rand(-28, 28), 'jelly', true);
+          }
+          this.tickEvents.push({
+            type: 'bug_catch', kind: c.kind, byId: worm.id,
+            x: Math.round(c.x), y: Math.round(c.y), value: gained
+          });
+          if (!worm.isBot) {
+            if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
+            eatenEvents.get(worm.id).push({ x: Math.round(c.x), y: Math.round(c.y), v: gained, c: c.color });
+          }
+          this.creatures.delete(cid);
+        }
+      }
+
+      // Golden Treasure Chests
+      for (const [chid, ch] of this.chests) {
+        if (Math.hypot(worm.x - ch.x, worm.y - ch.y) < worm.radius + ch.radius + 6) {
+          for (let k = 0; k < 10; k++) {
+            this.spawnFood(ch.x + rand(-55, 55), ch.y + rand(-55, 55), null, true);
+          }
+          this.tickEvents.push({
+            type: 'chest_open', by: worm.name, byId: worm.id,
+            x: Math.round(ch.x), y: Math.round(ch.y)
+          });
+          this.chests.delete(chid);
+        }
+      }
+
+      // Nectar orbs
       for (const [fid, f] of this.foods) {
-        const dx = worm.x - f.x;
-        const dy = worm.y - f.y;
+        const dx = worm.x - f.x, dy = worm.y - f.y;
         const maxR = magnetRange + f.radius;
         if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
         const dist = Math.hypot(dx, dy);
 
         if (dist < eatDist + f.radius * 0.7) {
-          const mult = worm.effects.x2 > 0 ? 2 : 1;
-          const gained = f.value * mult;
+          const gained = Math.round(f.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
           worm.score += gained;
           this.foods.delete(fid);
-
           if (!worm.isBot) {
             if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
             eatenEvents.get(worm.id).push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
@@ -580,6 +666,7 @@ class GameRoom {
         }
       }
 
+      // Power-ups
       for (const [pid, p] of this.powerups) {
         if (Math.hypot(worm.x - p.x, worm.y - p.y) < worm.radius + p.radius + 6) {
           worm.effects[p.type] = POWERUP_DURATIONS[p.type];
@@ -591,7 +678,7 @@ class GameRoom {
       }
     }
 
-    // 3. Collisions (Ghost worms phase safely through other worms!)
+    // 3. Collisions (Bubble Shield absorbs 1 fatal worm hit!)
     const deaths = [];
     const wormList = [...this.worms.values()];
 
@@ -608,26 +695,34 @@ class GameRoom {
         const hitDist = w.radius * 0.72 + other.radius * 0.78;
         const hitDistSq = hitDist * hitDist;
 
-        const hdx = w.x - other.x;
-        const hdy = w.y - other.y;
-        if (hdx * hdx + hdy * hdy < hitDistSq && w.score <= other.score) {
-          deaths.push({ worm: w, killer: other, reason: 'worm' });
+        let collided = false;
+        const hdx = w.x - other.x, hdy = w.y - other.y;
+        if (hdx * hdx + hdy * hdy < hitDistSq && w.score <= other.score) collided = true;
+
+        if (!collided) {
+          for (let i = 1; i < other.segments.length; i++) {
+            const seg = other.segments[i];
+            const dx = w.x - seg.x, dy = w.y - seg.y;
+            if (dx * dx + dy * dy < hitDistSq) { collided = true; break; }
+          }
+        }
+
+        if (collided) {
+          if (w.effects.shield > 0) {
+            // Shield saves the worm!
+            w.effects.shield = 0;
+            w.invulnTimer = 1.8;
+            w.angle = normalizeAngle(w.angle + Math.PI);
+            w.targetAngle = w.angle;
+            this.tickEvents.push({ type: 'shield_pop', byId: w.id, x: Math.round(w.x), y: Math.round(w.y) });
+          } else {
+            deaths.push({ worm: w, killer: other, reason: 'worm' });
+          }
           hit = true;
           break;
         }
-
-        for (let i = 1; i < other.segments.length; i++) {
-          const seg = other.segments[i];
-          const dx = w.x - seg.x;
-          const dy = w.y - seg.y;
-          if (dx * dx + dy * dy < hitDistSq) {
-            deaths.push({ worm: w, killer: other, reason: 'worm' });
-            hit = true;
-            break;
-          }
-        }
-        if (hit) break;
       }
+      if (hit) continue;
     }
 
     for (const d of deaths) this.killWorm(d.worm, d.killer, d.reason);
@@ -642,27 +737,15 @@ class GameRoom {
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
     const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({
-      id: w.id,
-      rank: idx + 1,
-      name: w.name,
-      score: Math.floor(w.score),
-      skin: w.skin
+      id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin
     }));
 
     let onlinePlayers = 0;
     for (const w of this.worms.values()) if (!w.isBot) onlinePlayers++;
 
-    const minimapWorms = sortedWorms.map(w => ({
-      id: w.id,
-      x: Math.round(w.x),
-      y: Math.round(w.y),
-      leader: w.id === leaderId
-    }));
-    const minimapPowerups = [...this.powerups.values()].map(p => ({
-      x: Math.round(p.x),
-      y: Math.round(p.y),
-      type: p.type
-    }));
+    const minimapWorms = sortedWorms.map(w => ({ id: w.id, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId }));
+    const minimapPowerups = [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type }));
+    const minimapChests = [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }));
 
     for (const ws of this.clients) {
       if (ws.readyState !== 1) continue;
@@ -671,7 +754,8 @@ class GameRoom {
 
       const camX = myWorm ? myWorm.x : (sortedWorms[0] ? sortedWorms[0].x : 0);
       const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
-      const radarMult = (myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0;
+      const visionBonus = myWorm ? (1 + (myWorm.skills.vision - 1) * 0.06) : 1;
+      const radarMult = ((myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0) * visionBonus;
       const sizeBonus = myWorm ? Math.min(550, (myWorm.radius - 12) * 18) : 0;
       const viewW = (1180 + sizeBonus) * radarMult;
       const viewH = (790 + sizeBonus * 0.7) * radarMult;
@@ -690,16 +774,27 @@ class GameRoom {
         }
       }
 
+      const visCreatures = [];
+      for (const c of this.creatures.values()) {
+        if (Math.abs(c.x - camX) <= viewW && Math.abs(c.y - camY) <= viewH) {
+          visCreatures.push([c.id, Math.round(c.x), Math.round(c.y), Math.round(c.angle * 100) / 100, c.kind, c.color]);
+        }
+      }
+
+      const visChests = [];
+      for (const ch of this.chests.values()) {
+        if (Math.abs(ch.x - camX) <= viewW && Math.abs(ch.y - camY) <= viewH) {
+          visChests.push([ch.id, Math.round(ch.x), Math.round(ch.y)]);
+        }
+      }
+
       const visWorms = [];
       for (const w of this.worms.values()) {
         let inView = Math.abs(w.x - camX) <= viewW + 220 && Math.abs(w.y - camY) <= viewH + 220;
         if (!inView) {
           for (let i = 0; i < w.segments.length; i += 4) {
             const s = w.segments[i];
-            if (Math.abs(s.x - camX) <= viewW + 120 && Math.abs(s.y - camY) <= viewH + 120) {
-              inView = true;
-              break;
-            }
+            if (Math.abs(s.x - camX) <= viewW + 120 && Math.abs(s.y - camY) <= viewH + 120) { inView = true; break; }
           }
         }
         if (!inView) continue;
@@ -711,9 +806,7 @@ class GameRoom {
         }
 
         visWorms.push({
-          id: w.id,
-          name: w.name,
-          skin: w.skin,
+          id: w.id, name: w.name, skin: w.skin,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
@@ -725,6 +818,7 @@ class GameRoom {
           x2: w.effects.x2 > 0,
           ghost: w.effects.ghost > 0,
           freeze: w.effects.freeze > 0,
+          shield: w.effects.shield > 0,
           slowed: w.slowed,
           emote: w.emote,
           segs
@@ -747,7 +841,8 @@ class GameRoom {
             speed: Math.round(myWorm.effects.speed * 10) / 10,
             radar: Math.round(myWorm.effects.radar * 10) / 10,
             ghost: Math.round(myWorm.effects.ghost * 10) / 10,
-            freeze: Math.round(myWorm.effects.freeze * 10) / 10
+            freeze: Math.round(myWorm.effects.freeze * 10) / 10,
+            shield: Math.round(myWorm.effects.shield * 10) / 10
           }
         };
       }
@@ -766,8 +861,10 @@ class GameRoom {
         worms: visWorms,
         foods: visFoods,
         powerups: visPowerups,
+        creatures: visCreatures,
+        chests: visChests,
         leaderboard,
-        minimap: { worms: minimapWorms, powerups: minimapPowerups },
+        minimap: { worms: minimapWorms, powerups: minimapPowerups, chests: minimapChests },
         eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : [],
         events: this.tickEvents
       }));
@@ -781,9 +878,7 @@ function getOrCreateRoom(code, mode) {
     : 'PUBLIC';
   const cleanMode = mode === 'royale' ? 'royale' : 'classic';
   const key = `${cleanMode}:${cleanCode}`;
-  if (!rooms.has(key)) {
-    rooms.set(key, new GameRoom(cleanCode, cleanMode));
-  }
+  if (!rooms.has(key)) rooms.set(key, new GameRoom(cleanCode, cleanMode));
   return { key, room: rooms.get(key) };
 }
 
@@ -796,19 +891,15 @@ function moveClientToRoom(ws, key, room) {
       oldRoom.killWorm(oldRoom.worms.get(client.wormId), null, 'switch');
     }
     oldRoom.clients.delete(ws);
-    if (oldRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') {
-      rooms.delete(client.roomKey);
-    }
+    if (oldRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') rooms.delete(client.roomKey);
   }
   client.roomKey = key;
   client.wormId = null;
   room.clients.add(ws);
 }
 
-// Create default public room
 getOrCreateRoom('PUBLIC', 'classic');
 
-// Express + WebSocket setup
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -821,11 +912,7 @@ wss.on('connection', (ws) => {
   clients.set(ws, client);
   room.clients.add(ws);
 
-  ws.send(JSON.stringify({
-    type: 'welcome',
-    worldRadius: BASE_WORLD_RADIUS,
-    skins: SKIN_IDS
-  }));
+  ws.send(JSON.stringify({ type: 'welcome', worldRadius: BASE_WORLD_RADIUS, skins: SKIN_IDS }));
 
   ws.on('message', (raw) => {
     let msg;
@@ -833,40 +920,28 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'join') {
       const target = getOrCreateRoom(msg.room, msg.mode);
-      if (client.roomKey !== target.key) {
-        moveClientToRoom(ws, target.key, target.room);
-      }
+      if (client.roomKey !== target.key) moveClientToRoom(ws, target.key, target.room);
       const activeRoom = target.room;
       if (client.wormId && activeRoom.worms.has(client.wormId)) return;
 
-      const name = typeof msg.name === 'string' && msg.name.trim()
-        ? msg.name.trim().slice(0, 16)
-        : 'Spēlētājs';
+      const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'rainbow';
-      const worm = activeRoom.createWorm({ name, skin, isBot: false, ws });
+      const worm = activeRoom.createWorm({ name, skin, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
     } else if (msg.type === 'input') {
       if (!client.wormId || !client.roomKey) return;
       const activeRoom = rooms.get(client.roomKey);
-      if (!activeRoom) return;
-      const worm = activeRoom.worms.get(client.wormId);
+      const worm = activeRoom && activeRoom.worms.get(client.wormId);
       if (!worm) return;
-      if (typeof msg.angle === 'number' && Number.isFinite(msg.angle)) {
-        worm.targetAngle = normalizeAngle(msg.angle);
-      }
-      if (typeof msg.boosting === 'boolean') {
-        worm.boosting = msg.boosting;
-      }
+      if (typeof msg.angle === 'number' && Number.isFinite(msg.angle)) worm.targetAngle = normalizeAngle(msg.angle);
+      if (typeof msg.boosting === 'boolean') worm.boosting = msg.boosting;
     } else if (msg.type === 'emote') {
       if (!client.wormId || !client.roomKey) return;
       const activeRoom = rooms.get(client.roomKey);
       const worm = activeRoom && activeRoom.worms.get(client.wormId);
       if (!worm) return;
-      if (ALLOWED_EMOTES.includes(msg.icon)) {
-        worm.emote = msg.icon;
-        worm.emoteTimer = 2.6;
-      }
+      if (ALLOWED_EMOTES.includes(msg.icon)) { worm.emote = msg.icon; worm.emoteTimer = 2.6; }
     }
   });
 
@@ -877,18 +952,14 @@ wss.on('connection', (ws) => {
         activeRoom.killWorm(activeRoom.worms.get(client.wormId), null, 'disconnect');
       }
       activeRoom.clients.delete(ws);
-      if (activeRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') {
-        rooms.delete(client.roomKey);
-      }
+      if (activeRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') rooms.delete(client.roomKey);
     }
     clients.delete(ws);
   });
 });
 
 setInterval(() => {
-  for (const room of rooms.values()) {
-    room.tick();
-  }
+  for (const room of rooms.values()) room.tick();
 }, 1000 / TICK_RATE);
 
 function getLocalIPs() {
@@ -903,7 +974,7 @@ function getLocalIPs() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🪱 Wormate.io 3D Pro serveris palaists!`);
+  console.log(`\n🐍 Little Big Snake 3D Pro serveris palaists!`);
   console.log(`   Lokāli:  http://localhost:${PORT}`);
   for (const ip of getLocalIPs()) {
     console.log(`   Tīklā:   http://${ip}:${PORT}  (draugi var pievienoties!)`);

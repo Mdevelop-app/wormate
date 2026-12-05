@@ -19,10 +19,15 @@
   const connBanner = document.getElementById('connBanner');
   const eventBanner = document.getElementById('eventBanner');
   const modeBadge = document.getElementById('modeBadge');
+  const levelBadge = document.getElementById('levelBadge');
   const coinsBadge = document.getElementById('coinsBadge');
+  const rubiesBadge = document.getElementById('rubiesBadge');
   const killFeed = document.getElementById('killFeed');
   const recordsStrip = document.getElementById('recordsStrip');
+  const skillsPanel = document.getElementById('skillsPanel');
   const missionsList = document.getElementById('missionsList');
+  const tabSkillsBtn = document.getElementById('tabSkillsBtn');
+  const tabMissionsBtn = document.getElementById('tabMissionsBtn');
   const nicknameInput = document.getElementById('nicknameInput');
   const roomInput = document.getElementById('roomInput');
   const playBtn = document.getElementById('playBtn');
@@ -138,11 +143,47 @@
     syncSelectorUI();
   });
 
-  // Profile, Records, Coins & Missions UI
+  // Side panel tabs (Evolution Skills vs Daily Missions)
+  tabSkillsBtn.addEventListener('click', () => {
+    tabSkillsBtn.classList.add('active');
+    tabMissionsBtn.classList.remove('active');
+    skillsPanel.classList.remove('hidden');
+    missionsList.classList.add('hidden');
+  });
+  tabMissionsBtn.addEventListener('click', () => {
+    tabMissionsBtn.classList.add('active');
+    tabSkillsBtn.classList.remove('active');
+    missionsList.classList.remove('hidden');
+    skillsPanel.classList.add('hidden');
+  });
+
+  // Profile, Level, Coins, Rubies, Evolution Skills & Missions UI
   function refreshProfileUI() {
     const p = Prog.getProfile();
+    levelBadge.textContent = `⭐ Lvl ${p.level}`;
     coinsBadge.textContent = `🪙 ${p.coins}`;
+    rubiesBadge.textContent = `💎 ${p.rubies}`;
     recordsStrip.textContent = `🏆 Rekords: ${p.bestScore} • 📏 ${p.bestLength} • ⚔️ ${p.bestKills}`;
+
+    // Render 4 Little Big Snake Evolution Skills
+    skillsPanel.innerHTML = Prog.SKILLS_META.map(sk => {
+      const lvl = p.skills[sk.id] || 1;
+      const cost = Prog.getSkillCost(sk.id);
+      let pips = '';
+      for (let i = 1; i <= Prog.MAX_SKILL_LVL; i++) {
+        pips += `<span class="skill-pip ${i <= lvl ? 'filled' : ''}"></span>`;
+      }
+      const btnHtml = cost
+        ? `<button class="skill-buy-btn" data-skill="${sk.id}" ${p.coins < cost ? 'disabled' : ''}>+${cost} 🪙</button>`
+        : `<button class="skill-buy-btn" disabled>MAX</button>`;
+      return `
+        <div class="skill-item">
+          <div class="skill-head"><span>${sk.icon} ${sk.name}</span><span>Lvl ${lvl}</span></div>
+          <div class="skill-desc">${sk.desc}</div>
+          <div class="skill-foot"><div class="skill-pips">${pips}</div>${btnHtml}</div>
+        </div>
+      `;
+    }).join('');
 
     missionsList.innerHTML = p.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
@@ -161,6 +202,16 @@
 
     updateSkinLabel();
   }
+
+  skillsPanel.addEventListener('click', (e) => {
+    const btn = e.target.closest('.skill-buy-btn');
+    if (!btn || btn.disabled) return;
+    if (Prog.upgradeSkill(btn.dataset.skill)) {
+      Audio.playLevelUp();
+      showEventBanner('⚡ Prasme uzlabota!');
+      refreshProfileUI();
+    }
+  });
 
   let bannerTimer = null;
   function showEventBanner(text) {
@@ -382,7 +433,8 @@
         speed: '⚡ Turbo ātrums!',
         radar: '🔭 Radars!',
         ghost: '👻 Spoka režīms!',
-        freeze: '❄️ Ledus vilnis!'
+        freeze: '❄️ Ledus vilnis!',
+        shield: '🛡️ Burbuļa vairogs!'
       };
       spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#8338ec');
     } else if (msg.type === 'dead') {
@@ -391,11 +443,15 @@
       Audio.playDeath();
       hud.classList.add('hidden');
 
-      const earned = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills });
+      const res = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills });
       refreshProfileUI();
+      if (res.leveledUp) {
+        Audio.playLevelUp();
+        showEventBanner(`⭐ Jauns spēlētāja līmenis: Lvl ${Prog.getProfile().level}! (+40 🪙, +2 💎)`);
+      }
 
       killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
-      coinsEarnedPill.textContent = `+${earned} 🪙 nopelnītas!`;
+      coinsEarnedPill.textContent = `+${res.earned} 🪙  •  +${res.xpGained} XP`;
       finalScore.textContent = msg.score;
       finalLength.textContent = msg.length;
       finalKills.textContent = msg.kills;
@@ -448,6 +504,31 @@
             if (ev.winnerId === myWormId) {
               Prog.addCoins(100);
               refreshProfileUI();
+            }
+          } else if (ev.type === 'bug_catch') {
+            spawnParticles(ev.x, ev.y, '#00f5d4', 12, 170);
+            if (ev.byId === myWormId) {
+              Audio.playPowerup();
+              const isFly = ev.kind === 'dragonfly';
+              Prog.addCoins(isFly ? 12 : 8);
+              handleMissionCompleted(Prog.recordBugCatch());
+              spawnFloatingText(ev.x, ev.y - 12, isFly ? `🦋 +${ev.value} & Turbo!` : `🐞 +${ev.value}!`, '#00f5d4');
+              refreshProfileUI();
+            }
+          } else if (ev.type === 'chest_open') {
+            spawnDeathBurst(ev.x, ev.y);
+            if (ev.byId === myWormId) {
+              Audio.playGoldenCake();
+              Prog.addCoins(30);
+              Prog.addRubies(1);
+              showEventBanner('🧰 Dārgumu lāde atvērta! (+30 🪙, +1 💎)');
+              refreshProfileUI();
+            }
+          } else if (ev.type === 'shield_pop') {
+            spawnDeathBurst(ev.x, ev.y);
+            if (ev.byId === myWormId) {
+              Audio.playPowerup();
+              showEventBanner('🛡️ Burbuļa vairogs tevi izglāba!');
             }
           }
         }
@@ -524,7 +605,14 @@
     const room = roomInput.value.trim().toUpperCase() || 'PUBLIC';
     localStorage.setItem('wormate_nick', nick);
     localStorage.setItem('wormate_room', room === 'PUBLIC' ? '' : room);
-    sendMsg({ type: 'join', name: nick, skin: skin.id, room, mode: selectedMode });
+    sendMsg({
+      type: 'join',
+      name: nick,
+      skin: skin.id,
+      room,
+      mode: selectedMode,
+      skills: Prog.getProfile().skills
+    });
   }
 
   playBtn.addEventListener('click', joinGame);
@@ -718,7 +806,9 @@
 
       let targetZoom = 1.0;
       if (myWormObj) {
-        targetZoom = Math.max(0.46, 1.12 - (myWormObj.radius - 11.5) * 0.019);
+        const visionLvl = (Prog.getProfile().skills && Prog.getProfile().skills.vision) || 1;
+        const visionZoomMult = 1 - (visionLvl - 1) * 0.045;
+        targetZoom = Math.max(0.42, (1.12 - (myWormObj.radius - 11.5) * 0.019) * visionZoomMult);
         if (currState.me && currState.me.effects.radar > 0) targetZoom *= 0.72;
       } else {
         targetZoom = 0.85;

@@ -1,5 +1,5 @@
-// In-browser game engine fallback for static hosting (Netlify / GitHub Pages)
-// Full feature parity: Classic & Battle Royale, Golden Cake Boss, 6 Power-Ups (incl. Ghost & Freeze), Emotes.
+// In-browser Little Big Snake 3D Pro engine fallback (static hosting / Netlify)
+// Full parity: Living Beetles, Dragonflies, Treasure Chests, Bubble Shield, Skills, Battle Royale, Golden Cake.
 window.LocalGameEngine = class LocalGameEngine {
   constructor(onMessage) {
     this.onMessage = onMessage;
@@ -7,47 +7,49 @@ window.LocalGameEngine = class LocalGameEngine {
     this.BR_MIN_RADIUS = 440;
     this.worldRadius = this.BASE_WORLD_RADIUS;
     this.mode = 'classic';
-    this.roomCode = 'LOCAL';
     this.TICK_RATE = 30;
     this.DT = 1 / this.TICK_RATE;
-    this.TARGET_FOOD_COUNT = 600;
+    this.TARGET_FOOD_COUNT = 580;
     this.TARGET_POWERUP_COUNT = 13;
+    this.TARGET_BUG_COUNT = 14;
+    this.TARGET_DRAGONFLY_COUNT = 6;
+    this.TARGET_CHEST_COUNT = 5;
     this.MIN_TOTAL_WORMS = 16;
 
     this.SKIN_IDS = (window.WORM_SKINS || []).map(s => s.id);
     if (this.SKIN_IDS.length === 0) this.SKIN_IDS = ['rainbow'];
 
     this.BOT_NAMES = [
-      'Saldummīlis', 'Kūciņa', 'Virtulis', 'Zibens', 'Lācītis',
-      'Karamelīte', 'TurboTārps', 'Čempions', 'Mellenīte', 'Zefīrs',
-      'Šokolāde', 'Pūķis', 'Konfekte', 'Vētra', 'Smaidiņš',
-      'Medus', 'Pica', 'Vafele', 'Oga', 'Kosmoss',
+      'Kobra', 'Vipera', 'Pūķis', 'Zibens', 'Lācītis',
+      'Smaragds', 'TurboČūska', 'Čempions', 'Mellenīte', 'Zefīrs',
+      'Šokolāde', 'Anakonda', 'Mamba', 'Vētra', 'Smaidiņš',
+      'Medus', 'Karamelīte', 'Vafele', 'Oga', 'Kosmoss',
       'Nindzja', 'Kapteinis', 'Rēgs', 'Sprīdītis'
     ];
 
     this.FOOD_TYPES = [
-      { type: 'jelly', value: 2, radius: 7, weight: 38 },
+      { type: 'jelly', value: 2, radius: 7, weight: 40 },
       { type: 'candy', value: 3, radius: 9, weight: 26 },
       { type: 'cookie', value: 5, radius: 11, weight: 14 },
-      { type: 'lollipop', value: 7, radius: 13, weight: 9 },
+      { type: 'lollipop', value: 7, radius: 13, weight: 8 },
       { type: 'cupcake', value: 8, radius: 14, weight: 6 },
       { type: 'donut', value: 11, radius: 15, weight: 4 },
-      { type: 'cake', value: 15, radius: 17, weight: 3 }
+      { type: 'cake', value: 15, radius: 17, weight: 2 }
     ];
     this.FOOD_WEIGHT_TOTAL = this.FOOD_TYPES.reduce((s, f) => s + f.weight, 0);
 
-    this.POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze'];
-    this.POWERUP_DURATIONS = { magnet: 14, x2: 15, speed: 10, radar: 14, ghost: 6, freeze: 6 };
-    this.CANDY_COLORS = [
-      '#ff4d6d', '#ff9f1c', '#2ec4b6', '#8338ec', '#3a86ff',
-      '#ffbe0b', '#fb5607', '#ff006e', '#06d6a0', '#ff70a6'
-    ];
+    this.POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
+    this.POWERUP_DURATIONS = { magnet: 14, x2: 15, speed: 10, radar: 14, ghost: 6, freeze: 6, shield: 14 };
+    this.CANDY_COLORS = ['#ff4d6d', '#ff9f1c', '#2ec4b6', '#8338ec', '#3a86ff', '#ffbe0b', '#fb5607', '#ff006e', '#06d6a0', '#ff70a6'];
+    this.BUG_COLORS = ['#ff3b5c', '#ffbe0b', '#00f5d4', '#9b5de5', '#ff6d00'];
     this.ALLOWED_EMOTES = ['😎', '😂', '🔥', '💀'];
 
     this.nextId = 1;
     this.worms = new Map();
     this.foods = new Map();
     this.powerups = new Map();
+    this.creatures = new Map();
+    this.chests = new Map();
     this.playerWormId = null;
     this.tickEvents = [];
     this.goldenCake = null;
@@ -64,50 +66,21 @@ window.LocalGameEngine = class LocalGameEngine {
     this.worms.clear();
     this.foods.clear();
     this.powerups.clear();
+    this.creatures.clear();
+    this.chests.clear();
     this.goldenCake = null;
     this.goldenCakeTimer = 26;
     this.brResetTimer = 0;
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
+    for (let i = 0; i < this.TARGET_BUG_COUNT; i++) this.spawnCreature('beetle');
+    for (let i = 0; i < this.TARGET_DRAGONFLY_COUNT; i++) this.spawnCreature('dragonfly');
+    for (let i = 0; i < this.TARGET_CHEST_COUNT; i++) this.spawnChest();
     for (let i = 0; i < this.MIN_TOTAL_WORMS; i++) this.spawnBot();
   }
 
-  stop() {
-    if (this.interval) { clearInterval(this.interval); this.interval = null; }
-  }
-
-  send(msg) {
-    if (msg.type === 'join') {
-      const requestedMode = msg.mode === 'royale' ? 'royale' : 'classic';
-      if (requestedMode !== this.mode || (requestedMode === 'royale' && this.worms.size < 4)) {
-        this.mode = requestedMode;
-        this.seedWorld();
-      }
-      if (this.playerWormId && this.worms.has(this.playerWormId)) return;
-      const name = typeof msg.name === 'string' && msg.name.trim()
-        ? msg.name.trim().slice(0, 16)
-        : 'Spēlētājs';
-      const skin = typeof msg.skin === 'string' ? msg.skin : 'rainbow';
-      const worm = this.createWorm({ name, skin, isBot: false });
-      this.playerWormId = worm.id;
-      this.onMessage({ type: 'joined', wormId: worm.id, room: 'LOCAL', mode: this.mode });
-    } else if (msg.type === 'input') {
-      if (!this.playerWormId) return;
-      const worm = this.worms.get(this.playerWormId);
-      if (!worm) return;
-      if (typeof msg.angle === 'number' && Number.isFinite(msg.angle)) {
-        worm.targetAngle = this.normalizeAngle(msg.angle);
-      }
-      if (typeof msg.boosting === 'boolean') worm.boosting = msg.boosting;
-    } else if (msg.type === 'emote') {
-      if (!this.playerWormId) return;
-      const worm = this.worms.get(this.playerWormId);
-      if (!worm || !this.ALLOWED_EMOTES.includes(msg.icon)) return;
-      worm.emote = msg.icon;
-      worm.emoteTimer = 2.6;
-    }
-  }
-
+  stop() { if (this.interval) { clearInterval(this.interval); this.interval = null; } }
+  clampSkill(v) { return Math.max(1, Math.min(5, Math.floor(Number(v) || 1))); }
   rand(min, max) { return Math.random() * (max - min) + min; }
   randInt(min, max) { return Math.floor(this.rand(min, max + 1)); }
 
@@ -129,16 +102,39 @@ window.LocalGameEngine = class LocalGameEngine {
     return this.normalizeAngle(current + Math.sign(diff) * maxStep);
   }
 
+  send(msg) {
+    if (msg.type === 'join') {
+      const requestedMode = msg.mode === 'royale' ? 'royale' : 'classic';
+      if (requestedMode !== this.mode || (requestedMode === 'royale' && this.worms.size < 4)) {
+        this.mode = requestedMode;
+        this.seedWorld();
+      }
+      if (this.playerWormId && this.worms.has(this.playerWormId)) return;
+      const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
+      const skin = typeof msg.skin === 'string' ? msg.skin : 'rainbow';
+      const worm = this.createWorm({ name, skin, isBot: false, skills: msg.skills });
+      this.playerWormId = worm.id;
+      this.onMessage({ type: 'joined', wormId: worm.id, room: 'LOCAL', mode: this.mode });
+    } else if (msg.type === 'input') {
+      const worm = this.playerWormId && this.worms.get(this.playerWormId);
+      if (!worm) return;
+      if (typeof msg.angle === 'number' && Number.isFinite(msg.angle)) worm.targetAngle = this.normalizeAngle(msg.angle);
+      if (typeof msg.boosting === 'boolean') worm.boosting = msg.boosting;
+    } else if (msg.type === 'emote') {
+      const worm = this.playerWormId && this.worms.get(this.playerWormId);
+      if (!worm || !this.ALLOWED_EMOTES.includes(msg.icon)) return;
+      worm.emote = msg.icon;
+      worm.emoteTimer = 2.6;
+    }
+  }
+
   pickFoodType(highValueOnly = false) {
     if (highValueOnly) {
       const high = this.FOOD_TYPES.slice(2);
       return high[Math.floor(Math.random() * high.length)];
     }
     let r = Math.random() * this.FOOD_WEIGHT_TOTAL;
-    for (const ft of this.FOOD_TYPES) {
-      r -= ft.weight;
-      if (r <= 0) return ft;
-    }
+    for (const ft of this.FOOD_TYPES) { r -= ft.weight; if (r <= 0) return ft; }
     return this.FOOD_TYPES[0];
   }
 
@@ -146,21 +142,11 @@ window.LocalGameEngine = class LocalGameEngine {
     const maxR = Math.max(120, this.worldRadius - 80);
     const pos = (x !== undefined && y !== undefined) ? { x, y } : this.randomPointInCircle(maxR);
     const dist = Math.hypot(pos.x, pos.y);
-    if (dist > maxR) {
-      const scale = maxR / dist;
-      pos.x *= scale;
-      pos.y *= scale;
-    }
-    const ft = forcedType
-      ? this.FOOD_TYPES.find(f => f.type === forcedType) || this.pickFoodType()
-      : this.pickFoodType(isLoot);
-
+    if (dist > maxR) { const s = maxR / dist; pos.x *= s; pos.y *= s; }
+    const ft = forcedType ? this.FOOD_TYPES.find(f => f.type === forcedType) || this.pickFoodType() : this.pickFoodType(isLoot);
     const id = this.nextId++;
     const food = {
-      id,
-      x: pos.x,
-      y: pos.y,
-      type: ft.type,
+      id, x: pos.x, y: pos.y, type: ft.type,
       value: isLoot ? Math.round(ft.value * 1.4) : ft.value,
       radius: ft.radius,
       color: this.CANDY_COLORS[Math.floor(Math.random() * this.CANDY_COLORS.length)],
@@ -179,15 +165,35 @@ window.LocalGameEngine = class LocalGameEngine {
     return p;
   }
 
-  getWormRadius(score) {
-    return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48);
+  spawnCreature(kind = 'beetle') {
+    const pos = this.randomPointInCircle(Math.max(180, this.worldRadius - 240));
+    const id = this.nextId++;
+    const isFly = kind === 'dragonfly';
+    const c = {
+      id, kind, x: pos.x, y: pos.y,
+      angle: this.rand(-Math.PI, Math.PI),
+      speed: isFly ? 175 : 88,
+      radius: isFly ? 18 : 16,
+      value: isFly ? 45 : 28,
+      color: this.BUG_COLORS[Math.floor(Math.random() * this.BUG_COLORS.length)],
+      turnTimer: this.rand(0.4, 1.5)
+    };
+    this.creatures.set(id, c);
+    return c;
   }
 
-  getTargetSegments(score) {
-    return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42));
+  spawnChest() {
+    const pos = this.randomPointInCircle(Math.max(200, this.worldRadius - 300));
+    const id = this.nextId++;
+    const ch = { id, x: pos.x, y: pos.y, radius: 28 };
+    this.chests.set(id, ch);
+    return ch;
   }
 
-  createWorm({ name, skin, isBot = false }) {
+  getWormRadius(score) { return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48); }
+  getTargetSegments(score) { return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42)); }
+
+  createWorm({ name, skin, isBot = false, skills = null }) {
     const id = this.nextId++;
     let spawnPos = this.randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -207,36 +213,25 @@ window.LocalGameEngine = class LocalGameEngine {
 
     const segments = [];
     for (let i = 0; i < segCount; i++) {
-      segments.push({
-        x: spawnPos.x - Math.cos(angle) * spacing * i,
-        y: spawnPos.y - Math.sin(angle) * spacing * i
-      });
+      segments.push({ x: spawnPos.x - Math.cos(angle) * spacing * i, y: spawnPos.y - Math.sin(angle) * spacing * i });
     }
 
     const worm = {
-      id,
-      name: (name || 'Tārpiņš').slice(0, 16),
+      id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       isBot,
-      x: spawnPos.x,
-      y: spawnPos.y,
-      angle,
-      targetAngle: angle,
-      score: startScore,
-      radius,
-      boosting: false,
-      boostDropTimer: 0,
-      kills: 0,
-      spawnTime: Date.now(),
-      invulnTimer: 2.5,
-      emote: null,
-      emoteTimer: 0,
-      slowed: false,
-      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0 },
-      segments,
-      aiTimer: 0,
-      aiWanderAngle: angle,
-      aiPersonality: Math.random()
+      skills: {
+        magnet: this.clampSkill(skills && skills.magnet),
+        boost: this.clampSkill(skills && skills.boost),
+        greed: this.clampSkill(skills && skills.greed),
+        vision: this.clampSkill(skills && skills.vision)
+      },
+      x: spawnPos.x, y: spawnPos.y, angle, targetAngle: angle,
+      score: startScore, radius, boosting: false, boostDropTimer: 0,
+      kills: 0, spawnTime: Date.now(), invulnTimer: 2.5,
+      emote: null, emoteTimer: 0, slowed: false,
+      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
+      segments, aiTimer: 0, aiWanderAngle: angle, aiPersonality: Math.random()
     };
 
     this.worms.set(id, worm);
@@ -246,16 +241,34 @@ window.LocalGameEngine = class LocalGameEngine {
   spawnBot() {
     const usedNames = new Set([...this.worms.values()].map(w => w.name));
     const available = this.BOT_NAMES.filter(n => !usedNames.has(n));
-    const name = available.length > 0
-      ? available[Math.floor(Math.random() * available.length)]
-      : `Bots #${this.randInt(10, 99)}`;
+    const name = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Bots #${this.randInt(10, 99)}`;
     const skin = this.SKIN_IDS[Math.floor(Math.random() * Math.min(10, this.SKIN_IDS.length))];
     return this.createWorm({ name, skin, isBot: true });
   }
 
+  updateCreatures() {
+    for (const c of this.creatures.values()) {
+      c.turnTimer -= this.DT;
+      if (Math.hypot(c.x, c.y) > this.worldRadius - 180) {
+        c.angle = this.lerpAngle(c.angle, Math.atan2(-c.y, -c.x), 5 * this.DT);
+      } else {
+        let fleeAngle = null;
+        for (const w of this.worms.values()) {
+          if (Math.hypot(c.x - w.x, c.y - w.y) < 170) { fleeAngle = Math.atan2(c.y - w.y, c.x - w.x); break; }
+        }
+        if (fleeAngle !== null) c.angle = this.lerpAngle(c.angle, fleeAngle, 4.5 * this.DT);
+        else if (c.turnTimer <= 0) {
+          c.turnTimer = this.rand(0.5, 1.6);
+          c.angle = this.normalizeAngle(c.angle + this.rand(-1.1, 1.1));
+        }
+      }
+      c.x += Math.cos(c.angle) * c.speed * this.DT;
+      c.y += Math.sin(c.angle) * c.speed * this.DT;
+    }
+  }
+
   updateBotAI(worm) {
     worm.aiTimer -= this.DT;
-
     if (Math.hypot(worm.x, worm.y) > this.worldRadius - 300) {
       worm.targetAngle = Math.atan2(-worm.y, -worm.x);
       worm.boosting = false;
@@ -297,20 +310,20 @@ window.LocalGameEngine = class LocalGameEngine {
 
       if (this.goldenCake) {
         const d = Math.hypot(this.goldenCake.x - worm.x, this.goldenCake.y - worm.y);
-        if (d < 850) {
-          bestScore = 2500 / (d + 50);
-          bestTarget = { x: this.goldenCake.x, y: this.goldenCake.y, boost: d < 420 && worm.score > 50 };
-        }
+        if (d < 850) { bestScore = 2500 / (d + 50); bestTarget = { x: this.goldenCake.x, y: this.goldenCake.y, boost: d < 420 && worm.score > 50 }; }
       }
-
+      for (const ch of this.chests.values()) {
+        const d = Math.hypot(ch.x - worm.x, ch.y - worm.y);
+        if (d < 540) { const val = 900 / (d + 40); if (val > bestScore) { bestScore = val; bestTarget = { x: ch.x, y: ch.y, boost: d < 240 && worm.score > 50 }; } }
+      }
+      for (const c of this.creatures.values()) {
+        const d = Math.hypot(c.x - worm.x, c.y - worm.y);
+        if (d < 440) { const val = (c.value * 22) / (d + 40); if (val > bestScore) { bestScore = val; bestTarget = { x: c.x, y: c.y, boost: d < 220 && worm.score > 55 }; } }
+      }
       for (const p of this.powerups.values()) {
         const d = Math.hypot(p.x - worm.x, p.y - worm.y);
-        if (d < 500) {
-          const val = 420 / (d + 40);
-          if (val > bestScore) { bestScore = val; bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 }; }
-        }
+        if (d < 500) { const val = 420 / (d + 40); if (val > bestScore) { bestScore = val; bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 }; } }
       }
-
       const searchRadius = 460;
       for (const f of this.foods.values()) {
         const dx = f.x - worm.x, dy = f.y - worm.y;
@@ -318,13 +331,9 @@ window.LocalGameEngine = class LocalGameEngine {
         const d = Math.hypot(dx, dy);
         if (d < searchRadius) {
           const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
-          if (val > bestScore) {
-            bestScore = val;
-            bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 };
-          }
+          if (val > bestScore) { bestScore = val; bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 }; }
         }
       }
-
       if (bestTarget) {
         worm.targetAngle = Math.atan2(bestTarget.y - worm.y, bestTarget.x - worm.x);
         worm.boosting = Boolean(bestTarget.boost);
@@ -339,30 +348,26 @@ window.LocalGameEngine = class LocalGameEngine {
   killWorm(worm, killer = null, reason = 'wall') {
     if (!this.worms.has(worm.id)) return;
     this.worms.delete(worm.id);
-
     const step = Math.max(1, Math.floor(worm.segments.length / Math.min(48, Math.max(10, Math.floor(worm.score / 8)))));
     for (let i = 0; i < worm.segments.length; i += step) {
       const seg = worm.segments[i];
       const jitter = worm.radius * 0.7;
       this.spawnFood(seg.x + this.rand(-jitter, jitter), seg.y + this.rand(-jitter, jitter), null, true);
     }
-
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
       this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
     } else {
       this.tickEvents.push({ type: 'burst', x: Math.round(worm.x), y: Math.round(worm.y) });
     }
-
     if (worm.id === this.playerWormId) {
       this.playerWormId = null;
-      const survivalSec = Math.floor((Date.now() - worm.spawnTime) / 1000);
       this.onMessage({
         type: 'dead',
         score: Math.floor(worm.score),
         length: worm.segments.length,
         kills: worm.kills,
-        survivalSec,
+        survivalSec: Math.floor((Date.now() - worm.spawnTime) / 1000),
         killedBy: killer ? killer.name : (reason === 'wall' ? 'Arēnas robeža' : 'Sadursme')
       });
     }
@@ -377,23 +382,14 @@ window.LocalGameEngine = class LocalGameEngine {
           this.tickEvents.push({ type: 'banner', text: '🔥 Jauns Battle Royale raunds sākās!' });
         }
       } else {
-        if (this.worldRadius > this.BR_MIN_RADIUS) {
-          this.worldRadius = Math.max(this.BR_MIN_RADIUS, this.worldRadius - 22 * this.DT);
-        }
-        for (const [fid, f] of this.foods) {
-          if (Math.hypot(f.x, f.y) > this.worldRadius - 30) this.foods.delete(fid);
-        }
-        for (const [pid, p] of this.powerups) {
-          if (Math.hypot(p.x, p.y) > this.worldRadius - 40) this.powerups.delete(pid);
-        }
+        if (this.worldRadius > this.BR_MIN_RADIUS) this.worldRadius = Math.max(this.BR_MIN_RADIUS, this.worldRadius - 22 * this.DT);
+        for (const [fid, f] of this.foods) if (Math.hypot(f.x, f.y) > this.worldRadius - 30) this.foods.delete(fid);
+        for (const [pid, p] of this.powerups) if (Math.hypot(p.x, p.y) > this.worldRadius - 40) this.powerups.delete(pid);
+        for (const [cid, ch] of this.chests) if (Math.hypot(ch.x, ch.y) > this.worldRadius - 40) this.chests.delete(cid);
         if (this.worms.size <= 1) {
           const winner = [...this.worms.values()][0];
           this.brResetTimer = 5.0;
-          this.tickEvents.push({
-            type: 'br_win',
-            winner: winner ? winner.name : 'Neizšķirts',
-            winnerId: winner ? winner.id : null
-          });
+          this.tickEvents.push({ type: 'br_win', winner: winner ? winner.name : 'Neizšķirts', winnerId: winner ? winner.id : null });
         }
       }
     } else {
@@ -401,9 +397,15 @@ window.LocalGameEngine = class LocalGameEngine {
     }
 
     const areaRatio = Math.pow(this.worldRadius / this.BASE_WORLD_RADIUS, 2);
-    const foodTarget = Math.max(90, Math.floor(this.TARGET_FOOD_COUNT * areaRatio));
-    while (this.foods.size < foodTarget) this.spawnFood();
+    while (this.foods.size < Math.max(90, Math.floor(this.TARGET_FOOD_COUNT * areaRatio))) this.spawnFood();
     while (this.powerups.size < Math.max(4, Math.floor(this.TARGET_POWERUP_COUNT * areaRatio))) this.spawnPowerup();
+    let bCount = 0, fCount = 0;
+    for (const c of this.creatures.values()) { if (c.kind === 'dragonfly') fCount++; else bCount++; }
+    while (bCount < Math.max(4, Math.floor(this.TARGET_BUG_COUNT * areaRatio))) { this.spawnCreature('beetle'); bCount++; }
+    while (fCount < Math.max(2, Math.floor(this.TARGET_DRAGONFLY_COUNT * areaRatio))) { this.spawnCreature('dragonfly'); fCount++; }
+    while (this.chests.size < Math.max(2, Math.floor(this.TARGET_CHEST_COUNT * areaRatio))) this.spawnChest();
+
+    this.updateCreatures();
 
     if (!this.goldenCake) {
       this.goldenCakeTimer -= this.DT;
@@ -418,20 +420,14 @@ window.LocalGameEngine = class LocalGameEngine {
     for (const freezer of this.worms.values()) {
       if (freezer.effects.freeze <= 0) continue;
       for (const other of this.worms.values()) {
-        if (other.id === freezer.id) continue;
-        if (Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
+        if (other.id !== freezer.id && Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
       }
     }
 
     for (const worm of this.worms.values()) {
       if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - this.DT);
-      if (worm.emoteTimer > 0) {
-        worm.emoteTimer = Math.max(0, worm.emoteTimer - this.DT);
-        if (worm.emoteTimer <= 0) worm.emote = null;
-      }
-      for (const key of this.POWERUP_TYPES) {
-        if (worm.effects[key] > 0) worm.effects[key] = Math.max(0, worm.effects[key] - this.DT);
-      }
+      if (worm.emoteTimer > 0) { worm.emoteTimer = Math.max(0, worm.emoteTimer - this.DT); if (worm.emoteTimer <= 0) worm.emote = null; }
+      for (const key of this.POWERUP_TYPES) if (worm.effects[key] > 0) worm.effects[key] = Math.max(0, worm.effects[key] - this.DT);
 
       if (worm.isBot) this.updateBotAI(worm);
 
@@ -440,9 +436,10 @@ window.LocalGameEngine = class LocalGameEngine {
       const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = this.lerpAngle(worm.angle, worm.targetAngle, turnSpeed * this.DT);
 
+      const boostSkillBonus = 1 + (worm.skills.boost - 1) * 0.04;
       let speed = 215;
-      if (hasSpeedBuff && canBoost) speed = 435;
-      else if (canBoost) speed = 380;
+      if (hasSpeedBuff && canBoost) speed = 435 * boostSkillBonus;
+      else if (canBoost) speed = 380 * boostSkillBonus;
       else if (hasSpeedBuff) speed = 335;
       if (worm.slowed) speed *= 0.55;
 
@@ -450,7 +447,8 @@ window.LocalGameEngine = class LocalGameEngine {
       worm.y += Math.sin(worm.angle) * speed * this.DT;
 
       if (canBoost && !hasSpeedBuff) {
-        worm.score = Math.max(20, worm.score - 13 * this.DT);
+        const costMult = Math.max(0.5, 1 - (worm.skills.boost - 1) * 0.12);
+        worm.score = Math.max(20, worm.score - 13 * costMult * this.DT);
         worm.boostDropTimer += this.DT;
         if (worm.boostDropTimer >= 0.24) {
           worm.boostDropTimer = 0;
@@ -467,10 +465,8 @@ window.LocalGameEngine = class LocalGameEngine {
 
       worm.segments[0].x = worm.x;
       worm.segments[0].y = worm.y;
-
       for (let i = 1; i < worm.segments.length; i++) {
-        const prev = worm.segments[i - 1];
-        const curr = worm.segments[i];
+        const prev = worm.segments[i - 1], curr = worm.segments[i];
         const dx = prev.x - curr.x, dy = prev.y - curr.y;
         const dist = Math.hypot(dx, dy);
         if (dist > spacing) {
@@ -479,7 +475,6 @@ window.LocalGameEngine = class LocalGameEngine {
           curr.y += (dy / dist) * move;
         }
       }
-
       while (worm.segments.length < targetLen) {
         const last = worm.segments[worm.segments.length - 1];
         worm.segments.push({ x: last.x, y: last.y });
@@ -489,28 +484,38 @@ window.LocalGameEngine = class LocalGameEngine {
 
     const eaten = [];
     for (const worm of this.worms.values()) {
+      const greedMult = 1 + (worm.skills.greed - 1) * 0.12;
+      const magMult = 1 + (worm.skills.magnet - 1) * 0.15;
       const eatDist = worm.radius + 14;
-      const magnetRange = worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 46);
-      const pullStrength = worm.effects.magnet > 0 ? 540 : 195;
+      const magnetRange = (worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 48)) * magMult;
+      const pullStrength = worm.effects.magnet > 0 ? 540 : 210;
 
-      if (this.goldenCake) {
-        const d = Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y);
-        if (d < worm.radius + this.goldenCake.radius) {
-          const gained = this.goldenCake.value * (worm.effects.x2 > 0 ? 2 : 1);
+      if (this.goldenCake && Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
+        const gained = Math.round(this.goldenCake.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+        worm.score += gained;
+        this.tickEvents.push({ type: 'golden_cake', by: worm.name, byId: worm.id, x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), value: gained });
+        if (worm.id === this.playerWormId) eaten.push({ x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), v: gained, c: '#ffbe0b' });
+        this.goldenCake = null;
+        this.goldenCakeTimer = 50;
+      }
+
+      for (const [cid, c] of this.creatures) {
+        if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
+          const gained = Math.round(c.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
           worm.score += gained;
-          this.tickEvents.push({
-            type: 'golden_cake',
-            by: worm.name,
-            byId: worm.id,
-            x: Math.round(this.goldenCake.x),
-            y: Math.round(this.goldenCake.y),
-            value: gained
-          });
-          if (worm.id === this.playerWormId) {
-            eaten.push({ x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), v: gained, c: '#ffbe0b' });
-          }
-          this.goldenCake = null;
-          this.goldenCakeTimer = 50;
+          if (c.kind === 'dragonfly') worm.effects.speed = Math.max(worm.effects.speed, 4);
+          for (let k = 0; k < 4; k++) this.spawnFood(c.x + this.rand(-28, 28), c.y + this.rand(-28, 28), 'jelly', true);
+          this.tickEvents.push({ type: 'bug_catch', kind: c.kind, byId: worm.id, x: Math.round(c.x), y: Math.round(c.y), value: gained });
+          if (worm.id === this.playerWormId) eaten.push({ x: Math.round(c.x), y: Math.round(c.y), v: gained, c: c.color });
+          this.creatures.delete(cid);
+        }
+      }
+
+      for (const [chid, ch] of this.chests) {
+        if (Math.hypot(worm.x - ch.x, worm.y - ch.y) < worm.radius + ch.radius + 6) {
+          for (let k = 0; k < 10; k++) this.spawnFood(ch.x + this.rand(-55, 55), ch.y + this.rand(-55, 55), null, true);
+          this.tickEvents.push({ type: 'chest_open', by: worm.name, byId: worm.id, x: Math.round(ch.x), y: Math.round(ch.y) });
+          this.chests.delete(chid);
         }
       }
 
@@ -519,9 +524,8 @@ window.LocalGameEngine = class LocalGameEngine {
         const maxR = magnetRange + f.radius;
         if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
         const dist = Math.hypot(dx, dy);
-
         if (dist < eatDist + f.radius * 0.7) {
-          const gained = f.value * (worm.effects.x2 > 0 ? 2 : 1);
+          const gained = Math.round(f.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
           worm.score += gained;
           this.foods.delete(fid);
           if (worm.id === this.playerWormId) eaten.push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
@@ -536,9 +540,7 @@ window.LocalGameEngine = class LocalGameEngine {
         if (Math.hypot(worm.x - p.x, worm.y - p.y) < worm.radius + p.radius + 6) {
           worm.effects[p.type] = this.POWERUP_DURATIONS[p.type];
           this.powerups.delete(pid);
-          if (worm.id === this.playerWormId) {
-            this.onMessage({ type: 'powerup', effect: p.type, duration: this.POWERUP_DURATIONS[p.type] });
-          }
+          if (worm.id === this.playerWormId) this.onMessage({ type: 'powerup', effect: p.type, duration: this.POWERUP_DURATIONS[p.type] });
         }
       }
     }
@@ -546,34 +548,36 @@ window.LocalGameEngine = class LocalGameEngine {
     const deaths = [];
     const wormList = [...this.worms.values()];
     for (const w of wormList) {
-      if (Math.hypot(w.x, w.y) > this.worldRadius - w.radius * 0.55) {
-        deaths.push({ worm: w, killer: null, reason: 'wall' });
-        continue;
-      }
+      if (Math.hypot(w.x, w.y) > this.worldRadius - w.radius * 0.55) { deaths.push({ worm: w, killer: null, reason: 'wall' }); continue; }
       if (w.invulnTimer > 0 || w.effects.ghost > 0) continue;
 
-      let hit = false;
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
         const hitDist = w.radius * 0.72 + other.radius * 0.78;
         const hitDistSq = hitDist * hitDist;
 
+        let collided = false;
         const hdx = w.x - other.x, hdy = w.y - other.y;
-        if (hdx * hdx + hdy * hdy < hitDistSq && w.score <= other.score) {
-          deaths.push({ worm: w, killer: other, reason: 'worm' });
-          hit = true;
-          break;
-        }
-        for (let i = 1; i < other.segments.length; i++) {
-          const seg = other.segments[i];
-          const dx = w.x - seg.x, dy = w.y - seg.y;
-          if (dx * dx + dy * dy < hitDistSq) {
-            deaths.push({ worm: w, killer: other, reason: 'worm' });
-            hit = true;
-            break;
+        if (hdx * hdx + hdy * hdy < hitDistSq && w.score <= other.score) collided = true;
+        if (!collided) {
+          for (let i = 1; i < other.segments.length; i++) {
+            const seg = other.segments[i];
+            const dx = w.x - seg.x, dy = w.y - seg.y;
+            if (dx * dx + dy * dy < hitDistSq) { collided = true; break; }
           }
         }
-        if (hit) break;
+        if (collided) {
+          if (w.effects.shield > 0) {
+            w.effects.shield = 0;
+            w.invulnTimer = 1.8;
+            w.angle = this.normalizeAngle(w.angle + Math.PI);
+            w.targetAngle = w.angle;
+            this.tickEvents.push({ type: 'shield_pop', byId: w.id, x: Math.round(w.x), y: Math.round(w.y) });
+          } else {
+            deaths.push({ worm: w, killer: other, reason: 'worm' });
+          }
+          break;
+        }
       }
     }
     for (const d of deaths) this.killWorm(d.worm, d.killer, d.reason);
@@ -584,14 +588,13 @@ window.LocalGameEngine = class LocalGameEngine {
   emitState(eaten) {
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
-    const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({
-      id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin
-    }));
+    const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({ id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin }));
 
     const myWorm = this.playerWormId ? this.worms.get(this.playerWormId) : null;
     const camX = myWorm ? myWorm.x : (sortedWorms[0] ? sortedWorms[0].x : 0);
     const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
-    const radarMult = (myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0;
+    const visionBonus = myWorm ? (1 + (myWorm.skills.vision - 1) * 0.06) : 1;
+    const radarMult = ((myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0) * visionBonus;
     const sizeBonus = myWorm ? Math.min(550, (myWorm.radius - 12) * 18) : 0;
     const viewW = (1180 + sizeBonus) * radarMult;
     const viewH = (790 + sizeBonus * 0.7) * radarMult;
@@ -602,12 +605,19 @@ window.LocalGameEngine = class LocalGameEngine {
         visFoods.push([f.id, Math.round(f.x), Math.round(f.y), f.type, f.radius, f.color, f.loot ? 1 : 0]);
       }
     }
-
     const visPowerups = [];
     for (const p of this.powerups.values()) {
-      if (Math.abs(p.x - camX) <= viewW && Math.abs(p.y - camY) <= viewH) {
-        visPowerups.push([p.id, Math.round(p.x), Math.round(p.y), p.type]);
+      if (Math.abs(p.x - camX) <= viewW && Math.abs(p.y - camY) <= viewH) visPowerups.push([p.id, Math.round(p.x), Math.round(p.y), p.type]);
+    }
+    const visCreatures = [];
+    for (const c of this.creatures.values()) {
+      if (Math.abs(c.x - camX) <= viewW && Math.abs(c.y - camY) <= viewH) {
+        visCreatures.push([c.id, Math.round(c.x), Math.round(c.y), Math.round(c.angle * 100) / 100, c.kind, c.color]);
       }
+    }
+    const visChests = [];
+    for (const ch of this.chests.values()) {
+      if (Math.abs(ch.x - camX) <= viewW && Math.abs(ch.y - camY) <= viewH) visChests.push([ch.id, Math.round(ch.x), Math.round(ch.y)]);
     }
 
     const visWorms = [];
@@ -640,6 +650,7 @@ window.LocalGameEngine = class LocalGameEngine {
         x2: w.effects.x2 > 0,
         ghost: w.effects.ghost > 0,
         freeze: w.effects.freeze > 0,
+        shield: w.effects.shield > 0,
         slowed: w.slowed,
         emote: w.emote,
         segs
@@ -650,41 +661,34 @@ window.LocalGameEngine = class LocalGameEngine {
     if (myWorm) {
       const rank = sortedWorms.findIndex(w => w.id === myWorm.id) + 1;
       me = {
-        id: myWorm.id,
-        score: Math.floor(myWorm.score),
-        length: myWorm.segments.length,
-        kills: myWorm.kills,
-        rank,
-        totalWorms: sortedWorms.length,
+        id: myWorm.id, score: Math.floor(myWorm.score), length: myWorm.segments.length,
+        kills: myWorm.kills, rank, totalWorms: sortedWorms.length,
         effects: {
           magnet: Math.round(myWorm.effects.magnet * 10) / 10,
           x2: Math.round(myWorm.effects.x2 * 10) / 10,
           speed: Math.round(myWorm.effects.speed * 10) / 10,
           radar: Math.round(myWorm.effects.radar * 10) / 10,
           ghost: Math.round(myWorm.effects.ghost * 10) / 10,
-          freeze: Math.round(myWorm.effects.freeze * 10) / 10
+          freeze: Math.round(myWorm.effects.freeze * 10) / 10,
+          shield: Math.round(myWorm.effects.shield * 10) / 10
         }
       };
     }
 
     this.onMessage({
       type: 'state',
-      room: 'LOCAL',
-      mode: this.mode,
+      room: 'LOCAL', mode: this.mode,
       worldRadius: Math.round(this.worldRadius),
-      onlinePlayers: 0,
-      aliveCount: sortedWorms.length,
-      camX: Math.round(camX),
-      camY: Math.round(camY),
+      onlinePlayers: 0, aliveCount: sortedWorms.length,
+      camX: Math.round(camX), camY: Math.round(camY),
       goldenCake: this.goldenCake ? { x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), r: this.goldenCake.radius } : null,
-      me,
-      worms: visWorms,
-      foods: visFoods,
-      powerups: visPowerups,
+      me, worms: visWorms, foods: visFoods, powerups: visPowerups,
+      creatures: visCreatures, chests: visChests,
       leaderboard,
       minimap: {
         worms: sortedWorms.map(w => ({ id: w.id, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId })),
-        powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type }))
+        powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type })),
+        chests: [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }))
       },
       eaten,
       events: this.tickEvents

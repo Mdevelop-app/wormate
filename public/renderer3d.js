@@ -51,6 +51,8 @@ window.GameRenderer3D = class GameRenderer3D {
     // Active entity pools
     this.foodMeshes = new Map();
     this.powerupMeshes = new Map();
+    this.creatureMeshes = new Map();
+    this.chestMeshes = new Map();
     this.wormHeads = new Map(); // wormId -> head & accessories group
     this.eatPulses = new Map(); // wormId -> timestamp
     this.particles = [];
@@ -173,6 +175,16 @@ window.GameRenderer3D = class GameRenderer3D {
       starGem: new THREE.OctahedronGeometry(0.22, 0),
       eyebrow: new THREE.BoxGeometry(0.26, 0.08, 0.36),
       smile: new THREE.TorusGeometry(0.28, 0.055, 8, 12, Math.PI),
+      tongueStem: new THREE.BoxGeometry(0.65, 0.06, 0.14),
+      tongueTip: new THREE.BoxGeometry(0.28, 0.06, 0.09),
+      shieldBubble: new THREE.SphereGeometry(1.55, 16, 12),
+      beetleShell: new THREE.SphereGeometry(14, 12, 10),
+      beetleHead: new THREE.SphereGeometry(7, 10, 8),
+      flyBody: new THREE.CylinderGeometry(3.2, 1.8, 28, 8),
+      flyWing: new THREE.PlaneGeometry(24, 9),
+      chestBase: new THREE.BoxGeometry(36, 20, 26),
+      chestLid: new THREE.CylinderGeometry(13, 13, 36, 12, 1, false, 0, Math.PI),
+      chestLock: new THREE.BoxGeometry(6, 8, 4),
       boostFlame: new THREE.ConeGeometry(0.62, 2.3, 10),
       rimPillar: new THREE.CylinderGeometry(14, 18, 95, 10),
       rimOrb: new THREE.SphereGeometry(22, 12, 10),
@@ -207,17 +219,52 @@ window.GameRenderer3D = class GameRenderer3D {
       lootGlow: new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
       magnetRing: new THREE.MeshBasicMaterial({ color: '#ff4d6d', transparent: true, opacity: 0.58 }),
       freezeRing: new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.62 }),
+      shieldBubble: new THREE.MeshStandardMaterial({ color: '#06d6a0', emissive: '#00b4d8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.32 }),
+      tongue: new THREE.MeshStandardMaterial({ color: '#ff2a55', roughness: 0.2 }),
+      chestWood: new THREE.MeshStandardMaterial({ color: '#8d5524', roughness: 0.72 }),
+      flyWingMat: new THREE.MeshStandardMaterial({ color: '#b8f2ff', emissive: '#00d9ff', emissiveIntensity: 0.35, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
       cakeBeam: new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.22, side: THREE.DoubleSide })
     };
   }
 
+  buildScaleBumpTexture() {
+    // Procedural Little Big Snake-style diamond/hex snake scales bump map
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const p = c.getContext('2d');
+    p.fillStyle = '#707070';
+    p.fillRect(0, 0, 128, 128);
+    const step = 16;
+    for (let y = 0; y < 128; y += step) {
+      const offset = ((y / step) % 2) * (step / 2);
+      for (let x = -step; x < 144; x += step) {
+        const g = p.createRadialGradient(x + offset + step / 2, y + step / 2, 1, x + offset + step / 2, y + step / 2, step * 0.62);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.75, '#a8a8a8');
+        g.addColorStop(1, '#303030');
+        p.fillStyle = g;
+        p.beginPath();
+        p.arc(x + offset + step / 2, y + step / 2, step * 0.56, 0, Math.PI * 2);
+        p.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+  }
+
   initInstancedSystems() {
-    // 1. ALL solid worm segments rendered in ONE SINGLE WebGL draw call! (Up to 3,600 segments)
+    // 1. ALL solid snake segments in ONE SINGLE WebGL draw call with glossy 3D scales!
     this.MAX_SEGMENTS = 3600;
     const solidSegMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.2,
-      metalness: 0.22
+      bumpMap: this.buildScaleBumpTexture(),
+      bumpScale: 0.14,
+      roughness: 0.18,
+      metalness: 0.24
     });
     this.solidSegInst = new THREE.InstancedMesh(this.geo.segSphere, solidSegMat, this.MAX_SEGMENTS);
     this.solidSegInst.castShadow = true;
@@ -225,6 +272,18 @@ window.GameRenderer3D = class GameRenderer3D {
     this.solidSegInst.frustumCulled = false;
     this.solidSegInst.count = 0;
     this.scene.add(this.solidSegInst);
+
+    // 1b. ALL glowing nectar orbs (jelly & candy) in ONE SINGLE draw call!
+    this.MAX_NECTAR = 900;
+    const nectarMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.14,
+      metalness: 0.18
+    });
+    this.nectarInst = new THREE.InstancedMesh(this.geo.jelly, nectarMat, this.MAX_NECTAR);
+    this.nectarInst.frustumCulled = false;
+    this.nectarInst.count = 0;
+    this.scene.add(this.nectarInst);
 
     // 2. ALL ghost-mode translucent worm segments in 1 draw call
     this.MAX_GHOST_SEGMENTS = 600;
@@ -691,6 +750,86 @@ window.GameRenderer3D = class GameRenderer3D {
     return g;
   }
 
+  createCreatureMesh(c) {
+    const [, , , , kind, color] = c;
+    const g = new THREE.Group();
+    const colMat = this.getGlossMaterial(color);
+
+    if (kind === 'dragonfly') {
+      const body = new THREE.Mesh(this.geo.flyBody, colMat);
+      body.rotation.z = Math.PI / 2;
+      body.castShadow = true;
+      g.add(body);
+
+      const wings = [];
+      for (const side of [-1, 1]) {
+        const w1 = new THREE.Mesh(this.geo.flyWing, this.commonMat.flyWingMat);
+        w1.position.set(2, 3, side * 12);
+        w1.rotation.x = Math.PI / 2;
+        g.add(w1);
+        wings.push({ mesh: w1, side });
+
+        const w2 = new THREE.Mesh(this.geo.flyWing, this.commonMat.flyWingMat);
+        w2.scale.set(0.8, 0.8, 0.8);
+        w2.position.set(-5, 2, side * 10);
+        w2.rotation.x = Math.PI / 2;
+        g.add(w2);
+        wings.push({ mesh: w2, side });
+      }
+      g.userData = { kind, wings, id: c[0] };
+    } else {
+      // Cute glossy 3D Beetle / Ladybug
+      const shell = new THREE.Mesh(this.geo.beetleShell, colMat);
+      shell.scale.set(1.18, 0.72, 0.92);
+      shell.castShadow = true;
+      g.add(shell);
+
+      const head = new THREE.Mesh(this.geo.beetleHead, this.commonMat.pupil);
+      head.position.set(14, -1, 0);
+      g.add(head);
+
+      // Cute spots on shell
+      for (const [sx, sz] of [[3, 5], [3, -5], [-5, 4], [-5, -4]]) {
+        const dot = new THREE.Mesh(this.geo.pupilSphere, this.commonMat.pupil);
+        dot.scale.setScalar(2.6);
+        dot.position.set(sx, 8.8, sz);
+        g.add(dot);
+      }
+      g.userData = { kind, id: c[0] };
+    }
+    return g;
+  }
+
+  createChestMesh() {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(this.geo.chestBase, this.commonMat.chestWood);
+    base.position.y = 10;
+    base.castShadow = true;
+    g.add(base);
+
+    const lid = new THREE.Mesh(this.geo.chestLid, this.commonMat.chestWood);
+    lid.rotation.z = Math.PI / 2;
+    lid.position.y = 20;
+    lid.castShadow = true;
+    g.add(lid);
+
+    // Golden trim bands
+    for (const bx of [-12, 12]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(3.5, 22, 27.5), this.commonMat.gold);
+      band.position.set(bx, 11, 0);
+      g.add(band);
+    }
+    const lock = new THREE.Mesh(this.geo.chestLock, this.commonMat.gold);
+    lock.position.set(0, 17, 14);
+    g.add(lock);
+
+    const halo = new THREE.Mesh(new THREE.RingGeometry(24, 34, 24), this.commonMat.lootGlow);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 1.5;
+    g.add(halo);
+    return g;
+  }
+
   createCrownMesh() {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(this.geo.crownBase, this.commonMat.gold));
@@ -836,6 +975,25 @@ window.GameRenderer3D = class GameRenderer3D {
     smile.rotation.z = Math.PI;
     headExtras.add(smile);
 
+    // Animated forked 3D snake tongue!
+    const tongue = new THREE.Group();
+    const stem = new THREE.Mesh(this.geo.tongueStem, this.commonMat.tongue);
+    stem.position.x = 0.32;
+    tongue.add(stem);
+    for (const side of [-1, 1]) {
+      const tip = new THREE.Mesh(this.geo.tongueTip, this.commonMat.tongue);
+      tip.position.set(0.72, 0, side * 0.11);
+      tip.rotation.y = side * 0.45;
+      tongue.add(tip);
+    }
+    tongue.position.set(0.85, -0.18, 0);
+    headExtras.add(tongue);
+
+    // Translucent 3D Bubble Shield around head
+    const shieldBubble = new THREE.Mesh(this.geo.shieldBubble, this.commonMat.shieldBubble);
+    shieldBubble.visible = false;
+    headExtras.add(shieldBubble);
+
     const { acc, animParts } = this.buildSkinAccessory(skin);
     headExtras.add(acc);
     group.add(headExtras);
@@ -859,7 +1017,7 @@ window.GameRenderer3D = class GameRenderer3D {
     group.add(freezeRing);
 
     this.scene.add(group);
-    return { group, headExtras, eyes, brows, animParts, boostFlame, crown, magnetRing, freezeRing };
+    return { group, headExtras, eyes, brows, tongue, shieldBubble, animParts, boostFlame, crown, magnetRing, freezeRing };
   }
 
   spawnParticles(x, y, color, count = 6, speedMax = 140) {
@@ -973,10 +1131,30 @@ window.GameRenderer3D = class GameRenderer3D {
     octx.clearRect(0, 0, this.width, this.height);
 
     if (state) {
-      // 1. Sync Foods
+      const dummy = this._dummy;
+      const col = this._color;
+
+      // 1. Sync Foods (batch jelly & candy nectar orbs into 1 InstancedMesh draw call!)
       const activeFoodIds = new Set();
+      let nectarIdx = 0;
       for (const f of state.foods) {
         const id = f[0];
+        const type = f[3];
+        const bob = Math.sin(now * 0.0042 + (id % 31)) * 2.4;
+
+        if ((type === 'jelly' || type === 'candy') && f[6] === 0 && nectarIdx < this.MAX_NECTAR) {
+          const r = f[4] * (type === 'candy' ? 1.15 : 1.05);
+          dummy.position.set(f[1], r * 0.85 + 4 + bob, f[2]);
+          dummy.rotation.set(0, now * 0.001 + id, 0);
+          dummy.scale.set(r, r * 0.85, r);
+          dummy.updateMatrix();
+          this.nectarInst.setMatrixAt(nectarIdx, dummy.matrix);
+          col.set(f[5]);
+          this.nectarInst.setColorAt(nectarIdx, col);
+          nectarIdx++;
+          continue;
+        }
+
         activeFoodIds.add(id);
         let mesh = this.foodMeshes.get(id);
         if (!mesh) {
@@ -984,14 +1162,69 @@ window.GameRenderer3D = class GameRenderer3D {
           this.scene.add(mesh);
           this.foodMeshes.set(id, mesh);
         }
-        const bob = Math.sin(now * 0.0042 + (id % 31)) * 2.5;
         mesh.position.set(f[1], mesh.userData.radius * 0.8 + 3 + bob, f[2]);
         mesh.rotation.y = now * 0.0012 + (id % 10);
       }
+      this.nectarInst.count = nectarIdx;
+      this.nectarInst.instanceMatrix.needsUpdate = true;
+      if (this.nectarInst.instanceColor) this.nectarInst.instanceColor.needsUpdate = true;
+
       for (const [id, mesh] of this.foodMeshes) {
         if (!activeFoodIds.has(id)) {
           this.scene.remove(mesh);
           this.foodMeshes.delete(id);
+        }
+      }
+
+      // 1b. Sync Living 3D Beetles & Flying Dragonflies
+      const activeCreatureIds = new Set();
+      if (state.creatures) {
+        for (const c of state.creatures) {
+          const id = c[0];
+          activeCreatureIds.add(id);
+          let mesh = this.creatureMeshes.get(id);
+          if (!mesh) {
+            mesh = this.createCreatureMesh(c);
+            this.scene.add(mesh);
+            this.creatureMeshes.set(id, mesh);
+          }
+          const isFly = c[4] === 'dragonfly';
+          const yPos = isFly ? (36 + Math.sin(now * 0.012 + id) * 7) : (10 + Math.abs(Math.sin(now * 0.015 + id)) * 2.5);
+          mesh.position.set(c[1], yPos, c[2]);
+          mesh.rotation.y = -c[3];
+          if (mesh.userData.wings) {
+            const flap = Math.sin(now * 0.08 + id) * 0.65;
+            for (const wg of mesh.userData.wings) wg.mesh.rotation.x = Math.PI / 2 + wg.side * flap;
+          }
+        }
+      }
+      for (const [id, mesh] of this.creatureMeshes) {
+        if (!activeCreatureIds.has(id)) {
+          this.scene.remove(mesh);
+          this.creatureMeshes.delete(id);
+        }
+      }
+
+      // 1c. Sync Glowing 3D Treasure Chests
+      const activeChestIds = new Set();
+      if (state.chests) {
+        for (const ch of state.chests) {
+          const id = ch[0];
+          activeChestIds.add(id);
+          let mesh = this.chestMeshes.get(id);
+          if (!mesh) {
+            mesh = this.createChestMesh();
+            this.scene.add(mesh);
+            this.chestMeshes.set(id, mesh);
+          }
+          mesh.position.set(ch[1], 1 + Math.sin(now * 0.004 + id) * 2, ch[2]);
+          mesh.rotation.y = now * 0.0009 + id;
+        }
+      }
+      for (const [id, mesh] of this.chestMeshes) {
+        if (!activeChestIds.has(id)) {
+          this.scene.remove(mesh);
+          this.chestMeshes.delete(id);
         }
       }
 
@@ -1035,8 +1268,6 @@ window.GameRenderer3D = class GameRenderer3D {
       let solidIdx = 0;
       let ghostIdx = 0;
       let spikeIdx = 0;
-      const dummy = this._dummy;
-      const col = this._color;
 
       for (const w of state.worms) {
         activeWormIds.add(w.id);
@@ -1135,6 +1366,22 @@ window.GameRenderer3D = class GameRenderer3D {
         for (const b of headObj.brows) {
           b.mesh.rotation.x = w.boosting ? -b.side * 0.38 : b.side * 0.08;
           b.mesh.position.y = w.boosting ? 0.80 : 0.86;
+        }
+        // Periodic flicking forked snake tongue!
+        const tongueCycle = (now + w.id * 617) % 2800;
+        const tongueOut = (tongueCycle < 360) || w.boosting;
+        headObj.tongue.visible = tongueOut;
+        if (tongueOut) {
+          const flick = Math.sin(now * 0.05) * 0.16;
+          headObj.tongue.scale.x = w.boosting ? 1.15 : Math.sin((tongueCycle / 360) * Math.PI);
+          headObj.tongue.rotation.y = flick;
+        }
+
+        // Translucent 3D Bubble Shield around head
+        headObj.shieldBubble.visible = Boolean(w.shield);
+        if (w.shield) {
+          const sPulse = 1 + Math.sin(now * 0.01) * 0.06;
+          headObj.shieldBubble.scale.setScalar(sPulse);
         }
         if (headObj.animParts.wings) {
           const flap = Math.sin(now * (w.boosting ? 0.06 : 0.03)) * 0.55;
@@ -1296,10 +1543,21 @@ window.GameRenderer3D = class GameRenderer3D {
       for (const p of state.powerups) {
         const scr = this.projectToScreen(p[1], 56, p[2]);
         if (!scr.visible) continue;
-        const icon = p[3] === 'magnet' ? '🧲' : p[3] === 'x2' ? '⭐x2' : p[3] === 'speed' ? '⚡' : p[3] === 'radar' ? '🔭' : p[3] === 'ghost' ? '👻' : '❄️';
+        const icon = p[3] === 'magnet' ? '🧲' : p[3] === 'x2' ? '⭐x2' : p[3] === 'speed' ? '⚡' : p[3] === 'radar' ? '🔭' : p[3] === 'ghost' ? '👻' : p[3] === 'freeze' ? '❄️' : '🛡️';
         octx.strokeText(icon, scr.x, scr.y);
         octx.fillStyle = '#ffffff';
         octx.fillText(icon, scr.x, scr.y);
+      }
+
+      if (state.chests) {
+        octx.font = '700 13px Fredoka, sans-serif';
+        for (const ch of state.chests) {
+          const scr = this.projectToScreen(ch[1], 44, ch[2]);
+          if (!scr.visible) continue;
+          octx.strokeText('🧰 +30🪙', scr.x, scr.y);
+          octx.fillStyle = '#ffbe0b';
+          octx.fillText('🧰 +30🪙', scr.x, scr.y);
+        }
       }
 
       for (let i = floatingTexts.length - 1; i >= 0; i--) {

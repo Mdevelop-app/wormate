@@ -6,7 +6,8 @@ window.GameRenderer = (() => {
     speed: { label: '⚡ Turbo', color: '#3a86ff', max: 10 },
     radar: { label: '🔭 Radars', color: '#8338ec', max: 14 },
     ghost: { label: '👻 Spoks', color: '#00d2d3', max: 6 },
-    freeze: { label: '❄️ Ledus', color: '#4cc9f0', max: 6 }
+    freeze: { label: '❄️ Ledus', color: '#4cc9f0', max: 6 },
+    shield: { label: '🛡️ Vairogs', color: '#06d6a0', max: 14 }
   };
 
   // Pre-rendered hexagonal honeycomb pattern for buttery 60+ FPS background
@@ -425,7 +426,7 @@ window.GameRenderer = (() => {
     ctx.stroke();
 
     // Crisp icon inside bottle
-    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '🔭' : type === 'ghost' ? '👻' : '❄️';
+    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '🔭' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
     ctx.fillStyle = meta.color;
     ctx.font = type === 'x2' ? '700 16px Fredoka, sans-serif' : '17px sans-serif';
     ctx.textAlign = 'center';
@@ -692,6 +693,19 @@ window.GameRenderer = (() => {
       minimapCtx.arc(px, py, 2.6, 0, Math.PI * 2);
       minimapCtx.fillStyle = '#8338ec';
       minimapCtx.fill();
+    }
+
+    // Treasure chests on minimap
+    if (state.minimap.chests) {
+      for (const ch of state.minimap.chests) {
+        const chx = cx + (ch.x / worldRadius) * r;
+        const chy = cy + (ch.y / worldRadius) * r;
+        minimapCtx.fillStyle = '#ff9f1c';
+        minimapCtx.fillRect(chx - 3, chy - 3, 6, 6);
+        minimapCtx.strokeStyle = '#ffffff';
+        minimapCtx.lineWidth = 1;
+        minimapCtx.strokeRect(chx - 3, chy - 3, 6, 6);
+      }
     }
 
     // Golden Cake boss marker

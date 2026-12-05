@@ -14,13 +14,15 @@
   <canvas id="overlayCanvas"></canvas>
   <canvas id="gameCanvas" class="hidden"></canvas>
 
-  <!-- Top-left controls: SFX, Music, 3D/2D, Connection Mode, Coins -->
+  <!-- Top-left controls: SFX, Music, 3D/2D, Connection Mode, Level, Coins, Rubies -->
   <div class="top-left-bar">
     <button id="soundToggle" class="icon-btn" title="Skaņas efekti">🔊</button>
     <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
     <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 3D / 2D">3D</button>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
-    <div id="coinsBadge" class="coins-badge">🪙 80</div>
+    <div id="levelBadge" class="level-badge">⭐ Lvl 1</div>
+    <div id="coinsBadge" class="coins-badge">🪙 120</div>
+    <div id="rubiesBadge" class="rubies-badge">💎 5</div>
   </div>
 
   <!-- Live Kill Feed & Event Banner -->
@@ -98,13 +100,18 @@
           <span class="pill radar">🔭 Radars</span>
           <span class="pill ghost">👻 Spoks</span>
           <span class="pill freeze">❄️ Ledus</span>
+          <span class="pill shield">🛡️ Vairogs</span>
         </div>
       </div>
 
-      <!-- Daily Missions Side Card -->
+      <!-- Little Big Snake Side Panel: Evolution Upgrades & Daily Missions -->
       <div class="missions-card">
-        <div class="missions-title">🎯 Dienas misijas</div>
-        <div id="missionsList" class="missions-list"></div>
+        <div class="side-tabs">
+          <button id="tabSkillsBtn" class="side-tab active">⚡ Evolūcija</button>
+          <button id="tabMissionsBtn" class="side-tab">🎯 Misijas</button>
+        </div>
+        <div id="skillsPanel" class="skills-list"></div>
+        <div id="missionsList" class="missions-list hidden"></div>
       </div>
     </div>
   </div>
