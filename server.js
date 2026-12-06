@@ -109,12 +109,12 @@ function pickFoodType(highValueOnly = false) {
 }
 
 function getWormRadius(score) {
-  // Continuous eating growth: from 12px baby all the way to 94px MEGA Titan!
-  return 10.5 + Math.min(84, Math.pow(Math.max(0, score - 15), 0.36) * 0.92);
+  // Smooth gradual growth early on (no sudden jump from 2 sweets), scaling up to 93.5px MEGA Titan!
+  return 11.5 + Math.min(82, Math.max(0, (Math.pow(Math.max(20, score) + 220, 0.42) - Math.pow(240, 0.42)) * 0.62));
 }
 
 function getTargetSegments(score) {
-  return Math.min(500, Math.floor(10 + Math.pow(Math.max(10, score), 0.56) * 1.15));
+  return Math.min(500, Math.floor(12 + Math.max(0, (Math.pow(Math.max(20, score) + 120, 0.56) - Math.pow(140, 0.56)) * 0.95)));
 }
 
 class GameRoom {

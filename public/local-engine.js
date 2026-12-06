@@ -226,8 +226,8 @@ window.LocalGameEngine = class LocalGameEngine {
     return ch;
   }
 
-  getWormRadius(score) { return 10.5 + Math.min(84, Math.pow(Math.max(0, score - 15), 0.36) * 0.92); }
-  getTargetSegments(score) { return Math.min(500, Math.floor(10 + Math.pow(Math.max(10, score), 0.56) * 1.15)); }
+  getWormRadius(score) { return 11.5 + Math.min(82, Math.max(0, (Math.pow(Math.max(20, score) + 220, 0.42) - Math.pow(240, 0.42)) * 0.62)); }
+  getTargetSegments(score) { return Math.min(500, Math.floor(12 + Math.max(0, (Math.pow(Math.max(20, score) + 120, 0.56) - Math.pow(140, 0.56)) * 0.95))); }
 
   createWorm({ name, skin, trail = 'default', hat = 'none', ultType = 'shockwave', isBot = false, skills = null }) {
     const id = this.nextId++;

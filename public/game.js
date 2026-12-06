@@ -1634,12 +1634,12 @@
       }
     }
 
-    // Continuous eating growth indicator (no artificial level caps — grows smoothly as you eat!)
-    const curRadius = 10.5 + Math.min(84, Math.pow(Math.max(0, state.me.score - 15), 0.36) * 0.92);
-    const sizeMult = (curRadius / 12.1).toFixed(1);
+    // Continuous eating growth indicator (smooth early curve -> MEGA Titan!)
+    const curRadius = 11.5 + Math.min(82, Math.max(0, (Math.pow(Math.max(20, state.me.score) + 220, 0.42) - Math.pow(240, 0.42)) * 0.62));
+    const sizeMult = (curRadius / 11.5).toFixed(1);
     const megaTag = curRadius >= 52 ? '🔥 MEGA TITĀNS' : curRadius >= 34 ? '🐉 MEGA' : '🐍 Izmērs';
     hudTier.textContent = `${megaTag} ${sizeMult}x`;
-    const growthPct = Math.min(100, Math.max(5, ((curRadius - 11.5) / 83) * 100));
+    const growthPct = Math.min(100, Math.max(4, ((curRadius - 11.5) / 82) * 100));
     growthBarFill.style.width = `${growthPct}%`;
 
     let effHtml = '';
