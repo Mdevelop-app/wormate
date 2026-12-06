@@ -98,6 +98,7 @@
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
   const ultSelector = document.getElementById('ultSelector');
+  const ultDescBox = document.getElementById('ultDescBox');
 
   const lbTitle = document.getElementById('lbTitle');
   const leaderboardList = document.getElementById('leaderboardList');
@@ -220,6 +221,12 @@
   nicknameInput.value = localStorage.getItem('wormate_nick') || '';
   roomInput.value = localStorage.getItem('wormate_room') || '';
 
+  const ULT_DESCRIPTIONS = {
+    shockwave: '💣 Šoka vilnis: atgrūž tuvākos pretiniekus un ieslēdz 5s Magnētu saldumu savākšanai.',
+    cloak: '👻 Ēnu režīms: uz 4.5s kļūsti caurspīdīgs (nevari ietriekties čūskās) + Turbo ātrums.',
+    feast: '🔥 Eksplozija: uz 5s ieslēdz Turbo ātrumu un priekšā izmet 12 mega kūkas & virtuļus.'
+  };
+
   // Sync mode, theme & ultimate selector buttons
   function syncSelectorUI() {
     modeSelector.querySelectorAll('.seg-btn').forEach(btn => {
@@ -232,6 +239,9 @@
       ultSelector.querySelectorAll('.seg-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.ult === selectedUlt);
       });
+    }
+    if (ultDescBox) {
+      ultDescBox.textContent = ULT_DESCRIPTIONS[selectedUlt] || ULT_DESCRIPTIONS.shockwave;
     }
     R.setTheme(selectedTheme);
     if (renderer3d) renderer3d.setTheme(selectedTheme);
