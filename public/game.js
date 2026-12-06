@@ -22,6 +22,7 @@
   const levelBadge = document.getElementById('levelBadge');
   const coinsBadge = document.getElementById('coinsBadge');
   const rubiesBadge = document.getElementById('rubiesBadge');
+  const fpsBadge = document.getElementById('fpsBadge');
   const killFeed = document.getElementById('killFeed');
   const recordsStrip = document.getElementById('recordsStrip');
   const skillsPanel = document.getElementById('skillsPanel');
@@ -1190,10 +1191,20 @@
 
   // Main render loop
   let lastFrameTime = performance.now();
+  let fpsFrames = 0;
+  let fpsLastCheck = performance.now();
 
   function frame(now) {
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
+
+    fpsFrames++;
+    if (now - fpsLastCheck >= 500) {
+      const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));
+      if (fpsBadge) fpsBadge.textContent = `${fps} FPS`;
+      fpsFrames = 0;
+      fpsLastCheck = now;
+    }
 
     if (!menuOverlay.classList.contains('hidden')) {
       renderSkinPreview(now);
@@ -1261,8 +1272,20 @@
         ctx.scale(camZoom, camZoom);
         ctx.translate(-camX, -camY);
 
+        const halfVW = (width / 2) / camZoom + 60;
+        const halfVH = (height / 2) / camZoom + 60;
+        const viewBounds = {
+          minX: camX - halfVW,
+          maxX: camX + halfVW,
+          minY: camY - halfVH,
+          maxY: camY + halfVH
+        };
+
         if (currState.portals && R.drawPortals) R.drawPortals(ctx, currState.portals, now);
-        for (const f of currState.foods) R.drawSweet(ctx, f, now);
+        for (const f of currState.foods) {
+          if (f[1] < viewBounds.minX || f[1] > viewBounds.maxX || f[2] < viewBounds.minY || f[2] > viewBounds.maxY) continue;
+          R.drawSweet(ctx, f, now);
+        }
         if (currState.chests) {
           for (const ch of currState.chests) R.drawChest(ctx, ch, now);
         }
@@ -1279,14 +1302,14 @@
 
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;
-          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName);
+          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds);
           if ((w.boosting || w.dashing) && pts && pts.length > 2 && Math.random() < (w.dashing ? 0.85 : 0.4)) {
             const tail = pts[pts.length - 1];
             spawnParticles(tail.x, tail.y, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
           }
         }
         if (myWormObj) {
-          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null);
+          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null, viewBounds);
           if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && pts && pts.length > 2) {
             const chance = myWormObj.dashing ? 0.95 : myWormObj.boosting ? 0.65 : 0.25;
             if (Math.random() < chance) {

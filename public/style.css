@@ -80,7 +80,8 @@ html, body {
 .mode-badge,
 .level-badge,
 .coins-badge,
-.rubies-badge {
+.rubies-badge,
+.fps-badge {
   padding: 7px 13px;
   border-radius: 12px;
   border: 1.5px solid rgba(255, 214, 112, 0.34);
@@ -97,6 +98,7 @@ html, body {
 .level-badge { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.4); }
 .coins-badge { color: #ffdf5e; border-color: rgba(255, 214, 90, 0.5); }
 .rubies-badge { color: #ff70a6; border-color: rgba(255, 112, 166, 0.45); }
+.fps-badge { color: #a8ff60; font-size: 12px; opacity: 0.88; }
 
 /* Event Announcement Banner */
 .event-banner {
