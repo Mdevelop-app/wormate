@@ -1,6 +1,27 @@
 // Realistic Scaled Snake Skins (Little Big Snake 2.5D painterly palettes + 3D traits)
 window.WORM_SKINS = [
   {
+    id: 'custom',
+    label: '🎨 Mans Dizains',
+    get accessory() {
+      return (window.GameProgression && window.GameProgression.getProfile().customSkin.accessory) || 'dragon';
+    },
+    get aura() {
+      return (window.GameProgression && window.GameProgression.getProfile().customSkin.aura) || '#ff007f';
+    },
+    roughness: 0.16,
+    metalness: 0.35,
+    scalePalette() {
+      const c = (window.GameProgression && window.GameProgression.getProfile().customSkin) || { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4' };
+      return { edge: c.edge, mid: c.mid, ridge: c.ridge };
+    },
+    colorAt(i) {
+      const c = (window.GameProgression && window.GameProgression.getProfile().customSkin) || { mid: '#7b2cbf', ridge: '#00f5d4' };
+      return i % 2 === 0 ? c.mid : c.ridge;
+    },
+    emissiveAt() { return '#000000'; }
+  },
+  {
     id: 'cobra',
     label: '🐍 Smaragda Kobra',
     accessory: 'dragon',

@@ -23,8 +23,30 @@ window.GameProgression = (() => {
     { id: 'diamond', icon: '💎', name: 'Dimanta šļakatas', price: 15, colors: ['#e0fbfc', '#00f5d4', '#ff70a6', '#ffe066'] }
   ];
 
+  const ACHIEVEMENTS_META = [
+    { id: 'first_kill', icon: '⚔️', name: 'Pirmā uzvara', desc: 'Pieveic savu pirmo čūsku', rewardRubies: 2 },
+    { id: 'killer5', icon: '🔥', name: 'Mednieks', desc: '5 eliminācijas vienā spēlē', rewardRubies: 5 },
+    { id: 'mult20', icon: '💥', name: 'Combo Meistars', desc: 'Sasniedz x20+ reizinātāju', rewardRubies: 4 },
+    { id: 'boss_slayer', icon: '💀', name: 'Bosa slepkava', desc: 'Pieveic Meklēto Bosu', rewardRubies: 5 },
+    { id: 'revenge_ok', icon: '💢', name: 'Salda atriebība', desc: 'Atriebies savam pieveicējam', rewardRubies: 4 },
+    { id: 'giant12k', icon: '👑', name: 'Īsts Milzis', desc: 'Sasniedz 12 000 punktus', rewardRubies: 8 }
+  ];
+
+  const WHEEL_PRIZES = [
+    { label: '+30 🪙', coins: 30, rubies: 0, color: '#2ec4b6' },
+    { label: '+3 💎', coins: 0, rubies: 3, color: '#ff4d6d' },
+    { label: '+80 🪙', coins: 80, rubies: 0, color: '#3a86ff' },
+    { label: '+5 💎', coins: 0, rubies: 5, color: '#8338ec' },
+    { label: '+150 🪙', coins: 150, rubies: 0, color: '#ff9f1c' },
+    { label: '👑 JACKPOT!', coins: 300, rubies: 10, color: '#ffbe0b' }
+  ];
+
   function defaultSkills() {
     return { magnet: 1, boost: 1, greed: 1, vision: 1, potion: 1, startmass: 1, startshield: 1, agility: 1 };
+  }
+
+  function defaultCustomSkin() {
+    return { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4', aura: '#ff007f', accessory: 'dragon' };
   }
 
   function getTodayKey() {
@@ -53,6 +75,9 @@ window.GameProgression = (() => {
         unlockedSkins: [],
         unlockedTrails: ['default'],
         selectedTrail: 'default',
+        achievements: [],
+        lastFreeSpinDay: '',
+        customSkin: defaultCustomSkin(),
         skills: defaultSkills(),
         bestScore: 0,
         bestLength: 0,
@@ -62,8 +87,11 @@ window.GameProgression = (() => {
       };
     }
     data.skills = Object.assign(defaultSkills(), data.skills || {});
+    data.customSkin = Object.assign(defaultCustomSkin(), data.customSkin || {});
     if (!Array.isArray(data.unlockedTrails)) data.unlockedTrails = ['default'];
+    if (!Array.isArray(data.achievements)) data.achievements = [];
     if (!data.selectedTrail) data.selectedTrail = 'default';
+    if (typeof data.lastFreeSpinDay !== 'string') data.lastFreeSpinDay = '';
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.xp !== 'number') data.xp = 0;
     if (typeof data.level !== 'number') data.level = 1;
@@ -220,9 +248,53 @@ window.GameProgression = (() => {
     return TRAILS_META.find(x => x.id === profile.selectedTrail) || TRAILS_META[0];
   }
 
+  function unlockAchievement(id) {
+    if (profile.achievements.includes(id)) return null;
+    const meta = ACHIEVEMENTS_META.find(a => a.id === id);
+    if (!meta) return null;
+    profile.achievements.push(id);
+    profile.rubies += meta.rewardRubies;
+    saveNow();
+    return meta;
+  }
+
+  function canFreeSpin() {
+    return profile.lastFreeSpinDay !== getTodayKey();
+  }
+
+  function spinWheel() {
+    const isFree = canFreeSpin();
+    const cost = isFree ? 0 : 40;
+    if (profile.coins < cost) return { ok: false, need: cost };
+    profile.coins -= cost;
+    if (isFree) profile.lastFreeSpinDay = getTodayKey();
+
+    // Weighted pick so Jackpot is exciting (10% chance)
+    const weights = [26, 22, 20, 14, 10, 8];
+    let r = Math.random() * 100;
+    let idx = 0;
+    for (let i = 0; i < weights.length; i++) {
+      r -= weights[i];
+      if (r <= 0) { idx = i; break; }
+    }
+    const prize = WHEEL_PRIZES[idx];
+    profile.coins += prize.coins;
+    profile.rubies += prize.rubies;
+    saveNow();
+    return { ok: true, idx, prize, wasFree: isFree };
+  }
+
+  function saveCustomSkin(cfg) {
+    profile.customSkin = Object.assign(defaultCustomSkin(), cfg || {});
+    saveNow();
+    return profile.customSkin;
+  }
+
   return {
     SKILLS_META,
     TRAILS_META,
+    ACHIEVEMENTS_META,
+    WHEEL_PRIZES,
     MAX_SKILL_LVL,
     getProfile: () => profile,
     xpForNextLevel,
@@ -231,6 +303,10 @@ window.GameProgression = (() => {
     isTrailUnlocked,
     buyOrSelectTrail,
     getSelectedTrailObj,
+    unlockAchievement,
+    canFreeSpin,
+    spinWheel,
+    saveCustomSkin,
     addCoins,
     addRubies,
     addXP,

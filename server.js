@@ -17,7 +17,7 @@ const TARGET_CHEST_COUNT = 8;
 const MIN_TOTAL_WORMS = 22;
 
 const SKIN_IDS = [
-  'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
+  'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
   'dragon', 'cyber', 'latvia', 'bumblebee', 'magma',
   'galaxy', 'watermelon', 'candycane', 'berry',
   'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
@@ -119,13 +119,13 @@ function getTargetSegments(score) {
 class GameRoom {
   constructor(code, mode = 'classic') {
     this.code = code;
-    this.mode = mode === 'royale' ? 'royale' : 'classic';
+    this.mode = (mode === 'royale' || mode === 'team') ? mode : 'classic';
     this.worldRadius = BASE_WORLD_RADIUS;
     this.worms = new Map();
     this.foods = new Map();
     this.powerups = new Map();
-    this.creatures = new Map(); // living beetles & dragonflies!
-    this.chests = new Map(); // golden treasure chests!
+    this.creatures = new Map();
+    this.chests = new Map();
     this.clients = new Set();
     this.tickEvents = [];
 
@@ -133,6 +133,9 @@ class GameRoom {
     this.goldenCakeTimer = 28;
     this.bountyWormId = null;
     this.bountyTimer = 18;
+    this.portals = null;
+    this.portalLife = 0;
+    this.mapEventTimer = 26;
     this.brResetTimer = 0;
     this.brWinner = null;
 
@@ -150,6 +153,9 @@ class GameRoom {
     this.goldenCakeTimer = 28;
     this.bountyWormId = null;
     this.bountyTimer = 18;
+    this.portals = null;
+    this.portalLife = 0;
+    this.mapEventTimer = 26;
     this.brResetTimer = 0;
     this.brWinner = null;
 
@@ -276,11 +282,22 @@ class GameRoom {
 
     const startShieldSec = !isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0;
 
+    let team = null;
+    if (this.mode === 'team') {
+      let reds = 0, blues = 0;
+      for (const w of this.worms.values()) {
+        if (w.team === 'red') reds++;
+        else if (w.team === 'blue') blues++;
+      }
+      team = reds <= blues ? 'red' : 'blue';
+    }
+
     const worm = {
       id,
       name: (name || 'Čūska').slice(0, 16),
-      skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14)],
+      skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14) + 1],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
+      team,
       isBot,
       ws,
       skills: sSkills,
@@ -294,6 +311,7 @@ class GameRoom {
       boostDropTimer: 0,
       dashTimer: 0,
       dashCooldown: 0,
+      portalCooldown: 0,
       kills: 0,
       spawnTime: Date.now(),
       invulnTimer: 2.5,
@@ -575,11 +593,35 @@ class GameRoom {
       }
     }
 
+    // Dynamic Map Events: Teleport Portals OR Candy Meteor Shower!
+    if (this.portals) {
+      this.portalLife -= DT;
+      if (this.portalLife <= 0) this.portals = null;
+    } else {
+      this.mapEventTimer -= DT;
+      if (this.mapEventTimer <= 0) {
+        this.mapEventTimer = 50;
+        if (Math.random() < 0.55) {
+          const pA = randomPointInCircle(this.worldRadius * 0.58);
+          const pB = { x: -pA.x * 0.9, y: -pA.y * 0.9 };
+          this.portals = { ax: Math.round(pA.x), ay: Math.round(pA.y), bx: Math.round(pB.x), by: Math.round(pB.y), r: 46 };
+          this.portalLife = 28;
+          this.tickEvents.push({ type: 'banner', text: '🌀 Teleporta portāli atvērās kartē!' });
+        } else {
+          for (let k = 0; k < 34; k++) {
+            const mp = randomPointInCircle(this.worldRadius * 0.8);
+            this.spawnFood(mp.x, mp.y, k % 2 === 0 ? 'cake' : 'donut', true, 24);
+          }
+          this.tickEvents.push({ type: 'banner', text: '🌠 Saldumu meteoru lietus! Mega kūkas pa visu karti!' });
+        }
+      }
+    }
+
     for (const w of this.worms.values()) w.slowed = false;
     for (const freezer of this.worms.values()) {
       if (freezer.effects.freeze <= 0) continue;
       for (const other of this.worms.values()) {
-        if (other.id === freezer.id) continue;
+        if (other.id === freezer.id || (this.mode === 'team' && other.team === freezer.team)) continue;
         if (Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
       }
     }
@@ -589,6 +631,7 @@ class GameRoom {
       if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - DT);
       if (worm.dashTimer > 0) worm.dashTimer = Math.max(0, worm.dashTimer - DT);
       if (worm.dashCooldown > 0) worm.dashCooldown = Math.max(0, worm.dashCooldown - DT);
+      if (worm.portalCooldown > 0) worm.portalCooldown = Math.max(0, worm.portalCooldown - DT);
       if (worm.emoteTimer > 0) {
         worm.emoteTimer = Math.max(0, worm.emoteTimer - DT);
         if (worm.emoteTimer <= 0) worm.emote = null;
@@ -619,6 +662,27 @@ class GameRoom {
 
       worm.x += Math.cos(worm.angle) * speed * DT;
       worm.y += Math.sin(worm.angle) * speed * DT;
+
+      // Teleport Portal check!
+      if (this.portals && worm.portalCooldown <= 0) {
+        const pt = this.portals;
+        let destX = null, destY = null;
+        if (Math.hypot(worm.x - pt.ax, worm.y - pt.ay) < pt.r + worm.radius * 0.6) {
+          destX = pt.bx; destY = pt.by;
+        } else if (Math.hypot(worm.x - pt.bx, worm.y - pt.by) < pt.r + worm.radius * 0.6) {
+          destX = pt.ax; destY = pt.ay;
+        }
+        if (destX !== null) {
+          const dx = destX - worm.x;
+          const dy = destY - worm.y;
+          worm.x = destX;
+          worm.y = destY;
+          for (const seg of worm.segments) { seg.x += dx; seg.y += dy; }
+          worm.portalCooldown = 3.0;
+          worm.invulnTimer = Math.max(worm.invulnTimer, 1.0);
+          this.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(destX), y: Math.round(destY) });
+        }
+      }
 
       if (canBoost && !hasSpeedBuff) {
         const boostCostMult = Math.max(0.5, 1 - (worm.skills.boost - 1) * 0.12);
@@ -780,6 +844,7 @@ class GameRoom {
       let hit = false;
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
+        if (this.mode === 'team' && w.team && w.team === other.team) continue; // Friendly pass-through!
         const hitDist = w.radius * 0.72 + other.radius * 0.78;
         const hitDistSq = hitDist * hitDist;
 
@@ -829,7 +894,13 @@ class GameRoom {
     }));
 
     let onlinePlayers = 0;
-    for (const w of this.worms.values()) if (!w.isBot) onlinePlayers++;
+    let redScore = 0, blueScore = 0;
+    for (const w of this.worms.values()) {
+      if (!w.isBot) onlinePlayers++;
+      if (w.team === 'red') redScore += Math.floor(w.score);
+      else if (w.team === 'blue') blueScore += Math.floor(w.score);
+    }
+    const teamScores = this.mode === 'team' ? { red: redScore, blue: blueScore } : null;
 
     const minimapWorms = sortedWorms.map(w => ({
       id: w.id, x: Math.round(w.x), y: Math.round(w.y),
@@ -898,7 +969,7 @@ class GameRoom {
         }
 
         visWorms.push({
-          id: w.id, name: w.name, skin: w.skin, trail: w.trail,
+          id: w.id, name: w.name, skin: w.skin, trail: w.trail, team: w.team,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
@@ -955,6 +1026,8 @@ class GameRoom {
         type: 'state',
         room: this.code,
         mode: this.mode,
+        teamScores,
+        portals: this.portals,
         worldRadius: Math.round(this.worldRadius),
         onlinePlayers,
         aliveCount: sortedWorms.length,
@@ -980,7 +1053,7 @@ function getOrCreateRoom(code, mode) {
   const cleanCode = (typeof code === 'string' && code.trim())
     ? code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'PUBLIC'
     : 'PUBLIC';
-  const cleanMode = mode === 'royale' ? 'royale' : 'classic';
+  const cleanMode = (mode === 'royale' || mode === 'team') ? mode : 'classic';
   const key = `${cleanMode}:${cleanCode}`;
   if (!rooms.has(key)) rooms.set(key, new GameRoom(cleanCode, cleanMode));
   return { key, room: rooms.get(key) };

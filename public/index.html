@@ -75,7 +75,8 @@
         <div class="selector-row">
           <div class="seg-group" id="modeSelector">
             <button class="seg-btn active" data-mode="classic">🍬 Klasiskais</button>
-            <button class="seg-btn" data-mode="royale">🔥 Battle Royale</button>
+            <button class="seg-btn" data-mode="team">⚔️ Komandas</button>
+            <button class="seg-btn" data-mode="royale">🔥 Royale</button>
           </div>
         </div>
 
@@ -85,6 +86,11 @@
             <button class="seg-btn" data-theme="neon">🌃 Neona nakts</button>
             <button class="seg-btn" data-theme="ice">❄️ Ledus</button>
           </div>
+        </div>
+
+        <div class="quick-tools-row">
+          <button id="openWheelBtn" class="tool-pill-btn">🎰 Laimes rats</button>
+          <button id="openCreatorBtn" class="tool-pill-btn">🎨 Čūskas darbnīca</button>
         </div>
 
         <button id="playBtn" class="play-btn">SPĒLĒT!</button>
@@ -147,12 +153,74 @@
       </div>
 
       <button id="respawnBtn" class="play-btn">SPĒLĒT VĒLREIZ</button>
-      <button id="backToMenuBtn" class="secondary-btn">Izvēlne / Veikals</button>
+      <div class="gameover-actions">
+        <button id="spectateBtn" class="secondary-btn">👁️ Skatīties</button>
+        <button id="backToMenuBtn" class="secondary-btn">Izvēlne / Veikals</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spectate Floating Bar -->
+  <div id="spectateBar" class="spectate-bar hidden">
+    <span>👁️ Skatītāja režīms (seko līderim)</span>
+    <button id="exitSpectateBtn" class="skill-buy-btn">Atpakaļ spēlē</button>
+  </div>
+
+  <!-- Lucky Spin Wheel Modal -->
+  <div id="wheelModal" class="overlay hidden">
+    <div class="menu-card modal-compact">
+      <h2 class="modal-title">🎰 Laimes rats</h2>
+      <p class="modal-sub">Griez un laimē monētas vai rubīnus!</p>
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <canvas id="wheelCanvas" width="230" height="230"></canvas>
+      </div>
+      <div id="wheelResultText" class="wheel-result"></div>
+      <button id="spinWheelBtn" class="play-btn">GRIEZT BEZ MAKSAS!</button>
+      <button id="closeWheelBtn" class="secondary-btn">Aizvērt</button>
+    </div>
+  </div>
+
+  <!-- Custom Snake Creator Modal -->
+  <div id="creatorModal" class="overlay hidden">
+    <div class="menu-card modal-compact">
+      <h2 class="modal-title">🎨 Čūskas darbnīca</h2>
+      <p class="modal-sub">Izveido savu unikālo čūskas skinu!</p>
+      <div class="creator-grid">
+        <label>Malas krāsa <input type="color" id="custEdge" value="#1a0b38" /></label>
+        <label>Zvīņu krāsa <input type="color" id="custMid" value="#7b2cbf" /></label>
+        <label>Muguras spīdums <input type="color" id="custRidge" value="#00f5d4" /></label>
+        <label>Auras krāsa <input type="color" id="custAura" value="#ff007f" /></label>
+      </div>
+      <div class="creator-acc-row">
+        <label>Aksesuārs:
+          <select id="custAcc">
+            <option value="dragon">🐉 Pūķa ragi & spuras</option>
+            <option value="magma">🔥 Liesmu sekste</option>
+            <option value="cyber">🤖 Kiborga vizieris</option>
+            <option value="unicorn">🦄 Vienradža rags</option>
+            <option value="galaxy">🪐 Saturna gredzens</option>
+            <option value="bee">🐝 Spārni</option>
+            <option value="latvia">⭐ Zelta zvaigznes</option>
+            <option value="none">Nav</option>
+          </select>
+        </label>
+      </div>
+      <button id="saveCreatorBtn" class="play-btn">SAGLABĀT UN IZVĒLĒTIES</button>
+      <button id="closeCreatorBtn" class="secondary-btn">Aizvērt</button>
     </div>
   </div>
 
   <!-- In-Game HUD -->
   <div id="hud" class="hidden">
+    <!-- Team Battle Tug-of-War Score Bar -->
+    <div id="teamBar" class="team-bar hidden">
+      <span id="teamRedScore" class="team-score red">🔴 0</span>
+      <div class="team-track">
+        <div id="teamRedFill" class="team-fill-red" style="width: 50%"></div>
+      </div>
+      <span id="teamBlueScore" class="team-score blue">0 🔵</span>
+    </div>
     <!-- Leaderboard -->
     <div class="leaderboard-panel">
       <div id="lbTitle" class="lb-title">🏆 Līderi</div>

@@ -36,6 +36,29 @@
   const joyKnob = document.getElementById('joyKnob');
   const mobBoostBtn = document.getElementById('mobBoostBtn');
   const mobDashBtn = document.getElementById('mobDashBtn');
+  const openWheelBtn = document.getElementById('openWheelBtn');
+  const wheelModal = document.getElementById('wheelModal');
+  const wheelCanvas = document.getElementById('wheelCanvas');
+  const wheelCtx = wheelCanvas ? wheelCanvas.getContext('2d') : null;
+  const spinWheelBtn = document.getElementById('spinWheelBtn');
+  const closeWheelBtn = document.getElementById('closeWheelBtn');
+  const wheelResultText = document.getElementById('wheelResultText');
+  const openCreatorBtn = document.getElementById('openCreatorBtn');
+  const creatorModal = document.getElementById('creatorModal');
+  const custEdge = document.getElementById('custEdge');
+  const custMid = document.getElementById('custMid');
+  const custRidge = document.getElementById('custRidge');
+  const custAura = document.getElementById('custAura');
+  const custAcc = document.getElementById('custAcc');
+  const saveCreatorBtn = document.getElementById('saveCreatorBtn');
+  const closeCreatorBtn = document.getElementById('closeCreatorBtn');
+  const spectateBtn = document.getElementById('spectateBtn');
+  const spectateBar = document.getElementById('spectateBar');
+  const exitSpectateBtn = document.getElementById('exitSpectateBtn');
+  const teamBar = document.getElementById('teamBar');
+  const teamRedScore = document.getElementById('teamRedScore');
+  const teamBlueScore = document.getElementById('teamBlueScore');
+  const teamRedFill = document.getElementById('teamRedFill');
   const nicknameInput = document.getElementById('nicknameInput');
   const roomInput = document.getElementById('roomInput');
   const playBtn = document.getElementById('playBtn');
@@ -210,7 +233,7 @@
       `;
     }).join('');
 
-    missionsList.innerHTML = p.missions.map(m => {
+    const missionsHtml = p.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
       return `
         <div class="mission-item ${m.claimed ? 'done' : ''}">
@@ -225,7 +248,163 @@
       `;
     }).join('');
 
+    const achHtml = `<div class="ach-heading">🏆 Sasniegumi</div>` + Prog.ACHIEVEMENTS_META.map(a => {
+      const done = p.achievements.includes(a.id);
+      return `
+        <div class="mission-item ${done ? 'done' : ''}">
+          <div class="mission-top">
+            <span>${done ? '✅' : a.icon} ${a.name}</span>
+            <span class="mission-reward">+${a.rewardRubies} 💎</span>
+          </div>
+          <div class="skill-desc" style="margin:2px 0 0">${a.desc}</div>
+        </div>
+      `;
+    }).join('');
+
+    missionsList.innerHTML = missionsHtml + achHtml;
+
+    if (spinWheelBtn) {
+      spinWheelBtn.textContent = Prog.canFreeSpin() ? 'GRIEZT BEZ MAKSAS!' : 'GRIEZT PAR 40 🪙';
+    }
+
     updateSkinLabel();
+  }
+
+  function checkAchievement(id) {
+    const unlocked = Prog.unlockAchievement(id);
+    if (unlocked) {
+      Audio.playGoldenCake();
+      showEventBanner(`🏆 Sasniegums: ${unlocked.icon} ${unlocked.name}! (+${unlocked.rewardRubies} 💎)`);
+      refreshProfileUI();
+    }
+  }
+
+  // Lucky Spin Wheel UI & Animation
+  let wheelAngle = 0;
+  let wheelSpinning = false;
+
+  function drawWheel(rot) {
+    if (!wheelCtx) return;
+    const prizes = Prog.WHEEL_PRIZES;
+    const n = prizes.length;
+    const cx = wheelCanvas.width / 2;
+    const cy = wheelCanvas.height / 2;
+    const r = cx - 4;
+    const arc = (Math.PI * 2) / n;
+
+    wheelCtx.clearRect(0, 0, wheelCanvas.width, wheelCanvas.height);
+    for (let i = 0; i < n; i++) {
+      const a0 = rot + i * arc;
+      const a1 = a0 + arc;
+      wheelCtx.beginPath();
+      wheelCtx.moveTo(cx, cy);
+      wheelCtx.arc(cx, cy, r, a0, a1);
+      wheelCtx.closePath();
+      wheelCtx.fillStyle = prizes[i].color;
+      wheelCtx.fill();
+      wheelCtx.lineWidth = 2;
+      wheelCtx.strokeStyle = '#181c22';
+      wheelCtx.stroke();
+
+      wheelCtx.save();
+      wheelCtx.translate(cx, cy);
+      wheelCtx.rotate(a0 + arc / 2);
+      wheelCtx.fillStyle = '#ffffff';
+      wheelCtx.font = '700 13px Fredoka, sans-serif';
+      wheelCtx.textAlign = 'right';
+      wheelCtx.textBaseline = 'middle';
+      wheelCtx.fillText(prizes[i].label, r - 12, 0);
+      wheelCtx.restore();
+    }
+    wheelCtx.beginPath();
+    wheelCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+    wheelCtx.fillStyle = '#181c22';
+    wheelCtx.fill();
+    wheelCtx.strokeStyle = '#ffdf70';
+    wheelCtx.lineWidth = 3;
+    wheelCtx.stroke();
+  }
+  drawWheel(0);
+
+  if (openWheelBtn) {
+    openWheelBtn.addEventListener('click', () => {
+      wheelResultText.textContent = '';
+      refreshProfileUI();
+      wheelModal.classList.remove('hidden');
+      drawWheel(wheelAngle);
+    });
+  }
+  if (closeWheelBtn) {
+    closeWheelBtn.addEventListener('click', () => { if (!wheelSpinning) wheelModal.classList.add('hidden'); });
+  }
+  if (spinWheelBtn) {
+    spinWheelBtn.addEventListener('click', () => {
+      if (wheelSpinning) return;
+      Audio.unlock();
+      const res = Prog.spinWheel();
+      if (!res.ok) {
+        wheelResultText.textContent = `Nepietiek monētu! Vajag ${res.need} 🪙`;
+        return;
+      }
+      wheelSpinning = true;
+      wheelResultText.textContent = 'Griežas...';
+      const n = Prog.WHEEL_PRIZES.length;
+      const arc = (Math.PI * 2) / n;
+      // Top pointer is at -PI/2; align winning slice center to -PI/2
+      const targetSliceCenter = res.idx * arc + arc / 2;
+      const targetAngle = (Math.PI * 2 * 5) + (-Math.PI / 2 - targetSliceCenter);
+      const startAngle = wheelAngle % (Math.PI * 2);
+      const startT = performance.now();
+      const duration = 2600;
+
+      const anim = (now) => {
+        const t = Math.min(1, (now - startT) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        wheelAngle = startAngle + (targetAngle - startAngle) * ease;
+        drawWheel(wheelAngle);
+        if (t < 1) {
+          requestAnimationFrame(anim);
+        } else {
+          wheelSpinning = false;
+          Audio.playGoldenCake();
+          wheelResultText.textContent = `🎉 Laimēji: ${res.prize.label}!`;
+          refreshProfileUI();
+        }
+      };
+      requestAnimationFrame(anim);
+    });
+  }
+
+  // Custom Snake Creator Modal
+  if (openCreatorBtn) {
+    openCreatorBtn.addEventListener('click', () => {
+      const c = Prog.getProfile().customSkin;
+      custEdge.value = c.edge;
+      custMid.value = c.mid;
+      custRidge.value = c.ridge;
+      custAura.value = c.aura;
+      custAcc.value = c.accessory;
+      creatorModal.classList.remove('hidden');
+    });
+  }
+  if (closeCreatorBtn) {
+    closeCreatorBtn.addEventListener('click', () => creatorModal.classList.add('hidden'));
+  }
+  if (saveCreatorBtn) {
+    saveCreatorBtn.addEventListener('click', () => {
+      Prog.saveCustomSkin({
+        edge: custEdge.value,
+        mid: custMid.value,
+        ridge: custRidge.value,
+        aura: custAura.value,
+        accessory: custAcc.value
+      });
+      selectedSkinIdx = 0; // 'custom' skin
+      updateSkinLabel();
+      Audio.playLevelUp();
+      creatorModal.classList.add('hidden');
+      showEventBanner('🎨 Tavs unikālais čūskas dizains saglabāts!');
+    });
   }
 
   trailsPanel.addEventListener('click', (e) => {
@@ -328,6 +507,7 @@
   let worldRadius = 2600;
   let myWormId = null;
   let isPlaying = false;
+  let revengeName = null;
   let lastTierName = 'Mazulis';
   let lastKillsCount = 0;
 
@@ -508,6 +688,7 @@
       lastKillsCount = 0;
       menuOverlay.classList.add('hidden');
       gameOverOverlay.classList.add('hidden');
+      if (spectateBar) spectateBar.classList.add('hidden');
       hud.classList.remove('hidden');
     } else if (msg.type === 'powerup') {
       Audio.playPowerup();
@@ -542,6 +723,9 @@
       }
 
       killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
+      if (msg.killedBy && msg.killedBy !== 'Arēnas robeža' && msg.killedBy !== 'Sadursme') {
+        revengeName = msg.killedBy;
+      }
       coinsEarnedPill.textContent = `+${res.earned} 🪙  •  +${res.xpGained} XP`;
       finalScore.textContent = msg.score;
       finalLength.textContent = msg.length;
@@ -577,6 +761,15 @@
           if (ev.type === 'kill') {
             spawnDeathBurst(ev.x, ev.y);
             pushKillToast(ev.killer, ev.victim);
+            const myNick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+            if (revengeName && ev.victim === revengeName && ev.killer === myNick) {
+              revengeName = null;
+              Prog.addCoins(100);
+              Audio.playGoldenCake();
+              showEventBanner(`💢 SALDA ATRIEBĪBA pret ${ev.victim}! (+100 🪙)`);
+              checkAchievement('revenge_ok');
+              refreshProfileUI();
+            }
           } else if (ev.type === 'burst') {
             spawnDeathBurst(ev.x, ev.y);
           } else if (ev.type === 'banner') {
@@ -628,6 +821,7 @@
             if (ev.killerId === myWormId) {
               Prog.addCoins(150);
               Prog.addRubies(5);
+              checkAchievement('boss_slayer');
               refreshProfileUI();
             }
           } else if (ev.type === 'dash_burst') {
@@ -790,9 +984,23 @@
   respawnBtn.addEventListener('click', joinGame);
   backToMenuBtn.addEventListener('click', () => {
     gameOverOverlay.classList.add('hidden');
+    if (spectateBar) spectateBar.classList.add('hidden');
     menuOverlay.classList.remove('hidden');
     refreshProfileUI();
   });
+  if (spectateBtn) {
+    spectateBtn.addEventListener('click', () => {
+      gameOverOverlay.classList.add('hidden');
+      if (spectateBar) spectateBar.classList.remove('hidden');
+    });
+  }
+  if (exitSpectateBtn) {
+    exitSpectateBtn.addEventListener('click', () => {
+      if (spectateBar) spectateBar.classList.add('hidden');
+      menuOverlay.classList.remove('hidden');
+      refreshProfileUI();
+    });
+  }
   nicknameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinGame(); });
   roomInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinGame(); });
 
@@ -898,11 +1106,30 @@
       ? `🔥 Dzīvi: ${state.aliveCount || state.me.totalWorms}`
       : '🏆 Līderi';
 
-    // Track score & kill missions live
+    // Team Battle Tug-of-War HUD
+    if (teamBar) {
+      if (state.teamScores) {
+        teamBar.classList.remove('hidden');
+        const rS = state.teamScores.red || 0;
+        const bS = state.teamScores.blue || 0;
+        teamRedScore.textContent = `🔴 ${rS}`;
+        teamBlueScore.textContent = `${bS} 🔵`;
+        const tot = Math.max(1, rS + bS);
+        teamRedFill.style.width = `${Math.round((rS / tot) * 100)}%`;
+      } else {
+        teamBar.classList.add('hidden');
+      }
+    }
+
+    // Track score, multiplier & kill missions + Achievements live
     handleMissionCompleted(Prog.recordScore(state.me.score, state.me.length));
+    if (state.me.score >= 12000) checkAchievement('giant12k');
+    if (state.me.activeMult >= 20) checkAchievement('mult20');
     if (state.me.kills > lastKillsCount) {
       lastKillsCount = state.me.kills;
       handleMissionCompleted(Prog.recordKill(state.me.kills));
+      checkAchievement('first_kill');
+      if (state.me.kills >= 5) checkAchievement('killer5');
     }
 
     let tier = GROWTH_TIERS[0];
@@ -1034,6 +1261,7 @@
         ctx.scale(camZoom, camZoom);
         ctx.translate(-camX, -camY);
 
+        if (currState.portals && R.drawPortals) R.drawPortals(ctx, currState.portals, now);
         for (const f of currState.foods) R.drawSweet(ctx, f, now);
         if (currState.chests) {
           for (const ch of currState.chests) R.drawChest(ctx, ch, now);
@@ -1051,14 +1279,14 @@
 
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;
-          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId);
+          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName);
           if ((w.boosting || w.dashing) && pts && pts.length > 2 && Math.random() < (w.dashing ? 0.85 : 0.4)) {
             const tail = pts[pts.length - 1];
             spawnParticles(tail.x, tail.y, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
           }
         }
         if (myWormObj) {
-          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId);
+          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null);
           if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && pts && pts.length > 2) {
             const chance = myWormObj.dashing ? 0.95 : myWormObj.boosting ? 0.65 : 0.25;
             if (Math.random() < chance) {

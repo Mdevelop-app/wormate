@@ -781,6 +781,45 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
+  // Swirling Glowing 2.5D Teleport Portals
+  function drawPortals(ctx, portals, now) {
+    if (!portals) return;
+    const pts = [
+      { x: portals.ax, y: portals.ay, colA: '#00f5d4', colB: '#3a86ff' },
+      { x: portals.bx, y: portals.by, colA: '#ff007f', colB: '#8338ec' }
+    ];
+    for (const p of pts) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      const glow = getGlowSprite(p.colA);
+      ctx.drawImage(glow, -84, -84, 168, 168);
+
+      // Swirling vortex rings
+      ctx.rotate(now * 0.004);
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, portals.r - i * 10, i * 1.4, i * 1.4 + Math.PI * 1.35);
+        ctx.strokeStyle = i % 2 === 0 ? p.colA : p.colB;
+        ctx.lineWidth = 5 - i;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      // Dark event horizon center
+      const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, portals.r * 0.65);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.35, p.colA);
+      cg.addColorStop(1, 'rgba(10, 5, 25, 0.85)');
+      ctx.beginPath();
+      ctx.arc(0, 0, portals.r * 0.58, 0, Math.PI * 2);
+      ctx.fillStyle = cg;
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   // Giant Golden Cake / Royal Feast Boss
   function drawGoldenCake(ctx, gc, now) {
     const pulse = 1 + Math.sin(now * 0.006) * 0.1;
@@ -1002,7 +1041,7 @@ window.GameRenderer = (() => {
   }
 
   // Draw Realistic Continuous Scaled Snake (matching the screenshot's emerald diamond scales!)
-  function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId) {
+  function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId, revengeName = null) {
     const segs = worm.segs;
     const count = segs.length / 2;
     if (count < 1) return null;
@@ -1275,6 +1314,17 @@ window.GameRenderer = (() => {
       ctx.fillText('💀 MEKLĒTAIS BOSS', pts[0].x, by);
     }
 
+    if (revengeName && worm.name === revengeName && worm.id !== myWormId) {
+      ctx.font = '700 13px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      const ry = pts[0].y - radius - (worm.bounty ? 50 : 20);
+      ctx.strokeText('💢 ATRIEBĪBA (+100🪙)', pts[0].x, ry);
+      ctx.fillStyle = '#ff9f1c';
+      ctx.fillText('💢 ATRIEBĪBA (+100🪙)', pts[0].x, ry);
+    }
+
     // 8. Floating Emote & Crisp Name Tag
     ctx.globalAlpha = 1;
     if (worm.emote) {
@@ -1288,9 +1338,10 @@ window.GameRenderer = (() => {
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
     const labelY = pts[0].y + radius + 19;
-    ctx.strokeText(worm.name, pts[0].x, labelY);
-    ctx.fillStyle = worm.id === myWormId ? '#a8ff60' : '#f2f5eb';
-    ctx.fillText(worm.name, pts[0].x, labelY);
+    const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
+    ctx.strokeText(displayName, pts[0].x, labelY);
+    ctx.fillStyle = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
+    ctx.fillText(displayName, pts[0].x, labelY);
 
     ctx.restore();
     return pts;
@@ -1346,6 +1397,19 @@ window.GameRenderer = (() => {
       }
     }
 
+    // Teleport portals on minimap
+    if (state.portals) {
+      for (const [px, py, col] of [[state.portals.ax, state.portals.ay, '#00f5d4'], [state.portals.bx, state.portals.by, '#ff007f']]) {
+        const mx = cx + (px / worldRadius) * r;
+        const my = cy + (py / worldRadius) * r;
+        minimapCtx.beginPath();
+        minimapCtx.arc(mx, my, 4.5, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = col;
+        minimapCtx.lineWidth = 2;
+        minimapCtx.stroke();
+      }
+    }
+
     // Golden Cake
     if (state.goldenCake) {
       const gx = cx + (state.goldenCake.x / worldRadius) * r;
@@ -1392,6 +1456,7 @@ window.GameRenderer = (() => {
     drawCreature,
     drawPowerup,
     drawChest,
+    drawPortals,
     drawGoldenCake,
     drawWormEyes,
     drawEpicHeadgear,

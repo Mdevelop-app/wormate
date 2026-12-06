@@ -56,6 +56,9 @@ window.LocalGameEngine = class LocalGameEngine {
     this.goldenCakeTimer = 26;
     this.bountyWormId = null;
     this.bountyTimer = 18;
+    this.portals = null;
+    this.portalLife = 0;
+    this.mapEventTimer = 26;
     this.brResetTimer = 0;
 
     this.seedWorld();
@@ -74,6 +77,9 @@ window.LocalGameEngine = class LocalGameEngine {
     this.goldenCakeTimer = 26;
     this.bountyWormId = null;
     this.bountyTimer = 18;
+    this.portals = null;
+    this.portalLife = 0;
+    this.mapEventTimer = 26;
     this.brResetTimer = 0;
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
@@ -108,7 +114,7 @@ window.LocalGameEngine = class LocalGameEngine {
 
   send(msg) {
     if (msg.type === 'join') {
-      const requestedMode = msg.mode === 'royale' ? 'royale' : 'classic';
+      const requestedMode = (msg.mode === 'royale' || msg.mode === 'team') ? msg.mode : 'classic';
       if (requestedMode !== this.mode || (requestedMode === 'royale' && this.worms.size < 4)) {
         this.mode = requestedMode;
         this.seedWorld();
@@ -244,15 +250,23 @@ window.LocalGameEngine = class LocalGameEngine {
 
     const startShieldSec = !isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0;
 
+    let team = null;
+    if (this.mode === 'team') {
+      let reds = 0, blues = 0;
+      for (const w of this.worms.values()) { if (w.team === 'red') reds++; else if (w.team === 'blue') blues++; }
+      team = reds <= blues ? 'red' : 'blue';
+    }
+
     const worm = {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
+      team,
       isBot,
       skills: sSkills,
       x: spawnPos.x, y: spawnPos.y, angle, targetAngle: angle,
       score: startScore, radius, boosting: false, boostDropTimer: 0,
-      dashTimer: 0, dashCooldown: 0,
+      dashTimer: 0, dashCooldown: 0, portalCooldown: 0,
       kills: 0, spawnTime: Date.now(), invulnTimer: 2.5,
       emote: null, emoteTimer: 0, slowed: false,
       effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: startShieldSec },
@@ -468,11 +482,34 @@ window.LocalGameEngine = class LocalGameEngine {
       }
     }
 
+    if (this.portals) {
+      this.portalLife -= this.DT;
+      if (this.portalLife <= 0) this.portals = null;
+    } else {
+      this.mapEventTimer -= this.DT;
+      if (this.mapEventTimer <= 0) {
+        this.mapEventTimer = 50;
+        if (Math.random() < 0.55) {
+          const pA = this.randomPointInCircle(this.worldRadius * 0.58);
+          const pB = { x: -pA.x * 0.9, y: -pA.y * 0.9 };
+          this.portals = { ax: Math.round(pA.x), ay: Math.round(pA.y), bx: Math.round(pB.x), by: Math.round(pB.y), r: 46 };
+          this.portalLife = 28;
+          this.tickEvents.push({ type: 'banner', text: '🌀 Teleporta portāli atvērās kartē!' });
+        } else {
+          for (let k = 0; k < 34; k++) {
+            const mp = this.randomPointInCircle(this.worldRadius * 0.8);
+            this.spawnFood(mp.x, mp.y, k % 2 === 0 ? 'cake' : 'donut', true, 24);
+          }
+          this.tickEvents.push({ type: 'banner', text: '🌠 Saldumu meteoru lietus! Mega kūkas pa visu karti!' });
+        }
+      }
+    }
+
     for (const w of this.worms.values()) w.slowed = false;
     for (const freezer of this.worms.values()) {
       if (freezer.effects.freeze <= 0) continue;
       for (const other of this.worms.values()) {
-        if (other.id !== freezer.id && Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
+        if (other.id !== freezer.id && !(this.mode === 'team' && other.team === freezer.team) && Math.hypot(other.x - freezer.x, other.y - freezer.y) < 380) other.slowed = true;
       }
     }
 
@@ -480,6 +517,7 @@ window.LocalGameEngine = class LocalGameEngine {
       if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - this.DT);
       if (worm.dashTimer > 0) worm.dashTimer = Math.max(0, worm.dashTimer - this.DT);
       if (worm.dashCooldown > 0) worm.dashCooldown = Math.max(0, worm.dashCooldown - this.DT);
+      if (worm.portalCooldown > 0) worm.portalCooldown = Math.max(0, worm.portalCooldown - this.DT);
       if (worm.emoteTimer > 0) { worm.emoteTimer = Math.max(0, worm.emoteTimer - this.DT); if (worm.emoteTimer <= 0) worm.emote = null; }
       for (const key of this.POWERUP_TYPES) if (worm.effects[key] > 0) worm.effects[key] = Math.max(0, worm.effects[key] - this.DT);
 
@@ -505,6 +543,21 @@ window.LocalGameEngine = class LocalGameEngine {
 
       worm.x += Math.cos(worm.angle) * speed * this.DT;
       worm.y += Math.sin(worm.angle) * speed * this.DT;
+
+      if (this.portals && worm.portalCooldown <= 0) {
+        const pt = this.portals;
+        let destX = null, destY = null;
+        if (Math.hypot(worm.x - pt.ax, worm.y - pt.ay) < pt.r + worm.radius * 0.6) { destX = pt.bx; destY = pt.by; }
+        else if (Math.hypot(worm.x - pt.bx, worm.y - pt.by) < pt.r + worm.radius * 0.6) { destX = pt.ax; destY = pt.ay; }
+        if (destX !== null) {
+          const dx = destX - worm.x, dy = destY - worm.y;
+          worm.x = destX; worm.y = destY;
+          for (const seg of worm.segments) { seg.x += dx; seg.y += dy; }
+          worm.portalCooldown = 3.0;
+          worm.invulnTimer = Math.max(worm.invulnTimer, 1.0);
+          this.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(destX), y: Math.round(destY) });
+        }
+      }
 
       if (canBoost && !hasSpeedBuff) {
         const costMult = Math.max(0.5, 1 - (worm.skills.boost - 1) * 0.12);
@@ -621,6 +674,7 @@ window.LocalGameEngine = class LocalGameEngine {
 
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
+        if (this.mode === 'team' && w.team && w.team === other.team) continue;
         const hitDist = w.radius * 0.72 + other.radius * 0.78;
         const hitDistSq = hitDist * hitDist;
 
@@ -706,7 +760,7 @@ window.LocalGameEngine = class LocalGameEngine {
       }
 
       visWorms.push({
-        id: w.id, name: w.name, skin: w.skin, trail: w.trail,
+        id: w.id, name: w.name, skin: w.skin, trail: w.trail, team: w.team,
         angle: Math.round(w.angle * 1000) / 1000,
         radius: Math.round(w.radius * 10) / 10,
         score: Math.floor(w.score),
@@ -754,9 +808,17 @@ window.LocalGameEngine = class LocalGameEngine {
       };
     }
 
+    let redScore = 0, blueScore = 0;
+    for (const w of this.worms.values()) {
+      if (w.team === 'red') redScore += Math.floor(w.score);
+      else if (w.team === 'blue') blueScore += Math.floor(w.score);
+    }
+
     this.onMessage({
       type: 'state',
       room: 'LOCAL', mode: this.mode,
+      teamScores: this.mode === 'team' ? { red: redScore, blue: blueScore } : null,
+      portals: this.portals,
       worldRadius: Math.round(this.worldRadius),
       onlinePlayers: 0, aliveCount: sortedWorms.length,
       camX: Math.round(camX), camY: Math.round(camY),
