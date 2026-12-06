@@ -14,7 +14,7 @@ const TARGET_POWERUP_COUNT = 22;
 const TARGET_BUG_COUNT = 20;
 const TARGET_DRAGONFLY_COUNT = 9;
 const TARGET_CHEST_COUNT = 8;
-const MIN_TOTAL_WORMS = 22;
+const MIN_TOTAL_WORMS = 16;
 
 const SKIN_IDS = [
   'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
@@ -248,14 +248,26 @@ class GameRoom {
 
   createWorm({ name, skin, trail = 'default', hat = 'none', clanTag = '', clanColor = '#00f5d4', startBoost = 'none', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
     const id = nextId++;
-    let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const candidate = randomPointInCircle(this.worldRadius * 0.74);
-      let safe = true;
+    let spawnPos = randomPointInCircle(this.worldRadius * 0.78);
+    let bestMinDist = -1;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const candidate = randomPointInCircle(this.worldRadius * 0.8);
+      let minDist = Infinity;
       for (const other of this.worms.values()) {
-        if (Math.hypot(candidate.x - other.x, candidate.y - other.y) < 320) { safe = false; break; }
+        const hd = Math.hypot(candidate.x - other.x, candidate.y - other.y);
+        if (hd < minDist) minDist = hd;
+        const step = Math.max(1, Math.floor(other.segments.length / 18));
+        for (let si = 0; si < other.segments.length; si += step) {
+          const s = other.segments[si];
+          const sd = Math.hypot(candidate.x - s.x, candidate.y - s.y) + 180;
+          if (sd < minDist) minDist = sd;
+        }
       }
-      if (safe) { spawnPos = candidate; break; }
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist;
+        spawnPos = candidate;
+      }
+      if (minDist >= 680) break;
     }
 
     const angle = rand(-Math.PI, Math.PI);
@@ -414,7 +426,7 @@ class GameRoom {
 
     if (worm.effects.ghost <= 0) {
       let avoidX = 0, avoidY = 0, dangerLevel = 0;
-      const lookAhead = 190 + worm.radius * 3.0;
+      const lookAhead = 255 + worm.radius * 3.6;
 
       for (const other of this.worms.values()) {
         if (other.id === worm.id || other.effects.ghost > 0) continue;
