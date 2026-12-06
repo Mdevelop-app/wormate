@@ -860,8 +860,8 @@ window.LocalGameEngine = class LocalGameEngine {
 
       const segs = new Array(w.segments.length * 2);
       for (let i = 0; i < w.segments.length; i++) {
-        segs[i * 2] = Math.round(w.segments[i].x * 10) / 10;
-        segs[i * 2 + 1] = Math.round(w.segments[i].y * 10) / 10;
+        segs[i * 2] = w.segments[i].x;
+        segs[i * 2 + 1] = w.segments[i].y;
       }
 
       visWorms.push({

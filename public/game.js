@@ -835,7 +835,9 @@
   let prevState = null;
   let currState = null;
   let lastStateTime = performance.now();
-  let avgTickMs = 1000 / 40;
+  let avgTickMs = 1000 / 60;
+  const stateBuffer = [];
+  const RENDER_DELAY_MS = 48;
 
   let camX = 0;
   let camY = 0;
@@ -1112,6 +1114,10 @@
       currState = msg;
       worldRadius = msg.worldRadius || worldRadius;
       lastStateTime = nowPerf;
+      if (!localEngine) {
+        stateBuffer.push({ time: nowPerf, state: msg });
+        while (stateBuffer.length > 8) stateBuffer.shift();
+      }
 
       if (!localEngine) {
         setModeBadge(true, msg.onlinePlayers || 0, msg.room || 'PUBLIC');
@@ -1661,19 +1667,44 @@
     }
 
     if (currState) {
-      // Exact current positions in local mode; strict [0, 1] interpolation in WebSocket mode (never overshoots!)
-      const interpT = localEngine ? 1.0 : Math.min(1.0, Math.max(0, (now - lastStateTime) / Math.max(16, avgTickMs)));
-      const prevMap = new Map();
-      if (!localEngine && prevState && prevState.worms) {
-        for (const pw of prevState.worms) prevMap.set(pw.id, pw);
+      // Snapshot Interpolation Buffer in WebSocket mode (eliminates all network/timer stop-start jitter!)
+      let drawState = currState;
+      let drawPrevState = prevState;
+      let interpT = 1.0;
+
+      if (!localEngine && stateBuffer.length >= 2) {
+        const renderTime = now - RENDER_DELAY_MS;
+        let idx = -1;
+        for (let i = stateBuffer.length - 2; i >= 0; i--) {
+          if (stateBuffer[i].time <= renderTime) { idx = i; break; }
+        }
+        if (idx >= 0) {
+          const a = stateBuffer[idx];
+          const b = stateBuffer[idx + 1];
+          drawPrevState = a.state;
+          drawState = b.state;
+          const span = Math.max(1, b.time - a.time);
+          interpT = Math.min(1.0, Math.max(0, (renderTime - a.time) / span));
+        } else {
+          drawPrevState = stateBuffer[0].state;
+          drawState = stateBuffer[1].state;
+          interpT = 0;
+        }
+      } else if (!localEngine) {
+        interpT = Math.min(1.0, Math.max(0, (now - lastStateTime) / Math.max(16, avgTickMs)));
       }
 
-      let targetCamX = currState.camX;
-      let targetCamY = currState.camY;
+      const prevMap = new Map();
+      if (!localEngine && drawPrevState && drawPrevState.worms) {
+        for (const pw of drawPrevState.worms) prevMap.set(pw.id, pw);
+      }
+
+      let targetCamX = drawState.camX;
+      let targetCamY = drawState.camY;
       let myWormObj = null;
 
       if (myWormId) {
-        myWormObj = currState.worms.find(w => w.id === myWormId);
+        myWormObj = drawState.worms.find(w => w.id === myWormId);
         if (myWormObj && myWormObj.segs.length >= 2) {
           const pw = prevMap.get(myWormId);
           if (pw && pw.segs.length >= 2) {
@@ -1686,12 +1717,12 @@
         }
       }
 
-      if (myWormObj && localEngine) {
-        // Lock camera directly onto player head in local mode -> zero head vibration!
+      if (myWormObj) {
+        // Lock camera directly onto player's exact interpolated head -> zero head vibration!
         camX = targetCamX;
         camY = targetCamY;
       } else {
-        const camFollow = myWormObj ? Math.min(1, dt * 22) : Math.min(1, dt * 8);
+        const camFollow = Math.min(1, dt * 8);
         camX += (targetCamX - camX) * camFollow;
         camY += (targetCamY - camY) * camFollow;
       }
@@ -1709,7 +1740,7 @@
 
       if (use3D && renderer3d) {
         renderer3d.renderFrame({
-          state: currState,
+          state: drawState,
           prevMap,
           interpT,
           now,
@@ -1738,18 +1769,18 @@
           zoom: camZoom
         };
 
-        if (currState.portals && R.drawPortals) R.drawPortals(ctx, currState.portals, now);
-        for (const f of currState.foods) {
+        if (drawState.portals && R.drawPortals) R.drawPortals(ctx, drawState.portals, now);
+        for (const f of drawState.foods) {
           if (f[1] < viewBounds.minX || f[1] > viewBounds.maxX || f[2] < viewBounds.minY || f[2] > viewBounds.maxY) continue;
           R.drawSweet(ctx, f, now);
         }
-        if (currState.chests) {
-          for (const ch of currState.chests) R.drawChest(ctx, ch, now);
+        if (drawState.chests) {
+          for (const ch of drawState.chests) R.drawChest(ctx, ch, now);
         }
-        if (currState.goldenCake) R.drawGoldenCake(ctx, currState.goldenCake, now);
-        for (const p of currState.powerups) R.drawPowerup(ctx, p, now);
-        if (currState.creatures) {
-          for (const c of currState.creatures) R.drawCreature(ctx, c, now);
+        if (drawState.goldenCake) R.drawGoldenCake(ctx, drawState.goldenCake, now);
+        for (const p of drawState.powerups) R.drawPowerup(ctx, p, now);
+        if (drawState.creatures) {
+          for (const c of drawState.creatures) R.drawCreature(ctx, c, now);
         }
 
         const pickTrailColor = (w) => {
@@ -1757,7 +1788,7 @@
           return tObj.colors[Math.floor(Math.random() * tObj.colors.length)];
         };
 
-        for (const w of currState.worms) {
+        for (const w of drawState.worms) {
           if (w.id === myWormId) continue;
           const tail = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds);
           if ((w.boosting || w.dashing) && tail && Math.random() < (w.dashing ? 0.85 : 0.4)) {

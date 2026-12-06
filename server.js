@@ -7,8 +7,8 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const BASE_WORLD_RADIUS = 3600;
 const BR_MIN_RADIUS = 520;
-const TICK_RATE = 40;
-const DT = 1 / TICK_RATE;
+const TICK_RATE = 60;
+let DT = 1 / TICK_RATE;
 const TARGET_FOOD_COUNT = 940;
 const TARGET_POWERUP_COUNT = 22;
 const TARGET_BUG_COUNT = 20;
@@ -1259,9 +1259,13 @@ wss.on('connection', (ws) => {
   });
 });
 
+let lastServerTickNs = process.hrtime.bigint();
 setInterval(() => {
+  const nowNs = process.hrtime.bigint();
+  DT = Math.min(0.05, Math.max(0.004, Number(nowNs - lastServerTickNs) / 1e9));
+  lastServerTickNs = nowNs;
   for (const room of rooms.values()) room.tick();
-}, 1000 / TICK_RATE);
+}, 16);
 
 function getLocalIPs() {
   const nets = os.networkInterfaces();
