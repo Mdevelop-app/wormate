@@ -27,11 +27,19 @@
   const killFeed = document.getElementById('killFeed');
   const recordsStrip = document.getElementById('recordsStrip');
   const skillsPanel = document.getElementById('skillsPanel');
+  const hatsPanel = document.getElementById('hatsPanel');
   const trailsPanel = document.getElementById('trailsPanel');
   const missionsList = document.getElementById('missionsList');
   const tabSkillsBtn = document.getElementById('tabSkillsBtn');
+  const tabHatsBtn = document.getElementById('tabHatsBtn');
   const tabTrailsBtn = document.getElementById('tabTrailsBtn');
   const tabMissionsBtn = document.getElementById('tabMissionsBtn');
+  const openProfileBtn = document.getElementById('openProfileBtn');
+  const profileModal = document.getElementById('profileModal');
+  const profileLeagueBox = document.getElementById('profileLeagueBox');
+  const profileStatsGrid = document.getElementById('profileStatsGrid');
+  const profileAchList = document.getElementById('profileAchList');
+  const closeProfileBtn = document.getElementById('closeProfileBtn');
   const dashHudBtn = document.getElementById('dashHudBtn');
   const ultHudBtn = document.getElementById('ultHudBtn');
   const mobileControls = document.getElementById('mobileControls');
@@ -250,16 +258,19 @@
     });
   }
 
-  // Side panel tabs (Skills, Ruby Trails Shop, Daily Missions)
+  // Side panel tabs (Skills, Hats & Glasses, Ruby Trails Shop, Daily Missions)
   function selectSideTab(tab) {
     tabSkillsBtn.classList.toggle('active', tab === 'skills');
+    if (tabHatsBtn) tabHatsBtn.classList.toggle('active', tab === 'hats');
     tabTrailsBtn.classList.toggle('active', tab === 'trails');
     tabMissionsBtn.classList.toggle('active', tab === 'missions');
     skillsPanel.classList.toggle('hidden', tab !== 'skills');
+    if (hatsPanel) hatsPanel.classList.toggle('hidden', tab !== 'hats');
     trailsPanel.classList.toggle('hidden', tab !== 'trails');
     missionsList.classList.toggle('hidden', tab !== 'missions');
   }
   tabSkillsBtn.addEventListener('click', () => selectSideTab('skills'));
+  if (tabHatsBtn) tabHatsBtn.addEventListener('click', () => selectSideTab('hats'));
   tabTrailsBtn.addEventListener('click', () => selectSideTab('trails'));
   tabMissionsBtn.addEventListener('click', () => selectSideTab('missions'));
 
@@ -293,6 +304,27 @@
         </div>
       `;
     }).join('');
+
+    // Render Hats & Glasses Shop
+    if (hatsPanel && Prog.HATS_META) {
+      hatsPanel.innerHTML = Prog.HATS_META.map(h => {
+        const unlocked = Prog.isHatUnlocked(h.id);
+        const active = (p.selectedHat || 'none') === h.id;
+        const currIcon = h.currency === 'rubies' ? '💎' : '🪙';
+        const btnText = active ? '✓ Uzlikta' : unlocked ? 'Uzlikt' : `${h.price} ${currIcon}`;
+        const canAfford = h.currency === 'rubies' ? p.rubies >= h.price : p.coins >= h.price;
+        const disabled = !unlocked && !canAfford;
+        return `
+          <div class="skill-item">
+            <div class="skill-head"><span>${h.icon} ${h.name}</span></div>
+            <div class="skill-foot" style="margin-top:6px">
+              <span class="skill-desc" style="margin:0">${h.id === 'none' ? 'Klasisks izskats' : 'Der jebkuram skinam'}</span>
+              <button class="skill-buy-btn ${active ? 'trail-btn-active' : ''}" data-hat="${h.id}" ${disabled ? 'disabled' : ''}>${btnText}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     // Render Ruby Trails Shop
     trailsPanel.innerHTML = Prog.TRAILS_META.map(tr => {
@@ -485,6 +517,92 @@
       showEventBanner('🎨 Tavs unikālais čūskas dizains saglabāts!');
     });
   }
+
+  if (hatsPanel) {
+    hatsPanel.addEventListener('click', (e) => {
+      const btn = e.target.closest('.skill-buy-btn');
+      if (!btn || btn.disabled) return;
+      const res = Prog.buyOrSelectHat(btn.dataset.hat);
+      if (res.ok) {
+        if (res.bought) {
+          Audio.playGoldenCake();
+          showEventBanner(`🎩 Nopirkts aksesuārs: ${res.hat.icon} ${res.hat.name}!`);
+        } else {
+          Audio.playEmote();
+        }
+        refreshProfileUI();
+      }
+    });
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m > 0 ? `${m}m ${r}s` : `${r}s`;
+  }
+
+  function openProfileModal() {
+    if (!profileModal) return;
+    const p = Prog.getProfile();
+    const lgInfo = Prog.getLeagueInfo ? Prog.getLeagueInfo() : { current: Prog.getLeague(), next: null, trophies: p.trophies || 0, pct: 100 };
+    const games = p.gamesPlayed || 0;
+    const avgScore = games > 0 ? Math.round((p.totalScore || 0) / games) : 0;
+
+    if (profileLeagueBox) {
+      const nextText = lgInfo.next
+        ? `Līdz ${lgInfo.next.icon} ${lgInfo.next.name}: vēl ${Math.max(0, lgInfo.next.min - lgInfo.trophies)} 🏆`
+        : '👑 Augstākā līga sasniegta!';
+      profileLeagueBox.innerHTML = `
+        <div class="profile-league-head">
+          <span>${lgInfo.current.icon} ${lgInfo.current.name} Līga • ⭐ Lvl ${p.level}</span>
+          <span>${lgInfo.trophies} 🏆</span>
+        </div>
+        <div class="mission-bar-bg"><div class="mission-bar-fill" style="width:${lgInfo.pct}%"></div></div>
+        <div class="profile-league-sub">${nextText} • XP: ${p.xp} / ${Prog.xpForNextLevel(p.level)}</div>
+      `;
+    }
+
+    if (profileStatsGrid) {
+      const stats = [
+        ['🎮 Spēles', games],
+        ['🏆 Rekords', p.bestScore || 0],
+        ['📈 Vidēji', avgScore],
+        ['🍬 Kopā punkti', p.totalScore || 0],
+        ['⚔️ Kopā eliminēti', p.totalKills || 0],
+        ['⏱️ Ilgākā spēle', formatDuration(p.bestSurvivalSec || 0)]
+      ];
+      profileStatsGrid.innerHTML = stats.map(([label, val]) => `
+        <div class="stat-box">
+          <div class="stat-label">${label}</div>
+          <div class="stat-val" style="font-size:19px">${val}</div>
+        </div>
+      `).join('');
+    }
+
+    if (profileAchList) {
+      const unlockedCount = (p.achievements || []).length;
+      profileAchList.innerHTML = `<div class="ach-heading" style="margin-top:0">🏆 Sasniegumi (${unlockedCount}/${Prog.ACHIEVEMENTS_META.length})</div>` + Prog.ACHIEVEMENTS_META.map(a => {
+        const done = (p.achievements || []).includes(a.id);
+        return `
+          <div class="mission-item ${done ? 'done' : ''}">
+            <div class="mission-top">
+              <span>${done ? '✅' : a.icon} ${a.name}</span>
+              <span class="mission-reward">+${a.rewardRubies} 💎</span>
+            </div>
+            <div class="skill-desc" style="margin:2px 0 0">${a.desc}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    profileModal.classList.remove('hidden');
+  }
+
+  if (openProfileBtn) openProfileBtn.addEventListener('click', openProfileModal);
+  if (leagueBadge) leagueBadge.addEventListener('click', openProfileModal);
+  if (levelBadge) levelBadge.addEventListener('click', openProfileModal);
+  if (closeProfileBtn) closeProfileBtn.addEventListener('click', () => profileModal.classList.add('hidden'));
 
   trailsPanel.addEventListener('click', (e) => {
     const btn = e.target.closest('.skill-buy-btn');
@@ -741,6 +859,8 @@
 
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
     if (R.drawEpicHeadgear) R.drawEpicHeadgear(pctx, pts[0].x, pts[0].y, 0, radius, skin, t);
+    const previewHat = Prog.getProfile().selectedHat;
+    if (R.drawHat && previewHat && previewHat !== 'none') R.drawHat(pctx, pts[0].x, pts[0].y, 0, radius, previewHat, t);
   }
 
   function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {
@@ -797,7 +917,7 @@
       Audio.playDeath();
       hud.classList.add('hidden');
 
-      const res = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills });
+      const res = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills, survivalSec: msg.survivalSec || 0 });
       refreshProfileUI();
       if (res.leveledUp) {
         Audio.playLevelUp();
@@ -1015,6 +1135,7 @@
       name: nick,
       skin: skin.id,
       trail: Prog.getProfile().selectedTrail || 'default',
+      hat: Prog.getProfile().selectedHat || 'none',
       ultType: selectedUlt,
       room,
       mode: selectedMode,

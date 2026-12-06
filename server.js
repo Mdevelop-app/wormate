@@ -241,7 +241,7 @@ class GameRoom {
     return ch;
   }
 
-  createWorm({ name, skin, trail = 'default', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
+  createWorm({ name, skin, trail = 'default', hat = 'none', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
     const id = nextId++;
     let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -297,6 +297,7 @@ class GameRoom {
       name: (name || 'Čūska').slice(0, 16),
       skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14) + 1],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
+      hat: ['none', 'shades', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
       team,
       isBot,
       ws,
@@ -338,7 +339,9 @@ class GameRoom {
       ? available[Math.floor(Math.random() * available.length)]
       : `Bots #${randInt(10, 99)}`;
     const skin = SKIN_IDS[Math.floor(Math.random() * 10)];
-    return this.createWorm({ name, skin, isBot: true });
+    const botHats = ['none', 'none', 'none', 'shades', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const hat = botHats[Math.floor(Math.random() * botHats.length)];
+    return this.createWorm({ name, skin, hat, isBot: true });
   }
 
   updateCreatures() {
@@ -1071,7 +1074,7 @@ class GameRoom {
         }
 
         visWorms.push({
-          id: w.id, name: w.name, skin: w.skin, trail: w.trail, team: w.team,
+          id: w.id, name: w.name, skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
@@ -1209,8 +1212,9 @@ wss.on('connection', (ws) => {
       const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'cobra';
       const trail = typeof msg.trail === 'string' ? msg.trail : 'default';
+      const hat = typeof msg.hat === 'string' ? msg.hat : 'none';
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
-      const worm = activeRoom.createWorm({ name, skin, trail, ultType, isBot: false, ws, skills: msg.skills });
+      const worm = activeRoom.createWorm({ name, skin, trail, hat, ultType, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
     } else if (msg.type === 'input') {

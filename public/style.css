@@ -1310,3 +1310,55 @@ html, body {
   box-shadow: 0 6px 20px rgba(255, 190, 11, 0.45);
   animation: ultPulse 0.9s infinite ease-in-out;
 }
+
+.league-badge,
+.level-badge {
+  cursor: pointer;
+}
+
+.profile-modal-card {
+  width: min(500px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.profile-league-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 214, 112, 0.35);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.profile-league-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffe07d;
+  margin-bottom: 6px;
+}
+
+.profile-league-sub {
+  font-size: 12px;
+  color: #b7c4b2;
+  margin-top: 5px;
+}
+
+.profile-stats-grid {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 12px;
+}
+
+.profile-ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 185px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  text-align: left;
+}

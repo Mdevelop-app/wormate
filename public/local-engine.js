@@ -129,8 +129,9 @@ window.LocalGameEngine = class LocalGameEngine {
       const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'cobra';
       const trail = typeof msg.trail === 'string' ? msg.trail : 'default';
+      const hat = typeof msg.hat === 'string' ? msg.hat : 'none';
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
-      const worm = this.createWorm({ name, skin, trail, ultType, isBot: false, skills: msg.skills });
+      const worm = this.createWorm({ name, skin, trail, hat, ultType, isBot: false, skills: msg.skills });
       this.playerWormId = worm.id;
       this.onMessage({ type: 'joined', wormId: worm.id, room: 'LOCAL', mode: this.mode });
     } else if (msg.type === 'input') {
@@ -222,7 +223,7 @@ window.LocalGameEngine = class LocalGameEngine {
   getWormRadius(score) { return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48); }
   getTargetSegments(score) { return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42)); }
 
-  createWorm({ name, skin, trail = 'default', ultType = 'shockwave', isBot = false, skills = null }) {
+  createWorm({ name, skin, trail = 'default', hat = 'none', ultType = 'shockwave', isBot = false, skills = null }) {
     const id = this.nextId++;
     let spawnPos = this.randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -271,6 +272,7 @@ window.LocalGameEngine = class LocalGameEngine {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
+      hat: ['none', 'shades', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
       ultType: ['shockwave', 'cloak', 'feast'].includes(ultType) ? ultType : 'shockwave',
       ultCharge: 0,
       team,
@@ -294,7 +296,9 @@ window.LocalGameEngine = class LocalGameEngine {
     const available = this.BOT_NAMES.filter(n => !usedNames.has(n));
     const name = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Bots #${this.randInt(10, 99)}`;
     const skin = this.SKIN_IDS[Math.floor(Math.random() * Math.min(10, this.SKIN_IDS.length))];
-    return this.createWorm({ name, skin, isBot: true });
+    const botHats = ['none', 'none', 'none', 'shades', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const hat = botHats[Math.floor(Math.random() * botHats.length)];
+    return this.createWorm({ name, skin, hat, isBot: true });
   }
 
   updateCreatures() {
@@ -861,7 +865,7 @@ window.LocalGameEngine = class LocalGameEngine {
       }
 
       visWorms.push({
-        id: w.id, name: w.name, skin: w.skin, trail: w.trail, team: w.team,
+        id: w.id, name: w.name, skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
         angle: Math.round(w.angle * 1000) / 1000,
         radius: Math.round(w.radius * 10) / 10,
         score: Math.floor(w.score),

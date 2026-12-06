@@ -41,12 +41,22 @@ window.GameProgression = (() => {
     { label: '👑 JACKPOT!', coins: 300, rubies: 10, color: '#ffbe0b' }
   ];
 
+  const HATS_META = [
+    { id: 'none', icon: '🚫', name: 'Bez cepures', price: 0, currency: 'coins' },
+    { id: 'shades', icon: '🕶️', name: 'Saulesbrilles', price: 80, currency: 'coins' },
+    { id: 'bow', icon: '🎀', name: 'Bante', price: 110, currency: 'coins' },
+    { id: 'cowboy', icon: '🤠', name: 'Kovboja cepure', price: 180, currency: 'coins' },
+    { id: 'headphones', icon: '🎧', name: 'Austiņas', price: 240, currency: 'coins' },
+    { id: 'tophat', icon: '🎩', name: 'Cilindrs', price: 5, currency: 'rubies' },
+    { id: 'horns', icon: '😈', name: 'Velna radziņi', price: 7, currency: 'rubies' }
+  ];
+
   const LEAGUES = [
-    { name: '🥉 Bronza', min: 0, color: '#cd7f32' },
-    { name: '🥈 Sudrabs', min: 150, color: '#cbd5e1' },
-    { name: '🥇 Zelts', min: 450, color: '#ffdf5e' },
-    { name: '💎 Dimants', min: 1000, color: '#72efdd' },
-    { name: '👑 Čempions', min: 2200, color: '#ff70a6' }
+    { icon: '🥉', name: 'Bronza', min: 0, color: '#cd7f32' },
+    { icon: '🥈', name: 'Sudrabs', min: 150, color: '#cbd5e1' },
+    { icon: '🥇', name: 'Zelts', min: 450, color: '#ffdf5e' },
+    { icon: '💎', name: 'Dimants', min: 1000, color: '#72efdd' },
+    { icon: '👑', name: 'Čempions', min: 2200, color: '#ff70a6' }
   ];
 
   function defaultSkills() {
@@ -84,6 +94,8 @@ window.GameProgression = (() => {
         unlockedSkins: [],
         unlockedTrails: ['default'],
         selectedTrail: 'default',
+        unlockedHats: ['none'],
+        selectedHat: 'none',
         achievements: [],
         lastFreeSpinDay: '',
         customSkin: defaultCustomSkin(),
@@ -91,6 +103,10 @@ window.GameProgression = (() => {
         bestScore: 0,
         bestLength: 0,
         bestKills: 0,
+        gamesPlayed: 0,
+        totalScore: 0,
+        totalKills: 0,
+        bestSurvivalSec: 0,
         missionDay: today,
         missions: createDailyMissions()
       };
@@ -98,8 +114,14 @@ window.GameProgression = (() => {
     data.skills = Object.assign(defaultSkills(), data.skills || {});
     data.customSkin = Object.assign(defaultCustomSkin(), data.customSkin || {});
     if (!Array.isArray(data.unlockedTrails)) data.unlockedTrails = ['default'];
+    if (!Array.isArray(data.unlockedHats)) data.unlockedHats = ['none'];
     if (!Array.isArray(data.achievements)) data.achievements = [];
     if (!data.selectedTrail) data.selectedTrail = 'default';
+    if (!data.selectedHat) data.selectedHat = 'none';
+    if (typeof data.gamesPlayed !== 'number') data.gamesPlayed = 0;
+    if (typeof data.totalScore !== 'number') data.totalScore = 0;
+    if (typeof data.totalKills !== 'number') data.totalKills = 0;
+    if (typeof data.bestSurvivalSec !== 'number') data.bestSurvivalSec = 0;
     if (typeof data.lastFreeSpinDay !== 'string') data.lastFreeSpinDay = '';
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.trophies !== 'number') data.trophies = 0;
@@ -218,19 +240,36 @@ window.GameProgression = (() => {
     return updateMission('kill2', 1, false);
   }
 
-  function getLeague() {
+  function getLeague(trophiesVal = null) {
+    const t = trophiesVal !== null ? trophiesVal : (profile.trophies || 0);
     let cur = LEAGUES[0];
     for (const l of LEAGUES) {
-      if ((profile.trophies || 0) >= l.min) cur = l;
+      if (t >= l.min) cur = l;
     }
     return cur;
   }
 
-  function recordRunFinish({ score, length, kills, wonBR = false }) {
+  function getLeagueInfo() {
+    const t = profile.trophies || 0;
+    let idx = 0;
+    for (let i = 0; i < LEAGUES.length; i++) {
+      if (t >= LEAGUES[i].min) idx = i;
+    }
+    const current = LEAGUES[idx];
+    const next = LEAGUES[idx + 1] || null;
+    const pct = next ? Math.min(100, Math.round(((t - current.min) / (next.min - current.min)) * 100)) : 100;
+    return { current, next, trophies: t, pct };
+  }
+
+  function recordRunFinish({ score, length, kills, survivalSec = 0, wonBR = false }) {
     const isNewRecord = score > profile.bestScore && score > 30;
     if (score > profile.bestScore) profile.bestScore = score;
     if (length > profile.bestLength) profile.bestLength = length;
     if (kills > profile.bestKills) profile.bestKills = kills;
+    if (survivalSec > (profile.bestSurvivalSec || 0)) profile.bestSurvivalSec = survivalSec;
+    profile.gamesPlayed = (profile.gamesPlayed || 0) + 1;
+    profile.totalScore = (profile.totalScore || 0) + Math.max(0, Math.floor(score));
+    profile.totalKills = (profile.totalKills || 0) + Math.max(0, Math.floor(kills));
 
     const greedMult = 1 + ((profile.skills.greed || 1) - 1) * 0.12;
     const earned = Math.round((Math.max(8, Math.floor(score / 20)) + kills * 22 + (wonBR ? 120 : 0)) * greedMult);
@@ -263,6 +302,33 @@ window.GameProgression = (() => {
     profile.selectedTrail = trailId;
     saveNow();
     return { ok: true, bought: true, trail: t };
+  }
+
+  function isHatUnlocked(hatId) {
+    const h = HATS_META.find(x => x.id === hatId);
+    if (!h || !h.price) return true;
+    return profile.unlockedHats.includes(hatId);
+  }
+
+  function buyOrSelectHat(hatId) {
+    const h = HATS_META.find(x => x.id === hatId);
+    if (!h) return { ok: false };
+    if (isHatUnlocked(hatId)) {
+      profile.selectedHat = hatId;
+      saveNow();
+      return { ok: true, bought: false, hat: h };
+    }
+    if (h.currency === 'rubies') {
+      if (profile.rubies < h.price) return { ok: false, need: h.price, currency: 'rubies' };
+      profile.rubies -= h.price;
+    } else {
+      if (profile.coins < h.price) return { ok: false, need: h.price, currency: 'coins' };
+      profile.coins -= h.price;
+    }
+    profile.unlockedHats.push(hatId);
+    profile.selectedHat = hatId;
+    saveNow();
+    return { ok: true, bought: true, hat: h };
   }
 
   function getSelectedTrailObj() {
@@ -314,12 +380,16 @@ window.GameProgression = (() => {
   return {
     SKILLS_META,
     TRAILS_META,
+    HATS_META,
     ACHIEVEMENTS_META,
     WHEEL_PRIZES,
     LEAGUES,
     MAX_SKILL_LVL,
     getProfile: () => profile,
     getLeague,
+    getLeagueInfo,
+    isHatUnlocked,
+    buyOrSelectHat,
     xpForNextLevel,
     getSkillCost,
     upgradeSkill,

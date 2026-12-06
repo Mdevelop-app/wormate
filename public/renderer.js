@@ -1340,6 +1340,7 @@ window.GameRenderer = (() => {
     const blinkCycle = (now + worm.id * 973) % 4200;
     drawWormEyes(ctx, headX, headY, angle, radius, worm.boosting, blinkCycle > 4060 && !worm.boosting);
     drawEpicHeadgear(ctx, headX, headY, angle, radius, skin, now);
+    if (worm.hat && worm.hat !== 'none') drawHat(ctx, headX, headY, angle, radius, worm.hat, now);
 
     // 6. Translucent Bubble Shield around head
     if (worm.shield) {
@@ -1576,6 +1577,148 @@ window.GameRenderer = (() => {
     }
   }
 
+  function drawHat(targetCtx, hx, hy, angle, radius, hatId, now) {
+    if (!hatId || hatId === 'none') return;
+    targetCtx.save();
+    targetCtx.translate(hx, hy);
+    targetCtx.rotate(angle);
+
+    if (hatId === 'shades') {
+      // Stylish glossy sunglasses over the snake's forward eyes
+      const gx = radius * 0.44;
+      const lensW = radius * 0.36;
+      const lensH = radius * 0.44;
+      // Bridge & arms
+      targetCtx.strokeStyle = '#ffbe0b';
+      targetCtx.lineWidth = Math.max(2, radius * 0.12);
+      targetCtx.beginPath();
+      targetCtx.moveTo(gx, -radius * 0.22);
+      targetCtx.lineTo(gx, radius * 0.22);
+      targetCtx.stroke();
+      for (const side of [-1, 1]) {
+        const ly = side * radius * 0.44;
+        targetCtx.fillStyle = '#0d1018';
+        targetCtx.strokeStyle = '#ffbe0b';
+        targetCtx.lineWidth = Math.max(1.4, radius * 0.08);
+        targetCtx.beginPath();
+        targetCtx.roundRect(gx - lensW * 0.5, ly - lensH * 0.5, lensW, lensH, radius * 0.14);
+        targetCtx.fill();
+        targetCtx.stroke();
+        // Diagonal white gloss reflection
+        targetCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+        targetCtx.lineWidth = Math.max(1.2, radius * 0.07);
+        targetCtx.beginPath();
+        targetCtx.moveTo(gx - lensW * 0.2, ly - lensH * 0.28);
+        targetCtx.lineTo(gx + lensW * 0.2, ly + lensH * 0.1);
+        targetCtx.stroke();
+      }
+    } else if (hatId === 'tophat') {
+      // Classic gentleman's Top Hat with crimson ribbon
+      const cx = -radius * 0.12;
+      targetCtx.fillStyle = '#181a24';
+      targetCtx.strokeStyle = '#07080d';
+      targetCtx.lineWidth = Math.max(1.4, radius * 0.08);
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx, 0, radius * 0.72, radius * 0.84, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      // Red silk band
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx - radius * 0.04, 0, radius * 0.5, radius * 0.58, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#e63946';
+      targetCtx.fill();
+      // Top crown of the hat
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx - radius * 0.08, 0, radius * 0.43, radius * 0.5, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#252938';
+      targetCtx.fill();
+      targetCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+      targetCtx.lineWidth = 1.4;
+      targetCtx.stroke();
+    } else if (hatId === 'cowboy') {
+      // Wide-brimmed leather Cowboy Hat with gold band
+      const cx = -radius * 0.14;
+      targetCtx.fillStyle = '#8b5a2b';
+      targetCtx.strokeStyle = '#4a2c11';
+      targetCtx.lineWidth = Math.max(1.6, radius * 0.09);
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx, 0, radius * 0.78, radius * 1.06, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      // Gold band
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx, 0, radius * 0.5, radius * 0.62, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#ffbe0b';
+      targetCtx.fill();
+      // Crown pinch
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx - radius * 0.02, 0, radius * 0.42, radius * 0.52, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#a86f38';
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#5c3716';
+      targetCtx.lineWidth = 1.5;
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx - radius * 0.22, 0);
+      targetCtx.lineTo(cx + radius * 0.22, 0);
+      targetCtx.stroke();
+    } else if (hatId === 'horns') {
+      // Glowing crimson Devil Horns
+      for (const side of [-1, 1]) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(radius * 0.05, side * radius * 0.48);
+        targetCtx.quadraticCurveTo(-radius * 0.35, side * radius * 1.25, radius * 0.32, side * radius * 1.15);
+        targetCtx.quadraticCurveTo(-radius * 0.05, side * radius * 0.9, -radius * 0.25, side * radius * 0.42);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#ff1744';
+        targetCtx.fill();
+        targetCtx.strokeStyle = '#590014';
+        targetCtx.lineWidth = Math.max(1.4, radius * 0.08);
+        targetCtx.stroke();
+      }
+    } else if (hatId === 'bow') {
+      // Cute bright pink ribbon Bow
+      const bx = -radius * 0.16;
+      for (const side of [-1, 1]) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(bx, 0);
+        targetCtx.quadraticCurveTo(bx - radius * 0.45, side * radius * 0.92, bx + radius * 0.3, side * radius * 0.72);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#ff4d94';
+        targetCtx.fill();
+        targetCtx.strokeStyle = '#9e194d';
+        targetCtx.lineWidth = Math.max(1.3, radius * 0.08);
+        targetCtx.stroke();
+      }
+      targetCtx.beginPath();
+      targetCtx.arc(bx, 0, radius * 0.22, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#ffbe0b';
+      targetCtx.fill();
+      targetCtx.stroke();
+    } else if (hatId === 'headphones') {
+      // Neon Gaming Headphones with glowing earcups
+      const hxPos = -radius * 0.06;
+      targetCtx.strokeStyle = '#1f2633';
+      targetCtx.lineWidth = Math.max(3, radius * 0.2);
+      targetCtx.beginPath();
+      targetCtx.arc(hxPos, 0, radius * 0.88, -Math.PI * 0.55, Math.PI * 0.55);
+      targetCtx.stroke();
+      targetCtx.strokeStyle = '#00f5d4';
+      targetCtx.lineWidth = Math.max(1.5, radius * 0.08);
+      targetCtx.stroke();
+      for (const side of [-1, 1]) {
+        const ey = side * radius * 0.92;
+        targetCtx.fillStyle = '#141824';
+        targetCtx.strokeStyle = '#00f5d4';
+        targetCtx.lineWidth = Math.max(1.6, radius * 0.09);
+        targetCtx.beginPath();
+        targetCtx.ellipse(hxPos, ey, radius * 0.34, radius * 0.22, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+      }
+    }
+    targetCtx.restore();
+  }
+
   return {
     EFFECT_META,
     setTheme,
@@ -1590,6 +1733,7 @@ window.GameRenderer = (() => {
     drawGoldenCake,
     drawWormEyes,
     drawEpicHeadgear,
+    drawHat,
     drawWorm,
     drawMinimap,
     drawDirectionalArrows

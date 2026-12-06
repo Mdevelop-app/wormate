@@ -101,7 +101,8 @@
 
         <div class="quick-tools-row">
           <button id="openWheelBtn" class="tool-pill-btn">🎰 Laimes rats</button>
-          <button id="openCreatorBtn" class="tool-pill-btn">🎨 Čūskas darbnīca</button>
+          <button id="openCreatorBtn" class="tool-pill-btn">🎨 Darbnīca</button>
+          <button id="openProfileBtn" class="tool-pill-btn">📊 Profils</button>
         </div>
 
         <button id="playBtn" class="play-btn">SPĒLĒT!</button>
@@ -123,14 +124,16 @@
         </div>
       </div>
 
-      <!-- Little Big Snake Side Panel: Evolution Upgrades, Ruby Trails Shop & Daily Missions -->
+      <!-- Little Big Snake Side Panel: Evolution Upgrades, Hats & Glasses, Ruby Trails Shop & Daily Missions -->
       <div class="missions-card">
         <div class="side-tabs">
           <button id="tabSkillsBtn" class="side-tab active">⚡ Prasmes</button>
+          <button id="tabHatsBtn" class="side-tab">🎩 Cepures</button>
           <button id="tabTrailsBtn" class="side-tab">💎 Pēdas</button>
           <button id="tabMissionsBtn" class="side-tab">🎯 Misijas</button>
         </div>
         <div id="skillsPanel" class="skills-list"></div>
+        <div id="hatsPanel" class="skills-list hidden"></div>
         <div id="trailsPanel" class="skills-list hidden"></div>
         <div id="missionsList" class="missions-list hidden"></div>
       </div>
@@ -258,6 +261,17 @@
       </div>
 
       <button id="closeSettingsBtn" class="play-btn">GATAVS</button>
+    </div>
+  </div>
+
+  <!-- Player Career Profile & Statistics Modal -->
+  <div id="profileModal" class="overlay hidden">
+    <div class="menu-card profile-modal-card">
+      <h2 class="modal-title">📊 Spēlētāja Profils</h2>
+      <div id="profileLeagueBox" class="profile-league-box"></div>
+      <div id="profileStatsGrid" class="stats-grid profile-stats-grid"></div>
+      <div id="profileAchList" class="profile-ach-list"></div>
+      <button id="closeProfileBtn" class="play-btn">AIZVĒRT</button>
     </div>
   </div>
 
