@@ -260,9 +260,22 @@ window.LocalGameEngine = class LocalGameEngine {
     const segCount = this.getTargetSegments(startScore);
     const spacing = radius * 0.42;
 
-    const segments = [];
-    for (let i = 0; i < segCount; i++) {
-      segments.push({ x: spawnPos.x - Math.cos(angle) * spacing * i, y: spawnPos.y - Math.sin(angle) * spacing * i });
+    const safeMaxR = Math.max(120, this.worldRadius - radius - 90);
+    const segments = [{ x: spawnPos.x, y: spawnPos.y }];
+    let segAngle = angle + Math.PI;
+    const turnPerSeg = segCount > 35 ? 0.14 : 0.04;
+    for (let i = 1; i < segCount; i++) {
+      const prev = segments[i - 1];
+      let sx = prev.x + Math.cos(segAngle) * spacing;
+      let sy = prev.y + Math.sin(segAngle) * spacing;
+      const sd = Math.hypot(sx, sy);
+      if (sd > safeMaxR) {
+        const sc = safeMaxR / sd;
+        sx *= sc;
+        sy *= sc;
+      }
+      segments.push({ x: sx, y: sy });
+      segAngle += turnPerSeg;
     }
 
     const startShieldSec = !isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0;
@@ -650,7 +663,12 @@ window.LocalGameEngine = class LocalGameEngine {
         if (destX !== null) {
           const dx = destX - worm.x, dy = destY - worm.y;
           worm.x = destX; worm.y = destY;
-          for (const seg of worm.segments) { seg.x += dx; seg.y += dy; }
+          const maxSegR = Math.max(100, this.worldRadius - worm.radius - 25);
+          for (const seg of worm.segments) {
+            seg.x += dx; seg.y += dy;
+            const sd = Math.hypot(seg.x, seg.y);
+            if (sd > maxSegR) { const sc = maxSegR / sd; seg.x *= sc; seg.y *= sc; }
+          }
           worm.portalCooldown = 3.0;
           worm.invulnTimer = Math.max(worm.invulnTimer, 1.0);
           this.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(destX), y: Math.round(destY) });
