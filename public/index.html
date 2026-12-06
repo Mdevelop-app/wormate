@@ -14,11 +14,12 @@
   <canvas id="overlayCanvas"></canvas>
   <canvas id="gameCanvas" class="hidden"></canvas>
 
-  <!-- Top-left controls: SFX, Music, 3D/2D, Connection Mode, Level, Coins, Rubies -->
+  <!-- Top-left controls: SFX, Music, Settings, 3D/2D, Connection Mode, Level, Coins, Rubies, FPS -->
   <div class="top-left-bar">
     <button id="soundToggle" class="icon-btn" title="Skaņas efekti">🔊</button>
     <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
-    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 3D / 2D">3D</button>
+    <button id="settingsBtn" class="icon-btn" title="Iestatījumi">⚙️</button>
+    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 2.5D / 3D">2.5D</button>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
     <div id="levelBadge" class="level-badge">⭐ Lvl 1</div>
     <div id="coinsBadge" class="coins-badge">🪙 120</div>
@@ -209,6 +210,43 @@
       </div>
       <button id="saveCreatorBtn" class="play-btn">SAGLABĀT UN IZVĒLĒTIES</button>
       <button id="closeCreatorBtn" class="secondary-btn">Aizvērt</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Graphics Quality, Music Track, Camera Shake) -->
+  <div id="settingsModal" class="overlay hidden">
+    <div class="menu-card modal-compact">
+      <h2 class="modal-title">⚙️ Iestatījumi</h2>
+      <p class="modal-sub">Pielāgo grafiku un skaņu savai ierīcei</p>
+
+      <div class="creator-acc-row">
+        <label>Grafikas kvalitāte:
+          <div class="seg-group" id="qualitySelector" style="margin-top:6px">
+            <button class="seg-btn" data-q="low">Zema</button>
+            <button class="seg-btn" data-q="medium">Vidēja</button>
+            <button class="seg-btn active" data-q="ultra">Ultra</button>
+          </div>
+        </label>
+      </div>
+
+      <div class="creator-acc-row">
+        <label>Mūzikas tēma:
+          <select id="trackSelect">
+            <option value="arcade">🎮 Arkāde</option>
+            <option value="synthwave">🌃 Neona Synthwave</option>
+            <option value="epic">⚔️ Episkā cīņa</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="creator-acc-row">
+        <label style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="shakeToggle" checked />
+          Kameras vibrācija sprādzienos
+        </label>
+      </div>
+
+      <button id="closeSettingsBtn" class="play-btn">GATAVS</button>
     </div>
   </div>
 

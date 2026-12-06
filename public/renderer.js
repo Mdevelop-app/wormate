@@ -14,6 +14,7 @@ window.GameRenderer = (() => {
   };
 
   let currentTheme = localStorage.getItem('wormate_theme') || 'meadow';
+  let currentQuality = localStorage.getItem('wormate_quality') || 'ultra';
   const terrainPatterns = new Map();
   const glowSpriteCache = new Map();
   const sweetSpriteCache = new Map();
@@ -22,6 +23,10 @@ window.GameRenderer = (() => {
 
   function setTheme(themeId) {
     currentTheme = themeId || 'meadow';
+  }
+
+  function setQuality(q) {
+    currentQuality = q || 'ultra';
   }
 
   function lerp(a, b, t) {
@@ -1205,19 +1210,21 @@ window.GameRenderer = (() => {
     ctx.stroke();
     ctx.restore();
 
-    // 1b. Epic Skin Bioluminescent Underglow Aura along the whole snake!
-    const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.strokeStyle = auraCol;
-    ctx.globalAlpha = (worm.boosting || worm.speed) ? 0.34 : 0.16;
-    ctx.lineWidth = radius * ((worm.boosting || worm.speed) ? 2.9 : 2.45);
-    ctx.stroke();
-    ctx.restore();
+    // 1b. Epic Skin Bioluminescent Underglow Aura (skipped on Low quality for max FPS)
+    if (currentQuality !== 'low') {
+      const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.strokeStyle = auraCol;
+      ctx.globalAlpha = (worm.boosting || worm.speed) ? 0.34 : 0.16;
+      ctx.lineWidth = radius * ((worm.boosting || worm.speed) ? 2.9 : 2.45);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 2. Smooth continuous dark outer skin silhouette (zero gaps!)
     const basePal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
@@ -1499,6 +1506,7 @@ window.GameRenderer = (() => {
   return {
     EFFECT_META,
     setTheme,
+    setQuality,
     lerp,
     drawBackground,
     drawSweet,

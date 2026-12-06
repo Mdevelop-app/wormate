@@ -71,6 +71,12 @@
   const skinNameLabel = document.getElementById('skinNameLabel');
   const soundToggle = document.getElementById('soundToggle');
   const musicToggle = document.getElementById('musicToggle');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsModal = document.getElementById('settingsModal');
+  const qualitySelector = document.getElementById('qualitySelector');
+  const trackSelect = document.getElementById('trackSelect');
+  const shakeToggle = document.getElementById('shakeToggle');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
@@ -139,6 +145,51 @@
   musicToggle.addEventListener('click', () => {
     musicToggle.style.opacity = Audio.toggleMusic() ? '1' : '0.45';
   });
+
+  // Settings: Graphics Quality (Low/Medium/Ultra), Music Track & Camera Shake
+  let graphicsQuality = localStorage.getItem('wormate_quality') || 'ultra';
+  let shakeEnabled = localStorage.getItem('wormate_shake') !== '0';
+
+  function applyQualitySettings() {
+    R.setQuality(graphicsQuality);
+    if (qualitySelector) {
+      qualitySelector.querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.q === graphicsQuality);
+      });
+    }
+    resize();
+  }
+
+  if (settingsBtn && settingsModal) {
+    settingsBtn.addEventListener('click', () => {
+      if (trackSelect) trackSelect.value = Audio.getTrack();
+      if (shakeToggle) shakeToggle.checked = shakeEnabled;
+      settingsModal.classList.remove('hidden');
+    });
+  }
+  if (closeSettingsBtn && settingsModal) {
+    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+  }
+  if (qualitySelector) {
+    qualitySelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      graphicsQuality = btn.dataset.q;
+      localStorage.setItem('wormate_quality', graphicsQuality);
+      applyQualitySettings();
+    });
+  }
+  if (trackSelect) {
+    trackSelect.value = Audio.getTrack();
+    trackSelect.addEventListener('change', () => Audio.setTrack(trackSelect.value));
+  }
+  if (shakeToggle) {
+    shakeToggle.checked = shakeEnabled;
+    shakeToggle.addEventListener('change', () => {
+      shakeEnabled = shakeToggle.checked;
+      localStorage.setItem('wormate_shake', shakeEnabled ? '1' : '0');
+    });
+  }
 
   // Preferences
   let selectedSkinIdx = Number(localStorage.getItem('wormate_skin_idx') || 0) % window.WORM_SKINS.length;
@@ -489,7 +540,8 @@
   let height = window.innerHeight;
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = graphicsQuality === 'low' ? 1 : graphicsQuality === 'medium' ? 1.25 : 1.5;
+    dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     width = window.innerWidth;
     height = window.innerHeight;
     canvas.width = Math.floor(width * dpr);
@@ -498,7 +550,7 @@
     if (renderer3d) renderer3d.resize(width, height);
   }
   window.addEventListener('resize', resize);
-  resize();
+  applyQualitySettings();
 
   // Game state
   let ws = null;
@@ -534,11 +586,13 @@
   const BURST_COLORS = ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'];
 
   function spawnParticles(x, y, color, count = 6, speedMax = 140) {
+    if (graphicsQuality === 'low') return;
+    const adjCount = graphicsQuality === 'medium' ? Math.max(1, Math.ceil(count * 0.5)) : count;
     if (use3D && renderer3d) {
-      renderer3d.spawnParticles(x, y, color, count, speedMax);
+      renderer3d.spawnParticles(x, y, color, adjCount, speedMax);
       return;
     }
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < adjCount; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * speedMax;
       particles.push({
@@ -554,10 +608,10 @@
     spawnParticles(x, y, null, 22, 240);
     if (use3D && renderer3d) {
       renderer3d.spawnShockwave(x, y);
-      if (Math.hypot(x - camX, y - camY) < 620) {
+      if (shakeEnabled && Math.hypot(x - camX, y - camY) < 620) {
         renderer3d.addShake(11);
       }
-    } else {
+    } else if (graphicsQuality !== 'low') {
       shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
     }
   }
@@ -827,7 +881,7 @@
             }
           } else if (ev.type === 'dash_burst') {
             spawnParticles(ev.x, ev.y, '#00f5d4', 14, 190);
-            if (ev.byId === myWormId) Audio.playPowerup();
+            if (ev.byId === myWormId) Audio.playDash();
           }
         }
       }
@@ -1131,6 +1185,20 @@
       handleMissionCompleted(Prog.recordKill(state.me.kills));
       checkAchievement('first_kill');
       if (state.me.kills >= 5) checkAchievement('killer5');
+
+      const STREAKS = {
+        2: { text: '🔥 DOUBLE KILL! (+25 🪙)', coins: 25 },
+        3: { text: '⚡ TRIPLE KILL! (+50 🪙)', coins: 50 },
+        4: { text: '💀 UNSTOPPABLE! (+80 🪙)', coins: 80 },
+        5: { text: '👑 GODLIKE! (+120 🪙)', coins: 120 }
+      };
+      const st = STREAKS[state.me.kills] || (state.me.kills > 5 ? { text: `👑 ${state.me.kills}x GODLIKE! (+120 🪙)`, coins: 120 } : null);
+      if (st) {
+        Audio.playKillstreak(state.me.kills);
+        Prog.addCoins(st.coins);
+        showEventBanner(st.text);
+        refreshProfileUI();
+      }
     }
 
     let tier = GROWTH_TIERS[0];

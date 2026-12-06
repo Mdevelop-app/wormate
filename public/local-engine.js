@@ -319,6 +319,7 @@ window.LocalGameEngine = class LocalGameEngine {
       const lookAhead = 190 + worm.radius * 3.0;
       for (const other of this.worms.values()) {
         if (other.id === worm.id || other.effects.ghost > 0) continue;
+        if (this.mode === 'team' && worm.team && worm.team === other.team) continue;
         const step = other.segments.length > 50 ? 2 : 1;
         for (let i = 0; i < other.segments.length; i += step) {
           const seg = other.segments[i];
@@ -339,6 +340,10 @@ window.LocalGameEngine = class LocalGameEngine {
       if (dangerLevel > 0.35) {
         worm.targetAngle = Math.atan2(avoidY, avoidX);
         worm.boosting = dangerLevel > 1.3 && worm.score > 45;
+        if (dangerLevel > 2.2 && worm.dashCooldown <= 0 && Math.random() < 0.25) {
+          worm.dashTimer = 0.32;
+          worm.dashCooldown = 7.5;
+        }
         return;
       }
     }
@@ -346,6 +351,21 @@ window.LocalGameEngine = class LocalGameEngine {
     if (worm.aiTimer <= 0) {
       worm.aiTimer = this.rand(0.18, 0.4);
       let bestTarget = null, bestScore = -Infinity;
+
+      if (worm.aiPersonality > 0.58 && worm.score > 80) {
+        for (const other of this.worms.values()) {
+          if (other.id === worm.id || other.invulnTimer > 0) continue;
+          if (this.mode === 'team' && worm.team && worm.team === other.team) continue;
+          const d = Math.hypot(other.x - worm.x, other.y - worm.y);
+          const isBounty = other.id === this.bountyWormId;
+          if (d > 140 && d < (isBounty ? 680 : 380)) {
+            const leadX = other.x + Math.cos(other.angle) * 145;
+            const leadY = other.y + Math.sin(other.angle) * 145;
+            const val = (isBounty ? 1600 : 520) / (d + 60);
+            if (val > bestScore) { bestScore = val; bestTarget = { x: leadX, y: leadY, boost: d < 280 }; }
+          }
+        }
+      }
 
       if (this.goldenCake) {
         const d = Math.hypot(this.goldenCake.x - worm.x, this.goldenCake.y - worm.y);
