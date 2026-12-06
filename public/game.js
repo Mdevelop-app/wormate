@@ -849,10 +849,15 @@
   let keyBoost = false;
   let lastInputSent = 0;
 
-  // FX
+  // FX (Zero-GC Object Pool + Swap-and-Pop)
   const particles = [];
+  const particlePool = [];
+  const MAX_PARTICLES = 320;
   const shockwaves = [];
   const floatingTexts = [];
+  const reusablePrevMap = new Map();
+  let lastLeaderboard = [];
+  let lastMinimap = null;
   const BURST_COLORS = ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'];
 
   function spawnParticles(x, y, color, count = 6, speedMax = 140) {
@@ -863,14 +868,19 @@
       return;
     }
     for (let i = 0; i < adjCount; i++) {
+      if (particles.length >= MAX_PARTICLES) break;
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * speedMax;
-      particles.push({
-        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-        r: 2.5 + Math.random() * 4,
-        color: color || BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)],
-        life: 0.45 + Math.random() * 0.28, maxLife: 0.73
-      });
+      const pt = particlePool.length > 0 ? particlePool.pop() : {};
+      pt.x = x;
+      pt.y = y;
+      pt.vx = Math.cos(a) * spd;
+      pt.vy = Math.sin(a) * spd;
+      pt.r = 2.5 + Math.random() * 4;
+      pt.color = color || BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+      pt.life = 0.45 + Math.random() * 0.28;
+      pt.maxLife = 0.73;
+      particles.push(pt);
     }
   }
 
@@ -1110,6 +1120,11 @@
           avgTickMs = avgTickMs * 0.85 + deltaMs * 0.15;
         }
       }
+      if (msg.leaderboard) lastLeaderboard = msg.leaderboard;
+      else msg.leaderboard = lastLeaderboard;
+      if (msg.minimap) lastMinimap = msg.minimap;
+      else msg.minimap = lastMinimap;
+
       prevState = currState;
       currState = msg;
       worldRadius = msg.worldRadius || worldRadius;
@@ -1694,7 +1709,8 @@
         interpT = Math.min(1.0, Math.max(0, (now - lastStateTime) / Math.max(16, avgTickMs)));
       }
 
-      const prevMap = new Map();
+      reusablePrevMap.clear();
+      const prevMap = reusablePrevMap;
       if (!localEngine && drawPrevState && drawPrevState.worms) {
         for (const pw of drawPrevState.worms) prevMap.set(pw.id, pw);
       }
@@ -1808,7 +1824,11 @@
         for (let i = shockwaves.length - 1; i >= 0; i--) {
           const sw = shockwaves[i];
           sw.life -= dt;
-          if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
+          if (sw.life <= 0) {
+            shockwaves[i] = shockwaves[shockwaves.length - 1];
+            shockwaves.pop();
+            continue;
+          }
           const progress = 1 - sw.life / sw.maxLife;
           ctx.beginPath();
           ctx.arc(sw.x, sw.y, R.lerp(16, sw.maxR, progress), 0, Math.PI * 2);
@@ -1820,7 +1840,12 @@
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.life -= dt;
-          if (pt.life <= 0) { particles.splice(i, 1); continue; }
+          if (pt.life <= 0) {
+            particles[i] = particles[particles.length - 1];
+            particles.pop();
+            particlePool.push(pt);
+            continue;
+          }
           pt.x += pt.vx * dt; pt.y += pt.vy * dt;
           pt.vx *= 0.92; pt.vy *= 0.92;
           ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1834,7 +1859,11 @@
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
           const ft = floatingTexts[i];
           ft.life -= dt;
-          if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
+          if (ft.life <= 0) {
+            floatingTexts[i] = floatingTexts[floatingTexts.length - 1];
+            floatingTexts.pop();
+            continue;
+          }
           ft.y -= 38 * dt;
           ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
           ctx.font = '700 16px Fredoka, sans-serif';

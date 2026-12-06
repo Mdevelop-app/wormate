@@ -60,6 +60,7 @@ window.LocalGameEngine = class LocalGameEngine {
     this.portalLife = 0;
     this.mapEventTimer = 26;
     this.brResetTimer = 0;
+    this.frameCount = 0;
 
     this.seedWorld();
     this.onMessage({ type: 'welcome', worldRadius: this.worldRadius, skins: this.SKIN_IDS });
@@ -87,6 +88,7 @@ window.LocalGameEngine = class LocalGameEngine {
     this.portalLife = 0;
     this.mapEventTimer = 26;
     this.brResetTimer = 0;
+    this.frameCount = 0;
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
     for (let i = 0; i < this.TARGET_BUG_COUNT; i++) this.spawnCreature('beetle');
@@ -649,8 +651,9 @@ window.LocalGameEngine = class LocalGameEngine {
       for (let i = 1; i < worm.segments.length; i++) {
         const prev = worm.segments[i - 1], curr = worm.segments[i];
         const dx = prev.x - curr.x, dy = prev.y - curr.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > spacing) {
+        const distSq = dx * dx + dy * dy;
+        if (distSq > spacing * spacing) {
+          const dist = Math.sqrt(distSq);
           const move = dist - spacing;
           curr.x += (dx / dist) * move;
           curr.y += (dy / dist) * move;
@@ -743,14 +746,17 @@ window.LocalGameEngine = class LocalGameEngine {
             const dx = worm.x - f.x, dy = worm.y - f.y;
             const maxR = magnetRange + f.radius;
             if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
-            const dist = Math.hypot(dx, dy);
-            if (dist < eatDist + f.radius * 0.7) {
+            const distSq = dx * dx + dy * dy;
+            if (distSq >= maxR * maxR) continue;
+            const eatR = eatDist + f.radius * 0.7;
+            if (distSq < eatR * eatR) {
               const gained = Math.round(f.value * totalMult);
               worm.score += gained;
               worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
               this.foods.delete(f.id);
               if (worm.id === this.playerWormId) eaten.push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
-            } else if (dist < maxR) {
+            } else {
+              const dist = Math.sqrt(distSq);
               const pull = (pullStrength * this.DT) * (1 - dist / maxR + 0.35);
               f.x += (dx / dist) * Math.min(dist, pull);
               f.y += (dy / dist) * Math.min(dist, pull);
@@ -813,9 +819,11 @@ window.LocalGameEngine = class LocalGameEngine {
   }
 
   emitState(eaten) {
+    this.frameCount = (this.frameCount || 0) + 1;
+    const includeHeavyMeta = (this.frameCount % 6 === 1);
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
-    const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({ id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin }));
+    const leaderboard = includeHeavyMeta ? sortedWorms.slice(0, 10).map((w, idx) => ({ id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin })) : null;
 
     const myWorm = this.playerWormId ? this.worms.get(this.playerWormId) : null;
     const camX = myWorm ? myWorm.x : (sortedWorms[0] ? sortedWorms[0].x : 0);
@@ -937,11 +945,11 @@ window.LocalGameEngine = class LocalGameEngine {
       me, worms: visWorms, foods: visFoods, powerups: visPowerups,
       creatures: visCreatures, chests: visChests,
       leaderboard,
-      minimap: {
+      minimap: includeHeavyMeta ? {
         worms: sortedWorms.map(w => ({ id: w.id, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId, bounty: w.id === this.bountyWormId })),
         powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type })),
         chests: [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }))
-      },
+      } : null,
       eaten,
       events: this.tickEvents
     });

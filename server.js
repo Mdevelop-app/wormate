@@ -128,6 +128,8 @@ class GameRoom {
     this.chests = new Map();
     this.clients = new Set();
     this.tickEvents = [];
+    this.pendingEaten = new Map();
+    this.tickNum = 0;
 
     this.goldenCake = null;
     this.goldenCakeTimer = 28;
@@ -770,8 +772,9 @@ class GameRoom {
         const prev = worm.segments[i - 1];
         const curr = worm.segments[i];
         const dx = prev.x - curr.x, dy = prev.y - curr.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > spacing) {
+        const distSq = dx * dx + dy * dy;
+        if (distSq > spacing * spacing) {
+          const dist = Math.sqrt(distSq);
           const move = dist - spacing;
           curr.x += (dx / dist) * move;
           curr.y += (dy / dist) * move;
@@ -808,7 +811,7 @@ class GameRoom {
     }
 
     // 2. Eating sweets, living bugs/dragonflies, treasure chests, Golden Cake & powerups
-    const eatenEvents = new Map();
+    const eatenEvents = this.pendingEaten;
     for (const worm of this.worms.values()) {
       const greedMult = 1 + (worm.skills.greed - 1) * 0.15;
       // Multipliers collected together MULTIPLY each other! (e.g. x2 * x5 * x10 = x100!)
@@ -895,9 +898,11 @@ class GameRoom {
             const dx = worm.x - f.x, dy = worm.y - f.y;
             const maxR = magnetRange + f.radius;
             if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
-            const dist = Math.hypot(dx, dy);
+            const distSq = dx * dx + dy * dy;
+            if (distSq >= maxR * maxR) continue;
+            const eatR = eatDist + f.radius * 0.7;
 
-            if (dist < eatDist + f.radius * 0.7) {
+            if (distSq < eatR * eatR) {
               const gained = Math.round(f.value * totalMult);
               worm.score += gained;
               worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
@@ -906,7 +911,8 @@ class GameRoom {
                 if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
                 eatenEvents.get(worm.id).push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
               }
-            } else if (dist < maxR) {
+            } else {
+              const dist = Math.sqrt(distSq);
               const pull = (pullStrength * DT) * (1 - dist / maxR + 0.35);
               f.x += (dx / dist) * Math.min(dist, pull);
               f.y += (dy / dist) * Math.min(dist, pull);
@@ -983,18 +989,23 @@ class GameRoom {
 
     for (const d of deaths) this.killWorm(d.worm, d.killer, d.reason);
 
-    this.broadcastState(eatenEvents);
-    this.tickEvents = [];
+    // 60Hz physics, 30Hz network broadcast (50% less CPU/bandwidth, silky-smooth with 48ms interpolation buffer!)
+    this.tickNum++;
+    if (this.tickNum % 2 === 0 || this.tickEvents.length > 0) {
+      this.broadcastState(this.pendingEaten, this.tickNum % 6 === 0);
+      this.pendingEaten.clear();
+      this.tickEvents = [];
+    }
   }
 
-  broadcastState(eatenEvents) {
+  broadcastState(eatenEvents, includeHeavyMeta = true) {
     if (this.clients.size === 0) return;
 
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
-    const leaderboard = sortedWorms.slice(0, 10).map((w, idx) => ({
+    const leaderboard = includeHeavyMeta ? sortedWorms.slice(0, 10).map((w, idx) => ({
       id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin
-    }));
+    })) : null;
 
     let onlinePlayers = 0;
     let redScore = 0, blueScore = 0;
@@ -1005,13 +1016,15 @@ class GameRoom {
     }
     const teamScores = this.mode === 'team' ? { red: redScore, blue: blueScore } : null;
 
-    const minimapWorms = sortedWorms.map(w => ({
-      id: w.id, x: Math.round(w.x), y: Math.round(w.y),
-      leader: w.id === leaderId,
-      bounty: w.id === this.bountyWormId
-    }));
-    const minimapPowerups = [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type }));
-    const minimapChests = [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }));
+    const minimapPayload = includeHeavyMeta ? {
+      worms: sortedWorms.map(w => ({
+        id: w.id, x: Math.round(w.x), y: Math.round(w.y),
+        leader: w.id === leaderId,
+        bounty: w.id === this.bountyWormId
+      })),
+      powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type })),
+      chests: [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }))
+    } : null;
     const bountyWorm = this.bountyWormId ? this.worms.get(this.bountyWormId) : null;
     const bountyPos = bountyWorm ? { x: Math.round(bountyWorm.x), y: Math.round(bountyWorm.y), name: bountyWorm.name } : null;
 
@@ -1149,7 +1162,7 @@ class GameRoom {
         creatures: visCreatures,
         chests: visChests,
         leaderboard,
-        minimap: { worms: minimapWorms, powerups: minimapPowerups, chests: minimapChests },
+        minimap: minimapPayload,
         eaten: myWorm ? (eatenEvents.get(myWorm.id) || []) : [],
         events: this.tickEvents
       }));

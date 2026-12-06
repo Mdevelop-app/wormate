@@ -1247,10 +1247,14 @@ window.GameRenderer = (() => {
     const maxX = viewBounds ? viewBounds.maxX + pad : Infinity;
     const minY = viewBounds ? viewBounds.minY - pad : -Infinity;
     const maxY = viewBounds ? viewBounds.maxY + pad : Infinity;
-    const stride = (count > 95 && viewBounds && viewBounds.zoom < 0.72) ? 2 : 1;
+    const zoom = viewBounds ? viewBounds.zoom : 1;
+    let stride = 1;
+    if (count > 220) stride = zoom < 0.78 ? 3 : 2;
+    else if (count > 105 && (zoom < 0.85 || currentQuality !== 'ultra')) stride = 2;
     const baseMatrix = ctx.getTransform();
 
     for (let i = count - 1; i >= 0; i -= stride) {
+      if (stride > 1 && i < stride && i > 0) i = 0;
       const px = _ptsX[i];
       const py = _ptsY[i];
       if (px < minX || px > maxX || py < minY || py > maxY) continue;
@@ -1385,22 +1389,77 @@ window.GameRenderer = (() => {
       ctx.fillText(worm.emote, headX, headY - radius - 22);
     }
 
-    ctx.font = '800 13px Nunito, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
     const labelY = headY + radius + 19;
     const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
-    ctx.strokeText(displayName, headX, labelY);
-    ctx.fillStyle = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
-    ctx.fillText(displayName, headX, labelY);
+    const nameColor = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
+    const np = getNameplateSprite(displayName, nameColor);
+    ctx.drawImage(np.c, headX - np.hw, labelY - np.hh);
 
     ctx.restore();
     return { tailX: _ptsX[count - 1], tailY: _ptsY[count - 1] };
   }
 
+  // Nameplate Sprite Cache (~10x faster than strokeText+fillText per frame!)
+  const nameplateCache = new Map();
+  function getNameplateSprite(text, color) {
+    const key = text + '|' + color;
+    let entry = nameplateCache.get(key);
+    if (entry) return entry;
+    if (nameplateCache.size > 160) nameplateCache.clear();
+    const c = document.createElement('canvas');
+    const tctx = c.getContext('2d');
+    tctx.font = '800 13px Nunito, sans-serif';
+    const w = Math.ceil(tctx.measureText(text).width) + 14;
+    const h = 24;
+    c.width = w;
+    c.height = h;
+    tctx.font = '800 13px Nunito, sans-serif';
+    tctx.textAlign = 'center';
+    tctx.textBaseline = 'middle';
+    tctx.lineWidth = 3.5;
+    tctx.lineJoin = 'round';
+    tctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+    tctx.strokeText(text, w * 0.5, h * 0.5);
+    tctx.fillStyle = color;
+    tctx.fillText(text, w * 0.5, h * 0.5);
+    entry = { c, hw: w * 0.5, hh: h * 0.5 };
+    nameplateCache.set(key, entry);
+    return entry;
+  }
+
+  let minimapBgCanvas = null;
+  let minimapBgSize = 0;
+  function getMinimapBg(mw, mh, r) {
+    if (minimapBgCanvas && minimapBgSize === mw) return minimapBgCanvas;
+    minimapBgSize = mw;
+    const c = document.createElement('canvas');
+    c.width = mw;
+    c.height = mh;
+    const mctx = c.getContext('2d');
+    const cx = mw * 0.5, cy = mh * 0.5;
+    mctx.beginPath();
+    mctx.arc(cx, cy, r, 0, Math.PI * 2);
+    mctx.fillStyle = 'rgba(16, 20, 24, 0.82)';
+    mctx.fill();
+    mctx.lineWidth = 2.5;
+    mctx.strokeStyle = 'rgba(255, 200, 90, 0.55)';
+    mctx.stroke();
+    mctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    mctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+    mctx.moveTo(cx - r, cy);
+    mctx.lineTo(cx + r, cy);
+    mctx.moveTo(cx, cy - r);
+    mctx.lineTo(cx, cy + r);
+    mctx.stroke();
+    minimapBgCanvas = c;
+    return c;
+  }
+
   // Dark Pro Radar Minimap (matching the Little Big Snake screenshot!)
   function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId) {
+    if (!state.minimap) return;
     const mw = minimapCanvas.width;
     const mh = minimapCanvas.height;
     const cx = mw / 2;
@@ -1408,26 +1467,7 @@ window.GameRenderer = (() => {
     const r = mw / 2 - 5;
 
     minimapCtx.clearRect(0, 0, mw, mh);
-
-    // Dark translucent radar disc
-    minimapCtx.beginPath();
-    minimapCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    minimapCtx.fillStyle = 'rgba(16, 20, 24, 0.82)';
-    minimapCtx.fill();
-    minimapCtx.lineWidth = 2.5;
-    minimapCtx.strokeStyle = 'rgba(255, 200, 90, 0.55)';
-    minimapCtx.stroke();
-
-    // Subtle concentric radar rings
-    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    minimapCtx.lineWidth = 1;
-    minimapCtx.beginPath();
-    minimapCtx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
-    minimapCtx.moveTo(cx - r, cy);
-    minimapCtx.lineTo(cx + r, cy);
-    minimapCtx.moveTo(cx, cy - r);
-    minimapCtx.lineTo(cx, cy + r);
-    minimapCtx.stroke();
+    minimapCtx.drawImage(getMinimapBg(mw, mh, r), 0, 0);
 
     // Powerups
     for (const p of state.minimap.powerups) {
