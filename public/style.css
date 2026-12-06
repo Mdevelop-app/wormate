@@ -785,50 +785,51 @@ html, body {
   z-index: 20;
 }
 
-/* Leaderboard */
+/* Leaderboard (Dark Translucent Little Big Snake Pro HUD) */
 .leaderboard-panel {
   position: fixed;
   top: 16px;
   right: 16px;
-  width: 225px;
-  background: rgba(255, 255, 255, 0.82);
+  width: 230px;
+  background: rgba(14, 18, 22, 0.72);
   backdrop-filter: blur(8px);
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  border-radius: 18px;
-  padding: 12px 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  border: 1.5px solid rgba(255, 220, 120, 0.25);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
 }
 
 .lb-title {
   font-family: 'Fredoka', sans-serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: #2f4529;
-  margin-bottom: 8px;
+  color: #ffdf70;
+  margin-bottom: 7px;
   text-align: center;
+  letter-spacing: 0.4px;
 }
 
 .lb-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .lb-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #364a30;
-  padding: 2px 6px;
-  border-radius: 8px;
+  color: #e4ebd8;
+  padding: 3px 7px;
+  border-radius: 7px;
 }
 
 .lb-item.me {
-  background: rgba(82, 183, 136, 0.25);
-  color: #165c32;
+  background: rgba(82, 209, 124, 0.32);
+  color: #b7ff75;
   font-weight: 800;
 }
 
@@ -842,7 +843,7 @@ html, body {
 .lb-rank {
   width: 20px;
   font-weight: 800;
-  color: #71876b;
+  color: #a8b5a0;
 }
 
 .lb-name {
@@ -855,6 +856,7 @@ html, body {
 .lb-score {
   font-family: 'Fredoka', sans-serif;
   font-weight: 600;
+  color: #ffe07d;
 }
 
 /* Bottom Left HUD */
@@ -877,22 +879,23 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(14, 18, 22, 0.78);
   backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   padding: 6px 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  font-size: 12.5px;
   font-weight: 800;
-  color: #2f4529;
-  min-width: 165px;
+  color: #f0f5e8;
+  min-width: 170px;
 }
 
 .effect-bar-bg {
   flex: 1;
   height: 7px;
   border-radius: 99px;
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
@@ -903,12 +906,12 @@ html, body {
 }
 
 .score-panel {
-  background: rgba(255, 255, 255, 0.84);
+  background: rgba(14, 18, 22, 0.76);
   backdrop-filter: blur(8px);
-  border: 2px solid rgba(255, 255, 255, 0.92);
-  border-radius: 18px;
-  padding: 10px 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  border: 1.5px solid rgba(255, 220, 120, 0.25);
+  border-radius: 16px;
+  padding: 10px 15px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
 }
 
 .score-row {
@@ -932,36 +935,36 @@ html, body {
   margin: 6px 0 7px;
   height: 7px;
   border-radius: 99px;
-  background: rgba(36, 130, 73, 0.14);
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
 .growth-bar-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #52d17c, #ffbe0b, #ff4d6d);
+  background: linear-gradient(90deg, #70ff4d, #ffbe0b, #ff4d6d);
   transition: width 0.2s ease;
 }
 
 .score-label {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
-  color: #62785c;
+  color: #a9b8a2;
 }
 
 .score-value {
   font-family: 'Fredoka', sans-serif;
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 700;
-  color: #248249;
+  color: #88ff5c;
 }
 
 .score-sub {
   display: flex;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  color: #5b6f56;
+  color: #cfd8c8;
 }
 
 /* Minimap */
@@ -969,13 +972,13 @@ html, body {
   position: fixed;
   bottom: 18px;
   right: 18px;
-  width: 150px;
-  height: 150px;
+  width: 152px;
+  height: 152px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(12, 16, 20, 0.78);
   backdrop-filter: blur(6px);
-  border: 3px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  border: 2.5px solid rgba(255, 210, 100, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
   overflow: hidden;
 }
 

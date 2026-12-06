@@ -60,14 +60,14 @@
   const finalKills = document.getElementById('finalKills');
   const finalTime = document.getElementById('finalTime');
 
-  // Initialize Pro 3D WebGL Renderer
+  // Default to Realistic Painterly 2.5D (Little Big Snake style) with optional 3D WebGL toggle
   let renderer3d = null;
-  let use3D = localStorage.getItem('wormate_3d') !== '0';
+  let use3D = localStorage.getItem('wormate_3d_mode') === '1';
   if (window.THREE && window.GameRenderer3D) {
     try {
       renderer3d = new window.GameRenderer3D(canvas3d, overlayCanvas);
     } catch (e) {
-      console.warn('WebGL 3D init failed, falling back to 2D:', e);
+      console.warn('WebGL 3D init failed, using 2.5D:', e);
       use3D = false;
     }
   } else {
@@ -84,7 +84,7 @@
       canvas3d.classList.add('hidden');
       overlayCanvas.classList.add('hidden');
       canvas.classList.remove('hidden');
-      graphicsToggle.textContent = '2D';
+      graphicsToggle.textContent = '2.5D';
     }
   }
   applyGraphicsMode();
@@ -92,7 +92,7 @@
   graphicsToggle.addEventListener('click', () => {
     if (!renderer3d) return;
     use3D = !use3D;
-    localStorage.setItem('wormate_3d', use3D ? '1' : '0');
+    localStorage.setItem('wormate_3d_mode', use3D ? '1' : '0');
     applyGraphicsMode();
   });
 
@@ -123,6 +123,7 @@
     themeSelector.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === selectedTheme);
     });
+    R.setTheme(selectedTheme);
     if (renderer3d) renderer3d.setTheme(selectedTheme);
   }
   syncSelectorUI();
@@ -368,30 +369,43 @@
     pctx.clearRect(0, 0, pw, ph);
 
     const skin = window.WORM_SKINS[selectedSkinIdx];
-    const segCount = 15;
-    const radius = 16;
-    const startX = 180;
+    const segCount = 16;
+    const radius = 15;
+    const startX = 184;
     const baseY = ph / 2 + 2;
 
     const pts = [];
     for (let i = 0; i < segCount; i++) {
       pts.push({
-        x: startX - i * 10,
-        y: baseY + Math.sin(t * 0.0055 - i * 0.45) * 10
+        x: startX - i * 9.5,
+        y: baseY + Math.sin(t * 0.0055 - i * 0.45) * 9
       });
     }
 
     for (let i = segCount - 1; i >= 0; i--) {
       const p = pts[i];
-      const segR = i > segCount - 4 ? radius * (0.65 + (segCount - i) * 0.09) : radius;
+      const segR = i > segCount - 4 ? radius * (0.62 + (segCount - i) * 0.1) : radius;
+      const segAngle = i === 0 ? 0 : Math.atan2(pts[i - 1].y - p.y, pts[i - 1].x - p.x);
+      const pal = skin.scalePalette ? skin.scalePalette(i) : { edge: '#113b18', mid: skin.colorAt(i), ridge: '#d4f552' };
+
+      pctx.save();
+      pctx.translate(p.x, p.y);
+      pctx.rotate(segAngle);
       pctx.beginPath();
-      pctx.arc(p.x, p.y, segR, 0, Math.PI * 2);
-      pctx.fillStyle = skin.colorAt(i);
+      pctx.ellipse(0, 0, segR * 0.88, segR * 0.98, 0, 0, Math.PI * 2);
+      pctx.fillStyle = pal.edge;
       pctx.fill();
+      for (const side of [-1, 1]) {
+        pctx.beginPath();
+        pctx.ellipse(0, side * segR * 0.45, segR * 0.56, segR * 0.34, 0, 0, Math.PI * 2);
+        pctx.fillStyle = pal.mid;
+        pctx.fill();
+      }
       pctx.beginPath();
-      pctx.arc(p.x - segR * 0.25, p.y - segR * 0.28, segR * 0.42, 0, Math.PI * 2);
-      pctx.fillStyle = 'rgba(255,255,255,0.28)';
+      pctx.ellipse(segR * 0.14, 0, segR * 0.54, segR * 0.3, 0, 0, Math.PI * 2);
+      pctx.fillStyle = pal.ridge;
       pctx.fill();
+      pctx.restore();
     }
 
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
@@ -837,7 +851,14 @@
         ctx.translate(-camX, -camY);
 
         for (const f of currState.foods) R.drawSweet(ctx, f, now);
+        if (currState.chests) {
+          for (const ch of currState.chests) R.drawChest(ctx, ch, now);
+        }
+        if (currState.goldenCake) R.drawGoldenCake(ctx, currState.goldenCake, now);
         for (const p of currState.powerups) R.drawPowerup(ctx, p, now);
+        if (currState.creatures) {
+          for (const c of currState.creatures) R.drawCreature(ctx, c, now);
+        }
 
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;

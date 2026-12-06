@@ -17,7 +17,7 @@ const TARGET_CHEST_COUNT = 5;
 const MIN_TOTAL_WORMS = 16;
 
 const SKIN_IDS = [
-  'rainbow', 'dragon', 'cyber', 'latvia', 'bumblebee',
+  'cobra', 'rainbow', 'dragon', 'cyber', 'latvia', 'bumblebee',
   'magma', 'galaxy', 'watermelon', 'candycane', 'berry',
   'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
 ];

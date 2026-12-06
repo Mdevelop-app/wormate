@@ -1,15 +1,38 @@
-// Pro 3D & 2D Character Worm Skins with material traits & unique 3D accessories
+// Realistic Scaled Snake Skins (Little Big Snake 2.5D painterly palettes + 3D traits)
 window.WORM_SKINS = [
   {
+    id: 'cobra',
+    label: '🐍 Smaragda Kobra',
+    accessory: 'none',
+    roughness: 0.2,
+    metalness: 0.15,
+    scalePalette(i) {
+      // Exact emerald green flanks + bright lime-yellow glossy dorsal scales from Little Big Snake!
+      const band = Math.sin(i * 0.55) > 0;
+      return {
+        edge: '#113b18',
+        mid: band ? '#2b8a32' : '#1f6f28',
+        ridge: band ? '#d4f552' : '#9be038'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#2b8a32' : '#7ac936'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
     id: 'rainbow',
-    label: '🦄 Vienradzis',
+    label: '🦄 Varavīksne',
     accessory: 'unicorn',
     roughness: 0.16,
     metalness: 0.18,
-    colorAt(i) {
-      const hue = (i * 18) % 360;
-      return `hsl(${hue}, 92%, 58%)`;
+    scalePalette(i) {
+      const h = (i * 16) % 360;
+      return {
+        edge: `hsl(${h}, 75%, 24%)`,
+        mid: `hsl(${h}, 88%, 48%)`,
+        ridge: `hsl(${(h + 18) % 360}, 96%, 72%)`
+      };
     },
+    colorAt(i) { return `hsl(${(i * 18) % 360}, 92%, 58%)`; },
     emissiveAt() { return '#000000'; }
   },
   {
@@ -18,10 +41,15 @@ window.WORM_SKINS = [
     accessory: 'dragon',
     roughness: 0.24,
     metalness: 0.42,
-    colorAt(i) {
-      if (i % 5 === 0) return '#ffbe0b';
-      return i % 2 === 0 ? '#1b9c5a' : '#127342';
+    scalePalette(i) {
+      const gold = i % 5 === 0;
+      return {
+        edge: '#0a2e1c',
+        mid: gold ? '#d99600' : '#157a47',
+        ridge: gold ? '#fff08a' : '#4ce08a'
+      };
     },
+    colorAt(i) { return i % 5 === 0 ? '#ffbe0b' : '#1b9c5a'; },
     emissiveAt(i) { return i % 5 === 0 ? '#3a2400' : '#000000'; }
   },
   {
@@ -30,9 +58,15 @@ window.WORM_SKINS = [
     accessory: 'cyber',
     roughness: 0.14,
     metalness: 0.65,
-    colorAt(i) {
-      return i % 4 === 0 ? '#00f5d4' : '#1f2636';
+    scalePalette(i) {
+      const glow = i % 4 === 0;
+      return {
+        edge: '#0a0e1a',
+        mid: glow ? '#00a8b5' : '#1d273b',
+        ridge: glow ? '#66fff0' : '#4b6587'
+      };
     },
+    colorAt(i) { return i % 4 === 0 ? '#00f5d4' : '#1f2636'; },
     emissiveAt(i) { return i % 4 === 0 ? '#00b4d8' : '#040812'; }
   },
   {
@@ -41,10 +75,15 @@ window.WORM_SKINS = [
     accessory: 'latvia',
     roughness: 0.2,
     metalness: 0.22,
-    colorAt(i) {
-      const m = i % 5;
-      return m === 2 ? '#ffffff' : '#9e1b32';
+    scalePalette(i) {
+      const white = i % 5 === 2;
+      return {
+        edge: white ? '#8a8a8a' : '#4a0915',
+        mid: white ? '#e8e8e8' : '#9e1b32',
+        ridge: white ? '#ffffff' : '#d63a56'
+      };
     },
+    colorAt(i) { return i % 5 === 2 ? '#ffffff' : '#9e1b32'; },
     emissiveAt() { return '#000000'; }
   },
   {
@@ -53,9 +92,15 @@ window.WORM_SKINS = [
     accessory: 'bee',
     roughness: 0.22,
     metalness: 0.12,
-    colorAt(i) {
-      return Math.floor(i / 2) % 2 === 0 ? '#ffd000' : '#242636';
+    scalePalette(i) {
+      const y = Math.floor(i / 2) % 2 === 0;
+      return {
+        edge: y ? '#7a5900' : '#0d0e14',
+        mid: y ? '#f5c400' : '#242736',
+        ridge: y ? '#fff08a' : '#4f5570'
+      };
     },
+    colorAt(i) { return Math.floor(i / 2) % 2 === 0 ? '#ffd000' : '#242636'; },
     emissiveAt() { return '#000000'; }
   },
   {
@@ -64,9 +109,15 @@ window.WORM_SKINS = [
     accessory: 'magma',
     roughness: 0.38,
     metalness: 0.25,
-    colorAt(i) {
-      return i % 3 === 0 ? '#ff5400' : '#261c1a';
+    scalePalette(i) {
+      const lava = i % 3 === 0;
+      return {
+        edge: '#1a0c0a',
+        mid: lava ? '#e03e00' : '#30201d',
+        ridge: lava ? '#ffbe0b' : '#ff6b2b'
+      };
     },
+    colorAt(i) { return i % 3 === 0 ? '#ff5400' : '#261c1a'; },
     emissiveAt(i) { return i % 3 === 0 ? '#ff3c00' : '#180500'; }
   },
   {
@@ -75,10 +126,15 @@ window.WORM_SKINS = [
     accessory: 'galaxy',
     roughness: 0.16,
     metalness: 0.48,
-    colorAt(i) {
-      const palette = ['#3a0ca3', '#4361ee', '#4cc9f0', '#7209b7'];
-      return palette[Math.floor(i / 2) % palette.length];
+    scalePalette(i) {
+      const c = i % 3 === 0;
+      return {
+        edge: '#16053d',
+        mid: c ? '#4361ee' : '#5e17ab',
+        ridge: c ? '#72efdd' : '#d67bff'
+      };
     },
+    colorAt(i) { return ['#3a0ca3', '#4361ee', '#4cc9f0', '#7209b7'][Math.floor(i / 2) % 4]; },
     emissiveAt(i) { return i % 4 === 0 ? '#2b1066' : '#0b0524'; }
   },
   {
@@ -87,11 +143,15 @@ window.WORM_SKINS = [
     accessory: 'watermelon',
     roughness: 0.22,
     metalness: 0.08,
-    colorAt(i) {
-      if (i % 6 === 0) return '#2d9c4b';
-      if (i % 6 === 1) return '#a7e87b';
-      return '#ff4b6e';
+    scalePalette(i) {
+      const rind = i % 5 === 0;
+      return {
+        edge: rind ? '#144d24' : '#7d162c',
+        mid: rind ? '#2d9c4b' : '#e6395c',
+        ridge: rind ? '#a7e87b' : '#ff8aa3'
+      };
     },
+    colorAt(i) { return i % 6 === 0 ? '#2d9c4b' : '#ff4b6e'; },
     emissiveAt() { return '#000000'; }
   },
   {
@@ -100,9 +160,15 @@ window.WORM_SKINS = [
     accessory: 'candycane',
     roughness: 0.12,
     metalness: 0.15,
-    colorAt(i) {
-      return i % 4 < 2 ? '#ff2a55' : '#ffffff';
+    scalePalette(i) {
+      const r = i % 4 < 2;
+      return {
+        edge: r ? '#7a0b22' : '#8a95a5',
+        mid: r ? '#e62249' : '#e8eef5',
+        ridge: r ? '#ff7d97' : '#ffffff'
+      };
     },
+    colorAt(i) { return i % 4 < 2 ? '#ff2a55' : '#ffffff'; },
     emissiveAt() { return '#000000'; }
   },
   {
@@ -111,13 +177,18 @@ window.WORM_SKINS = [
     accessory: 'berry',
     roughness: 0.2,
     metalness: 0.12,
-    colorAt(i) {
-      const palette = ['#ff4d8d', '#c77dff', '#9d4edd', '#ff758f'];
-      return palette[Math.floor(i / 2) % palette.length];
+    scalePalette(i) {
+      const p = i % 2 === 0;
+      return {
+        edge: '#4d1345',
+        mid: p ? '#d9387b' : '#8c35c9',
+        ridge: p ? '#ff99c8' : '#e0aaff'
+      };
     },
+    colorAt(i) { return ['#ff4d8d', '#c77dff', '#9d4edd', '#ff758f'][Math.floor(i / 2) % 4]; },
     emissiveAt() { return '#000000'; }
   },
-  // Legendary Shop Skins (unlocked with coins!)
+  // Legendary Shop Skins
   {
     id: 'gold_emperor',
     label: '👑 Zelta Imperators',
@@ -125,9 +196,10 @@ window.WORM_SKINS = [
     price: 150,
     roughness: 0.14,
     metalness: 0.85,
-    colorAt(i) {
-      return i % 3 === 0 ? '#fff0a6' : '#ffbe0b';
+    scalePalette(i) {
+      return { edge: '#694400', mid: i % 2 === 0 ? '#e6a800' : '#cc8f00', ridge: '#fff5a6' };
     },
+    colorAt(i) { return i % 3 === 0 ? '#fff0a6' : '#ffbe0b'; },
     emissiveAt(i) { return i % 3 === 0 ? '#4d3600' : '#261800'; }
   },
   {
@@ -137,9 +209,10 @@ window.WORM_SKINS = [
     price: 250,
     roughness: 0.08,
     metalness: 0.72,
-    colorAt(i) {
-      return i % 2 === 0 ? '#90e0ef' : '#00b4d8';
+    scalePalette(i) {
+      return { edge: '#05445e', mid: i % 2 === 0 ? '#00b4d8' : '#0096c7', ridge: '#e0fbfc' };
     },
+    colorAt(i) { return i % 2 === 0 ? '#90e0ef' : '#00b4d8'; },
     emissiveAt(i) { return i % 2 === 0 ? '#004e64' : '#002a3d'; }
   },
   {
@@ -149,9 +222,11 @@ window.WORM_SKINS = [
     price: 350,
     roughness: 0.14,
     metalness: 0.62,
-    colorAt(i) {
-      return i % 3 === 0 ? '#ffee32' : '#0077b6';
+    scalePalette(i) {
+      const z = i % 3 === 0;
+      return { edge: '#031d44', mid: z ? '#e6c200' : '#005f99', ridge: z ? '#ffff99' : '#66d9ff' };
     },
+    colorAt(i) { return i % 3 === 0 ? '#ffee32' : '#0077b6'; },
     emissiveAt(i) { return i % 3 === 0 ? '#9e8800' : '#001d3d'; }
   },
   {
@@ -161,10 +236,11 @@ window.WORM_SKINS = [
     price: 500,
     roughness: 0.12,
     metalness: 0.78,
-    colorAt(i) {
-      const palette = ['#ff006e', '#8338ec', '#00f5d4', '#3a0ca3'];
-      return palette[i % palette.length];
+    scalePalette(i) {
+      const c = i % 2 === 0;
+      return { edge: '#1a002b', mid: c ? '#b5179e' : '#4361ee', ridge: c ? '#ff70a6' : '#72efdd' };
     },
+    colorAt(i) { return ['#ff006e', '#8338ec', '#00f5d4', '#3a0ca3'][i % 4]; },
     emissiveAt(i) { return i % 2 === 0 ? '#4a0033' : '#003545'; }
   }
 ];

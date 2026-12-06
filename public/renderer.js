@@ -1,4 +1,4 @@
-// High-polish Canvas 2D renderer for Wormate.io clone
+// Realistic Painterly 2.5D Renderer (Little Big Snake art style, 60-120 FPS)
 window.GameRenderer = (() => {
   const EFFECT_META = {
     magnet: { label: '🧲 Magnēts', color: '#ff4d6d', max: 14 },
@@ -10,48 +10,12 @@ window.GameRenderer = (() => {
     shield: { label: '🛡️ Vairogs', color: '#06d6a0', max: 14 }
   };
 
-  // Pre-rendered hexagonal honeycomb pattern for buttery 60+ FPS background
-  let hexPatternCanvas = null;
+  let currentTheme = localStorage.getItem('wormate_theme') || 'meadow';
+  const terrainPatterns = new Map();
+  const glowSpriteCache = new Map();
 
-  function getHexPattern(ctx) {
-    if (!hexPatternCanvas) {
-      const r = 46;
-      const w = r * 3;
-      const h = Math.sqrt(3) * r;
-      const c = document.createElement('canvas');
-      c.width = Math.ceil(w);
-      c.height = Math.ceil(h);
-      const p = c.getContext('2d');
-
-      p.fillStyle = '#edf6e0';
-      p.fillRect(0, 0, c.width, c.height);
-
-      const drawHex = (cx, cy, fill) => {
-        p.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const a = (Math.PI / 3) * i;
-          const x = cx + Math.cos(a) * (r - 2);
-          const y = cy + Math.sin(a) * (r - 2);
-          if (i === 0) p.moveTo(x, y);
-          else p.lineTo(x, y);
-        }
-        p.closePath();
-        p.fillStyle = fill;
-        p.fill();
-        p.lineWidth = 2;
-        p.strokeStyle = 'rgba(135, 178, 106, 0.22)';
-        p.stroke();
-      };
-
-      drawHex(0, 0, '#e8f3d8');
-      drawHex(w, 0, '#e8f3d8');
-      drawHex(0, h, '#e8f3d8');
-      drawHex(w, h, '#e8f3d8');
-      drawHex(w / 2, h / 2, '#f2f9e8');
-
-      hexPatternCanvas = c;
-    }
-    return ctx.createPattern(hexPatternCanvas, 'repeat');
+  function setTheme(themeId) {
+    currentTheme = themeId || 'meadow';
   }
 
   function lerp(a, b, t) {
@@ -65,8 +29,227 @@ window.GameRenderer = (() => {
     return a + diff * t;
   }
 
+  // Deterministic pseudo-random for organic cracks & grass tufts inside hex tiles
+  function seededRand(seed) {
+    let s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+  }
+
+  // Pre-rendered painterly cracked earth / stone / ice hexagonal terrain tile
+  function getTerrainPattern(ctx, themeId) {
+    if (terrainPatterns.has(themeId)) return terrainPatterns.get(themeId);
+
+    const r = 108;
+    const w = r * 3;
+    const h = Math.sqrt(3) * r;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w);
+    c.height = Math.ceil(h);
+    const p = c.getContext('2d');
+
+    // Theme palettes (default 'meadow' is the iconic warm cracked earth from Little Big Snake!)
+    const cfg = themeId === 'neon'
+      ? {
+          base: '#13172e',
+          center: '#20264a',
+          edge: '#0e1124',
+          groove: '#070914',
+          bevel: 'rgba(0, 245, 212, 0.16)',
+          crack: 'rgba(0, 245, 212, 0.24)',
+          crackRim: 'rgba(131, 56, 236, 0.15)',
+          grassA: '#00c4a7',
+          grassB: '#4cc9f0'
+        }
+      : themeId === 'ice'
+      ? {
+          base: '#2b4f6e',
+          center: '#44769c',
+          edge: '#203d57',
+          groove: '#13273b',
+          bevel: 'rgba(200, 240, 255, 0.28)',
+          crack: 'rgba(15, 35, 58, 0.5)',
+          crackRim: 'rgba(220, 248, 255, 0.35)',
+          grassA: '#90e0ef',
+          grassB: '#caf0f8'
+        }
+      : {
+          base: '#543924',
+          center: '#6b4a30',
+          edge: '#3f2918',
+          groove: '#26170c',
+          bevel: 'rgba(168, 124, 82, 0.24)',
+          crack: 'rgba(30, 16, 7, 0.62)',
+          crackRim: 'rgba(138, 98, 64, 0.28)',
+          grassA: '#5f6932',
+          grassB: '#899149'
+        };
+
+    p.fillStyle = cfg.base;
+    p.fillRect(0, 0, c.width, c.height);
+
+    const rng = seededRand(themeId === 'neon' ? 77 : themeId === 'ice' ? 42 : 19);
+
+    const drawHex = (cx, cy) => {
+      // Soft radial earthy shading inside hex
+      p.save();
+      p.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const x = cx + Math.cos(a) * (r - 1.5);
+        const y = cy + Math.sin(a) * (r - 1.5);
+        if (i === 0) p.moveTo(x, y);
+        else p.lineTo(x, y);
+      }
+      p.closePath();
+
+      const grad = p.createRadialGradient(cx - r * 0.18, cy - r * 0.18, r * 0.08, cx, cy, r * 1.05);
+      grad.addColorStop(0, cfg.center);
+      grad.addColorStop(0.75, cfg.base);
+      grad.addColorStop(1, cfg.edge);
+      p.fillStyle = grad;
+      p.fill();
+
+      // Subtle inner bevel highlight
+      p.strokeStyle = cfg.bevel;
+      p.lineWidth = 3;
+      p.stroke();
+
+      // Clip interior for organic stone cracks & subtle grain
+      p.clip();
+
+      // Subtle painterly rock patches
+      for (let k = 0; k < 5; k++) {
+        const px = cx + (rng() - 0.5) * r * 1.4;
+        const py = cy + (rng() - 0.5) * r * 1.2;
+        const pr = 12 + rng() * 24;
+        p.beginPath();
+        p.arc(px, py, pr, 0, Math.PI * 2);
+        p.fillStyle = rng() > 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,230,190,0.04)';
+        p.fill();
+      }
+
+      // Organic branching cracks
+      const crackCount = 4;
+      for (let k = 0; k < crackCount; k++) {
+        let x = cx + (rng() - 0.5) * r * 1.1;
+        let y = cy + (rng() - 0.5) * r * 1.0;
+        let angle = rng() * Math.PI * 2;
+        const steps = 4 + Math.floor(rng() * 4);
+
+        const pts = [{ x, y }];
+        for (let s = 0; s < steps; s++) {
+          angle += (rng() - 0.5) * 1.15;
+          const len = 10 + rng() * 16;
+          x += Math.cos(angle) * len;
+          y += Math.sin(angle) * len;
+          pts.push({ x, y });
+        }
+
+        // Light bevel beside crack
+        p.beginPath();
+        p.moveTo(pts[0].x + 1.2, pts[0].y + 1.2);
+        for (let s = 1; s < pts.length; s++) p.lineTo(pts[s].x + 1.2, pts[s].y + 1.2);
+        p.strokeStyle = cfg.crackRim;
+        p.lineWidth = 1.6;
+        p.stroke();
+
+        // Dark recessed crack
+        p.beginPath();
+        p.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length; s++) p.lineTo(pts[s].x, pts[s].y);
+        p.strokeStyle = cfg.crack;
+        p.lineWidth = 2.0;
+        p.lineCap = 'round';
+        p.lineJoin = 'round';
+        p.stroke();
+      }
+
+      // Small grass/moss tuft inside hex
+      const gx = cx + (rng() - 0.5) * r * 0.8;
+      const gy = cy + (rng() - 0.5) * r * 0.7;
+      drawGrassTuft(p, gx, gy, cfg.grassA, cfg.grassB);
+
+      p.restore();
+
+      // Deep recessed hex border groove
+      p.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) p.moveTo(x, y);
+        else p.lineTo(x, y);
+      }
+      p.closePath();
+      p.strokeStyle = cfg.groove;
+      p.lineWidth = 3.2;
+      p.stroke();
+    };
+
+    const drawGrassTuft = (gctx, x, y, colA, colB) => {
+      gctx.save();
+      gctx.translate(x, y);
+      // Soft dark shadow under tuft
+      gctx.beginPath();
+      gctx.ellipse(2, 4, 14, 7, 0.2, 0, Math.PI * 2);
+      gctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      gctx.fill();
+
+      const blades = [-0.7, -0.35, 0, 0.35, 0.72];
+      for (let i = 0; i < blades.length; i++) {
+        const a = blades[i];
+        const len = 8 + (i % 2) * 5;
+        gctx.beginPath();
+        gctx.moveTo(0, 2);
+        gctx.quadraticCurveTo(Math.sin(a) * len * 0.6, -len * 0.5, Math.sin(a) * len, -len);
+        gctx.strokeStyle = i % 2 === 0 ? colA : colB;
+        gctx.lineWidth = 2.4;
+        gctx.lineCap = 'round';
+        gctx.stroke();
+      }
+      gctx.restore();
+    };
+
+    drawHex(0, 0);
+    drawHex(w, 0);
+    drawHex(0, h);
+    drawHex(w, h);
+    drawHex(w / 2, h / 2);
+
+    const pat = ctx.createPattern(c, 'repeat');
+    terrainPatterns.set(themeId, pat);
+    return pat;
+  }
+
+  // Pre-baked glowing radial orb sprite (blazing fast 120 FPS additive nectar bloom!)
+  function getGlowSprite(color) {
+    if (glowSpriteCache.has(color)) return glowSpriteCache.get(color);
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext('2d');
+    const mid = size / 2;
+
+    const g = gctx.createRadialGradient(mid, mid, 2, mid, mid, mid);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.24, '#fff8d6');
+    g.addColorStop(0.45, color);
+    g.addColorStop(0.75, color + '44');
+    g.addColorStop(1, color + '00');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, size, size);
+
+    glowSpriteCache.set(color, c);
+    return c;
+  }
+
   function drawBackground(ctx, width, height, camX, camY, zoom, worldRadius, now) {
-    ctx.fillStyle = '#e7f2d6';
+    ctx.fillStyle = currentTheme === 'neon' ? '#090c1a' : currentTheme === 'ice' ? '#172d42' : '#2d1c10';
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
@@ -74,427 +257,424 @@ window.GameRenderer = (() => {
     ctx.scale(zoom, zoom);
     ctx.translate(-camX, -camY);
 
-    const halfW = (width / 2) / zoom + 120;
-    const halfH = (height / 2) / zoom + 120;
+    const halfW = (width / 2) / zoom + 160;
+    const halfH = (height / 2) / zoom + 160;
 
-    // Tiled hex meadow
-    const pattern = getHexPattern(ctx);
-    ctx.fillStyle = pattern;
+    // Rich painterly hex earth terrain
+    ctx.fillStyle = getTerrainPattern(ctx, currentTheme);
     ctx.fillRect(camX - halfW, camY - halfH, halfW * 2, halfH * 2);
 
-    // Subtle center arena emblem
-    if (Math.hypot(camX, camY) < halfW + 300) {
-      ctx.beginPath();
-      ctx.arc(0, 0, 140, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(120, 170, 95, 0.16)';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, 95, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(120, 170, 95, 0.12)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
-
-    // Outside arena soft red danger zone
+    // Subtle dark outside-arena danger zone
     ctx.save();
     ctx.beginPath();
     ctx.rect(camX - halfW - 200, camY - halfH - 200, (halfW + 200) * 2, (halfH + 200) * 2);
     ctx.arc(0, 0, worldRadius, 0, Math.PI * 2, true);
-    ctx.fillStyle = 'rgba(255, 70, 95, 0.18)';
+    ctx.fillStyle = 'rgba(180, 15, 35, 0.34)';
     ctx.fill();
     ctx.restore();
 
-    // Glowing arena wall border
+    // Glowing arena boundary wall
     ctx.beginPath();
-    ctx.arc(0, 0, worldRadius + 4, 0, Math.PI * 2);
-    ctx.lineWidth = 22;
-    ctx.strokeStyle = 'rgba(255, 77, 109, 0.25)';
+    ctx.arc(0, 0, worldRadius + 6, 0, Math.PI * 2);
+    ctx.lineWidth = 26;
+    ctx.strokeStyle = 'rgba(255, 65, 95, 0.28)';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(0, 0, worldRadius, 0, Math.PI * 2);
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = '#ff4d6d';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ff3b5c';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(0, 0, worldRadius, 0, Math.PI * 2);
-    ctx.lineWidth = 14;
-    ctx.setLineDash([28, 28]);
-    ctx.lineDashOffset = -(now * 0.03) % 56;
-    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([24, 24]);
+    ctx.lineDashOffset = -(now * 0.04) % 48;
+    ctx.strokeStyle = '#ffd6e0';
     ctx.stroke();
     ctx.setLineDash([]);
 
     ctx.restore();
 
-    // Subtle red edge warning vignette when player is very close to the boundary
+    // Soft cinematic atmospheric vignette around screen edges
+    const vig = ctx.createRadialGradient(
+      width / 2, height / 2, Math.min(width, height) * 0.34,
+      width / 2, height / 2, Math.max(width, height) * 0.78
+    );
     const distFromEdge = worldRadius - Math.hypot(camX, camY);
     if (distFromEdge < 340) {
-      const intensity = Math.max(0, Math.min(0.32, (1 - distFromEdge / 340) * 0.32));
-      const grad = ctx.createRadialGradient(
-        width / 2, height / 2, Math.min(width, height) * 0.3,
-        width / 2, height / 2, Math.max(width, height) * 0.72
-      );
-      grad.addColorStop(0, 'rgba(255, 45, 85, 0)');
-      grad.addColorStop(1, `rgba(255, 45, 85, ${intensity.toFixed(3)})`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
+      const warn = Math.max(0, Math.min(0.42, (1 - distFromEdge / 340) * 0.42));
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(220, 20, 50, ${warn.toFixed(3)})`);
+    } else {
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(12, 8, 5, 0.36)');
     }
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
   }
 
+  // Glowing Nectar Light Orbs (just like Little Big Snake!)
   function drawSweet(ctx, f, now) {
-    const [id, x, y, type, radius, color, isLoot] = f;
-    const bob = Math.sin(now * 0.0042 + (id % 31)) * 1.8;
+    const [id, x, y, , radius, color, isLoot] = f;
+    const pulse = 1 + Math.sin(now * 0.0055 + (id % 29)) * 0.12;
+    const glowCol = isLoot ? '#ffe066' : (id % 3 === 0 ? '#ffe57f' : id % 3 === 1 ? '#72efdd' : color);
+    const sprite = getGlowSprite(glowCol);
+    const drawR = (radius * (isLoot ? 3.2 : 2.55)) * pulse;
 
-    ctx.save();
-    ctx.translate(x, y + bob);
+    ctx.drawImage(sprite, x - drawR, y - drawR, drawR * 2, drawR * 2);
+  }
 
-    // Golden shimmer aura for death loot
-    if (isLoot) {
-      const pulse = 1 + Math.sin(now * 0.0085 + id) * 0.18;
-      const g = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius * 1.8 * pulse);
-      g.addColorStop(0, 'rgba(255, 224, 90, 0.55)');
-      g.addColorStop(1, 'rgba(255, 224, 90, 0)');
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 1.8 * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = g;
-      ctx.fill();
-    }
+  // Living Firefly Ladybugs (Juja) & Scurrying Purple Mice from the screenshot!
+  function drawCreature(ctx, c, now) {
+    const [id, x, y, angle, kind] = c;
 
-    // Soft ground shadow
-    ctx.beginPath();
-    ctx.ellipse(1.5, radius * 0.78, radius * 0.85, radius * 0.34, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(25, 45, 20, 0.13)';
-    ctx.fill();
+    if (kind === 'dragonfly') {
+      // Glowing Firefly Ladybug (Juja) hovering above ground with soft shadow underneath!
+      const bob = Math.sin(now * 0.008 + id) * 4;
+      ctx.save();
+      ctx.translate(x, y);
 
-    if (type === 'jelly') {
+      // Soft ground shadow directly below (gives true 2.5D floating height!)
       ctx.beginPath();
-      ctx.ellipse(0, 0, radius * 1.18, radius * 0.84, 0.28, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(-radius * 0.28, -radius * 0.26, radius * 0.42, radius * 0.22, 0.28, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.62)';
-      ctx.fill();
-    } else if (type === 'candy') {
-      // Wrapper ends
-      ctx.fillStyle = color;
-      for (const dir of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(dir * radius * 0.65, 0);
-        ctx.lineTo(dir * radius * 1.55, -radius * 0.58);
-        ctx.lineTo(dir * radius * 1.42, 0);
-        ctx.lineTo(dir * radius * 1.55, radius * 0.58);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Glossy center
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.88, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.stroke();
-      // Swirl stripe
-      ctx.strokeStyle = 'rgba(255,255,255,0.82)';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.48, 0.2, Math.PI * 1.25);
-      ctx.stroke();
-    } else if (type === 'cookie') {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#dfa35b';
-      ctx.fill();
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = '#ad712f';
-      ctx.stroke();
-      ctx.fillStyle = '#4e2b14';
-      const chips = [[-4.2, -3.2], [4.2, -2.5], [0, 4.2], [-3.6, 3.8], [4.4, 3.6], [0.5, -5]];
-      for (const [cx, cy] of chips) {
-        ctx.beginPath();
-        ctx.arc(cx * (radius / 11), cy * (radius / 11), 2.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (type === 'lollipop') {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, radius * 0.5);
-      ctx.lineTo(0, radius * 1.65);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 1.65);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.24, Math.PI * 0.4, Math.PI * 1.8);
-      ctx.stroke();
-    } else if (type === 'cupcake') {
-      // Wrapper cup
-      ctx.fillStyle = '#ffc300';
-      ctx.beginPath();
-      ctx.moveTo(-radius * 0.74, 1);
-      ctx.lineTo(radius * 0.74, 1);
-      ctx.lineTo(radius * 0.52, radius * 0.92);
-      ctx.lineTo(-radius * 0.52, radius * 0.92);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#d49a00';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // Frosting puffs
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(0, -2.5, radius * 0.76, Math.PI, 0);
-      ctx.arc(-radius * 0.34, 0, radius * 0.44, 0, Math.PI * 2);
-      ctx.arc(radius * 0.34, 0, radius * 0.44, 0, Math.PI * 2);
+      ctx.ellipse(2, 24, 18, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
       ctx.fill();
 
-      // Glossy cherry
+      ctx.translate(0, bob);
+      ctx.rotate(angle - Math.PI / 2);
+
+      // Glowing golden-yellow firefly abdomen + bloom halo
+      const glow = getGlowSprite('#ffdf4d');
+      ctx.drawImage(glow, -34, -22, 68, 68);
+
       ctx.beginPath();
-      ctx.arc(0, -radius * 0.74, 3.8, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff1744';
+      ctx.ellipse(0, 6, 13, 15, 0, 0, Math.PI * 2);
+      const abGrad = ctx.createRadialGradient(-3, 2, 2, 0, 6, 16);
+      abGrad.addColorStop(0, '#fffce0');
+      abGrad.addColorStop(0.55, '#ffd43b');
+      abGrad.addColorStop(1, '#e67700');
+      ctx.fillStyle = abGrad;
       ctx.fill();
-      ctx.beginPath();
-      ctx.arc(-1.2, -radius * 0.74 - 1.2, 1.3, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-    } else if (type === 'donut') {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#ebb46a';
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = '#c48638';
+      ctx.strokeStyle = 'rgba(90, 40, 0, 0.45)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.34, 0, Math.PI * 2);
-      ctx.fillStyle = '#edf6e0';
-      ctx.fill();
-      ctx.strokeStyle = '#c48638';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      const spr = [
-        [-6, -5, '#fff', 0.4], [5, -6, '#ffbe0b', -0.5], [7, 3, '#06d6a0', 0.8],
-        [-6, 5, '#3a86ff', -0.3], [0, -8, '#ff006e', 0.1], [1, 8, '#ffffff', -0.6]
-      ];
-      for (const [sx, sy, sc, rot] of spr) {
+      // Rapidly fluttering spread red-and-black spotted ladybug wings
+      const wingFlap = Math.sin(now * 0.045 + id) * 0.24;
+      for (const side of [-1, 1]) {
         ctx.save();
-        ctx.translate(sx * (radius / 15), sy * (radius / 15));
-        ctx.rotate(rot);
-        ctx.fillStyle = sc;
-        ctx.fillRect(-2, -1, 4, 2);
+        ctx.translate(side * 4, -4);
+        ctx.rotate(side * (0.68 + wingFlap));
+
+        // Translucent white underwing blur
+        ctx.beginPath();
+        ctx.ellipse(side * 12, 8, 12, 6, side * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 240, 0.35)';
+        ctx.fill();
+
+        // Red ladybug wing shell
+        ctx.beginPath();
+        ctx.ellipse(side * 14, 0, 16, 9, side * 0.2, 0, Math.PI * 2);
+        const wGrad = ctx.createLinearGradient(0, -8, side * 26, 8);
+        wGrad.addColorStop(0, '#ff5938');
+        wGrad.addColorStop(1, '#b81d13');
+        ctx.fillStyle = wGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#4a0804';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Black spots on wing
+        ctx.fillStyle = '#1a1110';
+        for (const [sx, sy, sr] of [[9, -2, 2.3], [16, 2, 2.5], [22, -2, 1.9]]) {
+          ctx.beginPath();
+          ctx.arc(side * sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
-    } else if (type === 'cake') {
-      // Sponge base
-      ctx.fillStyle = '#fff1cc';
+
+      // Cute blue-grey ladybug head
       ctx.beginPath();
-      ctx.moveTo(-radius * 0.92, radius * 0.68);
-      ctx.lineTo(radius * 0.96, radius * 0.68);
-      ctx.lineTo(radius * 0.96, -radius * 0.34);
-      ctx.lineTo(-radius * 0.92, -radius * 0.08);
-      ctx.closePath();
+      ctx.arc(0, -10, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#5c94c2';
       ctx.fill();
-      ctx.strokeStyle = '#d4aa6a';
+      ctx.strokeStyle = '#1f3b54';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Antennae
+      ctx.strokeStyle = '#2c4d69';
+      ctx.lineWidth = 1.6;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 3, -17);
+        ctx.quadraticCurveTo(side * 8, -24, side * 12, -22);
+        ctx.stroke();
+      }
+
+      // Big expressive cartoon eyes
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(side * 3.6, -11.5, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(side * 3.6, -12.5, 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = '#11151c';
+        ctx.fill();
+      }
+
+      ctx.restore();
+    } else {
+      // Cute scurrying purple mouse from the screenshot!
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Ground shadow
+      ctx.beginPath();
+      ctx.ellipse(2, 5, 13, 8, angle, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.fill();
+
+      ctx.rotate(angle);
+
+      // Wriggling curly tail
+      const tailWag = Math.sin(now * 0.02 + id) * 4;
+      ctx.beginPath();
+      ctx.moveTo(-11, 0);
+      ctx.quadraticCurveTo(-18, tailWag, -23, -tailWag * 0.6);
+      ctx.strokeStyle = '#4f3a6b';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Plump purple-blue mouse body
+      const bGrad = ctx.createRadialGradient(2, -3, 2, 0, 0, 14);
+      bGrad.addColorStop(0, '#9c8ce0');
+      bGrad.addColorStop(0.65, '#6454a3');
+      bGrad.addColorStop(1, '#362a66');
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.5, 8.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = bGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#241a47';
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Strawberry jam layer
-      ctx.fillStyle = '#ff4d6d';
-      ctx.fillRect(-radius * 0.88, radius * 0.14, radius * 1.8, 3.6);
+      // Round ears with pink insides
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(3, side * 7.2, 4.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#5e4e99';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(3.5, side * 7.2, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff8fab';
+        ctx.fill();
+      }
 
-      // Creamy frosting top
-      ctx.fillStyle = color;
+      // Cute eyes & pink nose
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(7.5, side * 2.8, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#111118';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(8.1, side * 2.4, 0.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.moveTo(-radius * 0.96, -radius * 0.08);
-      ctx.lineTo(radius * 1.0, -radius * 0.34);
-      ctx.lineTo(radius * 0.28, -radius * 0.94);
-      ctx.closePath();
+      ctx.arc(12.2, 0, 2.0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff70a6';
       ctx.fill();
 
-      // Cherry on top
-      ctx.beginPath();
-      ctx.arc(radius * 0.14, -radius * 0.88, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#e61938';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(radius * 0.14 - 1.3, -radius * 0.88 - 1.3, 1.4, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
+      ctx.restore();
     }
-
-    ctx.restore();
   }
 
+  // Glossy 2.5D Mystery / Power-Up Orb (matching the green '?' bubble in the screenshot!)
   function drawPowerup(ctx, p, now) {
     const [id, x, y, type] = p;
     const meta = EFFECT_META[type] || EFFECT_META.magnet;
-    const pulse = 1 + Math.sin(now * 0.006 + id) * 0.12;
-    const bob = Math.sin(now * 0.004 + id) * 4.5;
+    const bob = Math.sin(now * 0.0045 + id) * 3.5;
 
     ctx.save();
-    ctx.translate(x, y + bob);
+    ctx.translate(x, y);
 
-    // Rotating light rays behind potion
-    ctx.save();
-    ctx.rotate(now * 0.0012 + id);
-    ctx.fillStyle = meta.color + '24';
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-5, -34 * pulse);
-      ctx.lineTo(5, -34 * pulse);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Soft glowing halo
-    const glow = ctx.createRadialGradient(0, 2, 6, 0, 2, 32 * pulse);
-    glow.addColorStop(0, meta.color + '55');
-    glow.addColorStop(1, meta.color + '00');
+    // Soft dark ground shadow
     ctx.beginPath();
-    ctx.arc(0, 2, 32 * pulse, 0, Math.PI * 2);
-    ctx.fillStyle = glow;
+    ctx.ellipse(2, 22, 20, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.fill();
 
-    // Bottle neck
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.strokeStyle = meta.color;
-    ctx.lineWidth = 2.4;
-    ctx.fillRect(-6, -24, 12, 9);
-    ctx.strokeRect(-6, -24, 12, 9);
+    ctx.translate(0, bob);
 
-    // Cork stopper
-    ctx.fillStyle = '#c68b59';
+    // Outer ambient bloom
+    const glow = getGlowSprite(meta.color);
+    ctx.drawImage(glow, -40, -40, 80, 80);
+
+    // Glossy 3D-shaded translucent orb
+    const g = ctx.createRadialGradient(-7, -8, 3, 0, 0, 23);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.28, meta.color);
+    g.addColorStop(0.85, meta.color + 'cc');
+    g.addColorStop(1, '#09120d');
     ctx.beginPath();
-    ctx.roundRect(-5, -30, 10, 7, 2);
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.stroke();
+
+    // Glassy top-left reflection highlight
+    ctx.beginPath();
+    ctx.ellipse(-7, -9, 7, 4, -0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
     ctx.fill();
 
-    // Round glass flask body
-    ctx.beginPath();
-    ctx.arc(0, 2, 20, 0, Math.PI * 2);
+    // Crisp symbol inside
+    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '?' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
     ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = meta.color;
-    ctx.stroke();
-
-    // Colored liquid fill (bottom 65%)
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 2, 17, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = meta.color + '33';
-    ctx.fillRect(-20, -4, 40, 28);
-    ctx.restore();
-
-    // Glass highlight arc
-    ctx.beginPath();
-    ctx.arc(-6, -5, 6, Math.PI * 1.05, Math.PI * 1.55);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Crisp icon inside bottle
-    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '🔭' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
-    ctx.fillStyle = meta.color;
-    ctx.font = type === 'x2' ? '700 16px Fredoka, sans-serif' : '17px sans-serif';
+    ctx.font = (icon === 'x2' || icon === '?') ? '700 20px Fredoka, sans-serif' : '18px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(icon, 0, 3);
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(icon, 0, 1);
+    ctx.shadowBlur = 0;
 
     ctx.restore();
   }
 
+  // Glowing 2.5D Golden Treasure Chest
+  function drawChest(ctx, ch, now) {
+    const [id, x, y] = ch;
+    const pulse = 1 + Math.sin(now * 0.005 + id) * 0.08;
+    ctx.save();
+    ctx.translate(x, y);
+
+    const glow = getGlowSprite('#ffbe0b');
+    ctx.drawImage(glow, -48 * pulse, -48 * pulse, 96 * pulse, 96 * pulse);
+
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(2, 16, 22, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fill();
+
+    // Wooden chest box
+    ctx.fillStyle = '#7a4419';
+    ctx.strokeStyle = '#3b1e08';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-18, -12, 36, 24, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Golden bands & clasp
+    ctx.fillStyle = '#ffbe0b';
+    ctx.fillRect(-13, -12, 4, 24);
+    ctx.fillRect(9, -12, 4, 24);
+    ctx.fillRect(-18, -2, 36, 4);
+    ctx.beginPath();
+    ctx.roundRect(-4, -5, 8, 10, 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Giant Golden Cake / Royal Feast Boss
+  function drawGoldenCake(ctx, gc, now) {
+    const pulse = 1 + Math.sin(now * 0.006) * 0.1;
+    ctx.save();
+    ctx.translate(gc.x, gc.y);
+
+    const glow = getGlowSprite('#ffbe0b');
+    ctx.drawImage(glow, -95 * pulse, -95 * pulse, 190 * pulse, 190 * pulse);
+
+    ctx.beginPath();
+    ctx.ellipse(4, 26, 40, 20, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fill();
+
+    // Multi-tier golden cake
+    const grad = ctx.createRadialGradient(-10, -10, 4, 0, 0, 38);
+    grad.addColorStop(0, '#fff5a6');
+    grad.addColorStop(0.6, '#ffbe0b');
+    grad.addColorStop(1, '#a66300');
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.font = '700 18px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#6b3e00';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText('🎂 +150', 0, 1);
+    ctx.fillText('🎂 +150', 0, 1);
+    ctx.restore();
+  }
+
+  // Realistic forward-angled glossy reptilian snake eyes
   function drawWormEyes(targetCtx, hx, hy, angle, radius, boosting = false, blink = false) {
-    const eyeOffsetFwd = radius * 0.36;
-    const eyeOffsetSide = radius * 0.44;
-    const eyeR = radius * (boosting ? 0.38 : 0.34);
-    const pupilR = eyeR * 0.54;
+    const eyeFwd = radius * 0.42;
+    const eyeSide = radius * 0.42;
+    const eyeR = radius * (boosting ? 0.34 : 0.3);
 
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const perpX = -sin;
-    const perpY = cos;
-
-    // Cute rosy cheeks
-    for (const side of [-1, 1]) {
-      const cx = hx + cos * (radius * 0.05) + perpX * (radius * 0.64) * side;
-      const cy = hy + sin * (radius * 0.05) + perpY * (radius * 0.64) * side;
-      targetCtx.beginPath();
-      targetCtx.arc(cx, cy, radius * 0.18, 0, Math.PI * 2);
-      targetCtx.fillStyle = 'rgba(255, 105, 140, 0.34)';
-      targetCtx.fill();
-    }
+    targetCtx.save();
+    targetCtx.translate(hx, hy);
+    targetCtx.rotate(angle);
 
     for (const side of [-1, 1]) {
-      const ex = hx + cos * eyeOffsetFwd + perpX * eyeOffsetSide * side;
-      const ey = hy + sin * eyeOffsetFwd + perpY * eyeOffsetSide * side;
+      const ex = eyeFwd;
+      const ey = side * eyeSide;
 
       if (blink) {
         targetCtx.beginPath();
-        targetCtx.strokeStyle = '#1d2228';
-        targetCtx.lineWidth = Math.max(1.8, radius * 0.11);
-        targetCtx.lineCap = 'round';
-        targetCtx.moveTo(ex - perpX * eyeR * 0.6, ey - perpY * eyeR * 0.6);
-        targetCtx.lineTo(ex + perpX * eyeR * 0.6, ey + perpY * eyeR * 0.6);
+        targetCtx.strokeStyle = '#0e1a10';
+        targetCtx.lineWidth = Math.max(1.8, radius * 0.1);
+        targetCtx.moveTo(ex - eyeR * 0.5, ey);
+        targetCtx.lineTo(ex + eyeR * 0.5, ey);
         targetCtx.stroke();
         continue;
       }
 
-      // White sclera
+      // Dark eye socket shadow
       targetCtx.beginPath();
-      targetCtx.arc(ex, ey, eyeR, 0, Math.PI * 2);
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.fill();
-      targetCtx.lineWidth = 1.5;
-      targetCtx.strokeStyle = 'rgba(0,0,0,0.22)';
-      targetCtx.stroke();
-
-      // Pupil looking forward
-      const px = ex + cos * (eyeR * 0.34);
-      const py = ey + sin * (eyeR * 0.34);
-      targetCtx.beginPath();
-      targetCtx.arc(px, py, pupilR, 0, Math.PI * 2);
-      targetCtx.fillStyle = '#1a1f26';
+      targetCtx.ellipse(ex, ey, eyeR * 1.15, eyeR * 0.92, side * 0.25, 0, Math.PI * 2);
+      targetCtx.fillStyle = 'rgba(10, 20, 10, 0.55)';
       targetCtx.fill();
 
-      // Primary & secondary eye shine
+      // Glossy white sclera
       targetCtx.beginPath();
-      targetCtx.arc(px - pupilR * 0.3, py - pupilR * 0.3, pupilR * 0.36, 0, Math.PI * 2);
+      targetCtx.ellipse(ex + 0.5, ey, eyeR * 0.96, eyeR * 0.78, side * 0.25, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#f8fff2';
+      targetCtx.fill();
+
+      // Dark reptilian pupil looking forward
+      targetCtx.beginPath();
+      targetCtx.ellipse(ex + eyeR * 0.34, ey, eyeR * 0.48, eyeR * 0.48, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#0b0e12';
+      targetCtx.fill();
+
+      // Crisp specular highlight
+      targetCtx.beginPath();
+      targetCtx.arc(ex + eyeR * 0.16, ey - eyeR * 0.24, eyeR * 0.24, 0, Math.PI * 2);
       targetCtx.fillStyle = '#ffffff';
       targetCtx.fill();
     }
+    targetCtx.restore();
   }
 
   function drawCrown(ctx, x, y, radius, now) {
@@ -502,7 +682,7 @@ window.GameRenderer = (() => {
     ctx.save();
     ctx.translate(x, y - radius - 16 + floatY);
     ctx.fillStyle = '#ffbe0b';
-    ctx.strokeStyle = '#b86b00';
+    ctx.strokeStyle = '#7c4700';
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -517,7 +697,6 @@ window.GameRenderer = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Crown ruby gem
     ctx.beginPath();
     ctx.arc(0, 2, 2.5, 0, Math.PI * 2);
     ctx.fillStyle = '#ff0054';
@@ -525,6 +704,7 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
+  // Draw Realistic Continuous Scaled Snake (matching the screenshot's emerald diamond scales!)
   function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId) {
     const segs = worm.segs;
     const count = segs.length / 2;
@@ -538,10 +718,7 @@ window.GameRenderer = (() => {
       const cx = segs[i * 2];
       const cy = segs[i * 2 + 1];
       if (prevSegs && i < prevCount) {
-        pts[i] = {
-          x: lerp(prevSegs[i * 2], cx, interpT),
-          y: lerp(prevSegs[i * 2 + 1], cy, interpT)
-        };
+        pts[i] = { x: lerp(prevSegs[i * 2], cx, interpT), y: lerp(prevSegs[i * 2 + 1], cy, interpT) };
       } else {
         pts[i] = { x: cx, y: cy };
       }
@@ -552,133 +729,217 @@ window.GameRenderer = (() => {
     const skin = window.getSkinById(worm.skin);
 
     ctx.save();
-    if (worm.invuln) {
-      ctx.globalAlpha = 0.55 + Math.sin(now * 0.022) * 0.25;
+    if (worm.ghost) {
+      ctx.globalAlpha = 0.48;
+    } else if (worm.invuln) {
+      ctx.globalAlpha = 0.58 + Math.sin(now * 0.022) * 0.25;
     }
 
-    // Magnet suction field ring
+    // Magnet & Freeze auras
     if (worm.magnet) {
       const mPulse = 1 + Math.sin(now * 0.01) * 0.07;
       ctx.beginPath();
       ctx.arc(pts[0].x, pts[0].y, (185 + radius * 2.5) * mPulse, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 77, 109, 0.34)';
+      ctx.strokeStyle = 'rgba(255, 77, 109, 0.38)';
       ctx.lineWidth = 3;
       ctx.setLineDash([12, 10]);
-      ctx.lineDashOffset = -(now * 0.05) % 22;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (worm.freeze) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, 355, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(76, 201, 240, 0.42)';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([14, 10]);
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // Boost / Turbo glowing energy aura
+    // Boost glowing energy aura
     if (worm.boosting || worm.speed) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < count; i += 2) {
-        ctx.lineTo(pts[i].x, pts[i].y);
-      }
-      ctx.strokeStyle = worm.speed ? 'rgba(58, 134, 255, 0.36)' : 'rgba(255, 206, 50, 0.42)';
-      ctx.lineWidth = radius * 2.85;
+      for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.strokeStyle = worm.speed ? 'rgba(58, 134, 255, 0.34)' : 'rgba(255, 224, 90, 0.34)';
+      ctx.lineWidth = radius * 2.75;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Soft ambient shadow
+    // 1. Soft dark ground shadow under the whole snake
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(pts[0].x + 3, pts[0].y + 7);
-    for (let i = 1; i < count; i += 2) {
-      ctx.lineTo(pts[i].x + 3, pts[i].y + 7);
-    }
-    ctx.strokeStyle = 'rgba(20, 40, 15, 0.14)';
-    ctx.lineWidth = radius * 2.05;
+    ctx.moveTo(pts[0].x + 5, pts[0].y + 9);
+    for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x + 5, pts[i].y + 9);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.lineWidth = radius * 2.08;
     ctx.stroke();
     ctx.restore();
 
-    // Subtle dark body contour for crisp separation
+    // 2. Smooth continuous dark outer skin silhouette (zero gaps!)
+    const basePal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < count; i += 2) {
-      ctx.lineTo(pts[i].x, pts[i].y);
-    }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
-    ctx.lineWidth = radius * 2.12;
+    for (let i = 1; i < count; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = basePal.edge;
+    ctx.lineWidth = radius * 2.02;
     ctx.stroke();
     ctx.restore();
 
-    // Segments from tail to head
+    // 3. Layered overlapping painted reptilian diamond scales from tail to head!
+    const boostWavePos = (now * 0.045) % 24;
     for (let i = count - 1; i >= 0; i--) {
       const p = pts[i];
-      const tailFactor = i > count - 6 ? (0.52 + (count - i) * 0.08) : 1;
+      const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.04 : 1);
       const segR = radius * tailFactor;
 
+      // Tangent direction along spine
+      const segAngle = i === 0
+        ? angle
+        : Math.atan2(pts[i - 1].y - p.y, pts[i - 1].x - p.x);
+
+      const pal = skin.scalePalette ? skin.scalePalette(i) : { edge: '#14331a', mid: skin.colorAt(i), ridge: '#ffffff' };
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(segAngle);
+
+      // Cylindrical shaded base ring
       ctx.beginPath();
-      ctx.arc(p.x, p.y, segR, 0, Math.PI * 2);
-      ctx.fillStyle = skin.colorAt(i);
+      ctx.ellipse(0, 0, segR * 0.86, segR * 0.96, 0, 0, Math.PI * 2);
+      ctx.fillStyle = pal.edge;
       ctx.fill();
 
-      // Glossy 3D highlight on top-left
-      if (i % 2 === 0 || i === 0) {
+      // 2 Side flank scales (darker mid tone)
+      for (const side of [-1, 1]) {
         ctx.beginPath();
-        ctx.arc(p.x - segR * 0.24, p.y - segR * 0.28, segR * 0.42, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.ellipse(-segR * 0.08, side * segR * 0.56, segR * 0.56, segR * 0.34, side * 0.16, 0, Math.PI * 2);
+        ctx.fillStyle = pal.mid;
         ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
       }
+
+      // 2 Upper-mid glossy scales
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(segR * 0.14, side * segR * 0.28, segR * 0.52, segR * 0.3, side * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = pal.mid;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      }
+
+      // Bright glossy central dorsal diamond scale!
+      const isBoostLit = (worm.boosting || worm.speed) && Math.abs((i % 24) - boostWavePos) < 2.5;
+      ctx.beginPath();
+      ctx.ellipse(segR * 0.18, 0, segR * 0.54, segR * 0.29, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isBoostLit ? '#ffffff' : pal.ridge;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      ctx.restore();
     }
 
-    // Periodic natural blink per worm
+    // 4. Flicking forked red snake tongue!
+    const tongueCycle = (now + worm.id * 617) % 2800;
+    if (tongueCycle < 340 || worm.boosting) {
+      const ext = worm.boosting ? 1.0 : Math.sin((tongueCycle / 340) * Math.PI);
+      const flick = Math.sin(now * 0.05) * 0.18;
+      ctx.save();
+      ctx.translate(pts[0].x, pts[0].y);
+      ctx.rotate(angle + flick);
+      ctx.strokeStyle = '#ff2a55';
+      ctx.lineWidth = Math.max(2, radius * 0.12);
+      ctx.lineCap = 'round';
+      const len = radius * (0.85 + 0.72 * ext);
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.82, 0);
+      ctx.lineTo(len, 0);
+      ctx.moveTo(len, 0);
+      ctx.lineTo(len + radius * 0.28, -radius * 0.18);
+      ctx.moveTo(len, 0);
+      ctx.lineTo(len + radius * 0.28, radius * 0.18);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Realistic forward-angled reptilian eyes
     const blinkCycle = (now + worm.id * 973) % 4200;
-    const isBlinking = blinkCycle > 4060 && !worm.boosting;
-    drawWormEyes(ctx, pts[0].x, pts[0].y, angle, radius, worm.boosting, isBlinking);
+    drawWormEyes(ctx, pts[0].x, pts[0].y, angle, radius, worm.boosting, blinkCycle > 4060 && !worm.boosting);
 
-    if (worm.leader) {
-      drawCrown(ctx, pts[0].x, pts[0].y, radius, now);
+    // 6. Translucent Bubble Shield around head
+    if (worm.shield) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, radius * 1.52, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6, 214, 160, 0.24)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(114, 239, 221, 0.85)';
+      ctx.stroke();
     }
 
-    // Name tag pill
+    // 7. Royal Crown for #1 leader
+    if (worm.leader) drawCrown(ctx, pts[0].x, pts[0].y, radius, now);
+
+    // 8. Floating Emote & Crisp Name Tag
     ctx.globalAlpha = 1;
+    if (worm.emote) {
+      ctx.font = '28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(worm.emote, pts[0].x, pts[0].y - radius - 22);
+    }
+
     ctx.font = '800 13px Nunito, sans-serif';
     ctx.textAlign = 'center';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
     const labelY = pts[0].y + radius + 19;
     ctx.strokeText(worm.name, pts[0].x, labelY);
-    ctx.fillStyle = worm.id === myWormId ? '#187a38' : '#2c3d28';
+    ctx.fillStyle = worm.id === myWormId ? '#a8ff60' : '#f2f5eb';
     ctx.fillText(worm.name, pts[0].x, labelY);
 
     ctx.restore();
     return pts;
   }
 
+  // Dark Pro Radar Minimap (matching the Little Big Snake screenshot!)
   function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId) {
     const mw = minimapCanvas.width;
     const mh = minimapCanvas.height;
     const cx = mw / 2;
     const cy = mh / 2;
-    const r = mw / 2 - 6;
+    const r = mw / 2 - 5;
 
     minimapCtx.clearRect(0, 0, mw, mh);
 
-    // Arena disc
+    // Dark translucent radar disc
     minimapCtx.beginPath();
     minimapCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    minimapCtx.fillStyle = 'rgba(235, 246, 220, 0.88)';
+    minimapCtx.fillStyle = 'rgba(16, 20, 24, 0.82)';
     minimapCtx.fill();
     minimapCtx.lineWidth = 2.5;
-    minimapCtx.strokeStyle = '#ff4d6d';
+    minimapCtx.strokeStyle = 'rgba(255, 200, 90, 0.55)';
     minimapCtx.stroke();
 
-    // Subtle radar crosshairs
-    minimapCtx.strokeStyle = 'rgba(110, 150, 90, 0.22)';
+    // Subtle concentric radar rings
+    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
     minimapCtx.lineWidth = 1;
     minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
     minimapCtx.moveTo(cx - r, cy);
     minimapCtx.lineTo(cx + r, cy);
     minimapCtx.moveTo(cx, cy - r);
@@ -690,33 +951,30 @@ window.GameRenderer = (() => {
       const px = cx + (p.x / worldRadius) * r;
       const py = cy + (p.y / worldRadius) * r;
       minimapCtx.beginPath();
-      minimapCtx.arc(px, py, 2.6, 0, Math.PI * 2);
-      minimapCtx.fillStyle = '#8338ec';
+      minimapCtx.arc(px, py, 2.2, 0, Math.PI * 2);
+      minimapCtx.fillStyle = '#4cc9f0';
       minimapCtx.fill();
     }
 
-    // Treasure chests on minimap
+    // Treasure chests
     if (state.minimap.chests) {
       for (const ch of state.minimap.chests) {
         const chx = cx + (ch.x / worldRadius) * r;
         const chy = cy + (ch.y / worldRadius) * r;
-        minimapCtx.fillStyle = '#ff9f1c';
-        minimapCtx.fillRect(chx - 3, chy - 3, 6, 6);
-        minimapCtx.strokeStyle = '#ffffff';
-        minimapCtx.lineWidth = 1;
-        minimapCtx.strokeRect(chx - 3, chy - 3, 6, 6);
+        minimapCtx.fillStyle = '#ffbe0b';
+        minimapCtx.fillRect(chx - 2.6, chy - 2.6, 5.2, 5.2);
       }
     }
 
-    // Golden Cake boss marker
+    // Golden Cake
     if (state.goldenCake) {
       const gx = cx + (state.goldenCake.x / worldRadius) * r;
       const gy = cy + (state.goldenCake.y / worldRadius) * r;
       minimapCtx.beginPath();
-      minimapCtx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+      minimapCtx.arc(gx, gy, 5, 0, Math.PI * 2);
       minimapCtx.fillStyle = '#ffbe0b';
       minimapCtx.fill();
-      minimapCtx.lineWidth = 2;
+      minimapCtx.lineWidth = 1.5;
       minimapCtx.strokeStyle = '#ffffff';
       minimapCtx.stroke();
     }
@@ -727,11 +985,11 @@ window.GameRenderer = (() => {
       const wy = cy + (w.y / worldRadius) * r;
       const isMe = w.id === myWormId;
       minimapCtx.beginPath();
-      minimapCtx.arc(wx, wy, isMe ? 4.8 : (w.leader ? 4 : 2.5), 0, Math.PI * 2);
-      minimapCtx.fillStyle = isMe ? '#22a854' : (w.leader ? '#ffbe0b' : '#ff595e');
+      minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 3.8 : 2.2), 0, Math.PI * 2);
+      minimapCtx.fillStyle = isMe ? '#70ff4d' : (w.leader ? '#ffbe0b' : '#ff4d6d');
       minimapCtx.fill();
       if (isMe || w.leader) {
-        minimapCtx.lineWidth = 1.6;
+        minimapCtx.lineWidth = 1.4;
         minimapCtx.strokeStyle = '#ffffff';
         minimapCtx.stroke();
       }
@@ -740,10 +998,14 @@ window.GameRenderer = (() => {
 
   return {
     EFFECT_META,
+    setTheme,
     lerp,
     drawBackground,
     drawSweet,
+    drawCreature,
     drawPowerup,
+    drawChest,
+    drawGoldenCake,
     drawWormEyes,
     drawWorm,
     drawMinimap
