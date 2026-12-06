@@ -1498,6 +1498,84 @@ window.GameRenderer = (() => {
     }
   }
 
+  function drawTargetPointer(ctx, width, height, camX, camY, camZoom, tx, ty, icon, color, now) {
+    const sx = (tx - camX) * camZoom + width * 0.5;
+    const sy = (ty - camY) * camZoom + height * 0.5;
+    if (sx > 36 && sx < width - 36 && sy > 36 && sy < height - 36) return;
+
+    const dx = tx - camX;
+    const dy = ty - camY;
+    const dist = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+
+    const padX = 52;
+    const padY = 66;
+    const halfW = width * 0.5 - padX;
+    const halfH = height * 0.5 - padY;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const scaleX = Math.abs(cos) > 0.0001 ? halfW / Math.abs(cos) : 1e9;
+    const scaleY = Math.abs(sin) > 0.0001 ? halfH / Math.abs(sin) : 1e9;
+    const t = Math.min(scaleX, scaleY);
+
+    const px = width * 0.5 + cos * t;
+    const py = height * 0.5 + sin * t;
+    const pulse = 1 + Math.sin(now * 0.008) * 0.08;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    // Directional arrow tip pointing outwards
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(26 * pulse, 0);
+    ctx.lineTo(13 * pulse, -8 * pulse);
+    ctx.lineTo(13 * pulse, 8 * pulse);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing badge circle
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.82)';
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    ctx.font = '700 15px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(icon, 0, 1);
+
+    // Distance label below badge
+    const meters = Math.max(1, Math.round(dist / 25));
+    ctx.font = '800 11px Nunito, sans-serif';
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = 3;
+    const label = `${meters}m`;
+    ctx.strokeText(label, 0, 27);
+    ctx.fillText(label, 0, 27);
+    ctx.restore();
+  }
+
+  function drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, goldenCake, bountyPos, now) {
+    if (goldenCake) {
+      drawTargetPointer(ctx, width, height, camX, camY, camZoom, goldenCake.x, goldenCake.y, '🎂', '#ffbe0b', now);
+    }
+    if (bountyPos) {
+      drawTargetPointer(ctx, width, height, camX, camY, camZoom, bountyPos.x, bountyPos.y, '💀', '#ff2a5f', now);
+    }
+  }
+
   return {
     EFFECT_META,
     setTheme,
@@ -1513,6 +1591,7 @@ window.GameRenderer = (() => {
     drawWormEyes,
     drawEpicHeadgear,
     drawWorm,
-    drawMinimap
+    drawMinimap,
+    drawDirectionalArrows
   };
 })();

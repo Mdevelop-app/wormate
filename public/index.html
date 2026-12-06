@@ -22,6 +22,7 @@
     <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 2.5D / 3D">2.5D</button>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
     <div id="levelBadge" class="level-badge">⭐ Lvl 1</div>
+    <div id="leagueBadge" class="league-badge">🥉 Bronza • 0 🏆</div>
     <div id="coinsBadge" class="coins-badge">🪙 120</div>
     <div id="rubiesBadge" class="rubies-badge">💎 5</div>
     <div id="fpsBadge" class="fps-badge">60 FPS</div>
@@ -90,6 +91,14 @@
           </div>
         </div>
 
+        <div class="selector-row">
+          <div class="seg-group" id="ultSelector" title="Super-Spēja (aktivizē ar taustiņu E, kad sasniedz 100%)">
+            <button class="seg-btn active" data-ult="shockwave">💣 Šoka vilnis</button>
+            <button class="seg-btn" data-ult="cloak">👻 Ēnu režīms</button>
+            <button class="seg-btn" data-ult="feast">🔥 Eksplozija</button>
+          </div>
+        </div>
+
         <div class="quick-tools-row">
           <button id="openWheelBtn" class="tool-pill-btn">🎰 Laimes rats</button>
           <button id="openCreatorBtn" class="tool-pill-btn">🎨 Čūskas darbnīca</button>
@@ -98,7 +107,7 @@
         <button id="playBtn" class="play-btn">SPĒLĒT!</button>
 
         <div class="controls-hint">
-          <span>🖱️ Pele — stūrē • ⚡ Klikšķis / Space — Turbo • 🚀 Shift / Labais klikšķis — Lēciens</span>
+          <span>🖱️ Pele — stūrē • ⚡ Klikšķis / Space — Turbo • 🚀 Shift — Lēciens • 💥 E — Super-Spēja</span>
         </div>
 
         <div class="potion-legend">
@@ -132,6 +141,7 @@
   <div id="gameOverOverlay" class="overlay hidden">
     <div class="menu-card gameover-card">
       <h2 class="gameover-title">Spēle beigusies!</h2>
+      <div id="newRecordBanner" class="new-record-banner hidden">🎉 JAUNS REKORDS! 🎉</div>
       <p id="killedByText" class="killed-by">Tevi pieveica: —</p>
       <div id="coinsEarnedPill" class="coins-earned">+15 🪙 nopelnītas!</div>
 
@@ -156,8 +166,9 @@
 
       <button id="respawnBtn" class="play-btn">SPĒLĒT VĒLREIZ</button>
       <div class="gameover-actions">
+        <button id="shareResultBtn" class="secondary-btn">📋 Kopēt rezultātu</button>
         <button id="spectateBtn" class="secondary-btn">👁️ Skatīties</button>
-        <button id="backToMenuBtn" class="secondary-btn">Izvēlne / Veikals</button>
+        <button id="backToMenuBtn" class="secondary-btn">Izvēlne</button>
       </div>
     </div>
   </div>
@@ -266,8 +277,9 @@
       <ol id="leaderboardList" class="lb-list"></ol>
     </div>
 
-    <!-- Bottom Center Emotes & Dash Ability Button -->
+    <!-- Bottom Center Emotes, Dash & Ultimate Ability Buttons -->
     <div class="emotes-bar">
+      <button id="ultHudBtn" class="ult-hud-btn" title="Super-Spēja (Taustiņš E)">💥 <span>0%</span></button>
       <button id="dashHudBtn" class="dash-hud-btn" title="Lēciens (Shift vai labais klikšķis)">🚀 <span>GATAVS</span></button>
       <button class="emote-btn" data-emote="😎" title="Taustiņš 1"><span>1</span>😎</button>
       <button class="emote-btn" data-emote="😂" title="Taustiņš 2"><span>2</span>😂</button>
@@ -281,6 +293,7 @@
         <div id="joyKnob" class="joy-knob"></div>
       </div>
       <div class="mobile-actions">
+        <button id="mobUltBtn" class="mob-btn mob-ult">💥</button>
         <button id="mobDashBtn" class="mob-btn mob-dash">🚀</button>
         <button id="mobBoostBtn" class="mob-btn mob-boost">⚡</button>
       </div>

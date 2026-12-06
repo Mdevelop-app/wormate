@@ -241,7 +241,7 @@ class GameRoom {
     return ch;
   }
 
-  createWorm({ name, skin, trail = 'default', isBot = false, ws = null, skills = null }) {
+  createWorm({ name, skin, trail = 'default', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
     const id = nextId++;
     let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -312,6 +312,8 @@ class GameRoom {
       dashTimer: 0,
       dashCooldown: 0,
       portalCooldown: 0,
+      ultType: ['shockwave', 'cloak', 'feast'].includes(ultType) ? ultType : 'shockwave',
+      ultCharge: 0,
       kills: 0,
       spawnTime: Date.now(),
       invulnTimer: 2.5,
@@ -494,6 +496,38 @@ class GameRoom {
     }
   }
 
+  triggerUltimate(worm) {
+    if (!worm || worm.ultCharge < 100) return;
+    worm.ultCharge = 0;
+    const type = worm.ultType || 'shockwave';
+    if (type === 'shockwave') {
+      // Push nearby enemy worms back & pull sweets in!
+      for (const other of this.worms.values()) {
+        if (other.id === worm.id || (this.mode === 'team' && other.team === worm.team)) continue;
+        const d = Math.hypot(other.x - worm.x, other.y - worm.y);
+        if (d < 380 && d > 1) {
+          const pushAngle = Math.atan2(other.y - worm.y, other.x - worm.x);
+          other.targetAngle = pushAngle;
+          other.angle = pushAngle;
+        }
+      }
+      worm.effects.magnet = Math.max(worm.effects.magnet, 5);
+    } else if (type === 'cloak') {
+      worm.effects.ghost = Math.max(worm.effects.ghost, 4.5);
+      worm.effects.speed = Math.max(worm.effects.speed, 4.5);
+    } else if (type === 'feast') {
+      worm.effects.speed = Math.max(worm.effects.speed, 5);
+      for (let k = 0; k < 12; k++) {
+        const dist = 90 + k * 24;
+        const spread = rand(-55, 55);
+        const fx = worm.x + Math.cos(worm.angle) * dist - Math.sin(worm.angle) * spread;
+        const fy = worm.y + Math.sin(worm.angle) * dist + Math.cos(worm.angle) * spread;
+        this.spawnFood(fx, fy, k % 2 === 0 ? 'cake' : 'donut', true, 18);
+      }
+    }
+    this.tickEvents.push({ type: 'ult_burst', ultType: type, byId: worm.id, x: Math.round(worm.x), y: Math.round(worm.y) });
+  }
+
   killWorm(worm, killer = null, reason = 'wall') {
     if (!this.worms.has(worm.id)) return;
     this.worms.delete(worm.id);
@@ -513,6 +547,7 @@ class GameRoom {
 
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
+      killer.ultCharge = Math.min(100, (killer.ultCharge || 0) + 40);
       if (worm.id === this.bountyWormId) {
         this.bountyWormId = null;
         this.bountyTimer = 42;
@@ -790,6 +825,7 @@ class GameRoom {
         if (Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
           const gained = Math.round(this.goldenCake.value * totalMult);
           worm.score += gained;
+          worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + 35);
           this.tickEvents.push({
             type: 'golden_cake', by: worm.name, byId: worm.id,
             x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), value: gained
@@ -808,6 +844,7 @@ class GameRoom {
         if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
           const gained = Math.round(c.value * totalMult);
           worm.score += gained;
+          worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + 18);
           if (c.kind === 'dragonfly') {
             worm.effects.speed = Math.max(worm.effects.speed, 4);
           }
@@ -860,6 +897,7 @@ class GameRoom {
             if (dist < eatDist + f.radius * 0.7) {
               const gained = Math.round(f.value * totalMult);
               worm.score += gained;
+              worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
               this.foods.delete(f.id);
               if (!worm.isBot) {
                 if (!eatenEvents.has(worm.id)) eatenEvents.set(worm.id, []);
@@ -971,6 +1009,8 @@ class GameRoom {
     }));
     const minimapPowerups = [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type }));
     const minimapChests = [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }));
+    const bountyWorm = this.bountyWormId ? this.worms.get(this.bountyWormId) : null;
+    const bountyPos = bountyWorm ? { x: Math.round(bountyWorm.x), y: Math.round(bountyWorm.y), name: bountyWorm.name } : null;
 
     for (const ws of this.clients) {
       if (ws.readyState !== 1) continue;
@@ -1069,6 +1109,8 @@ class GameRoom {
           totalWorms: sortedWorms.length,
           activeMult,
           dashCooldown: Math.round(myWorm.dashCooldown * 10) / 10,
+          ultCharge: Math.floor(myWorm.ultCharge || 0),
+          ultType: myWorm.ultType || 'shockwave',
           effects: {
             magnet: Math.round(myWorm.effects.magnet * 10) / 10,
             x2: Math.round(myWorm.effects.x2 * 10) / 10,
@@ -1096,6 +1138,7 @@ class GameRoom {
         camX: Math.round(camX),
         camY: Math.round(camY),
         goldenCake: this.goldenCake ? { x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), r: this.goldenCake.radius } : null,
+        bountyPos,
         me,
         worms: visWorms,
         foods: visFoods,
@@ -1166,7 +1209,8 @@ wss.on('connection', (ws) => {
       const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'cobra';
       const trail = typeof msg.trail === 'string' ? msg.trail : 'default';
-      const worm = activeRoom.createWorm({ name, skin, trail, isBot: false, ws, skills: msg.skills });
+      const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
+      const worm = activeRoom.createWorm({ name, skin, trail, ultType, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
     } else if (msg.type === 'input') {
@@ -1184,6 +1228,11 @@ wss.on('connection', (ws) => {
       worm.dashTimer = 0.36;
       worm.dashCooldown = 6.0;
       activeRoom.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(worm.x), y: Math.round(worm.y) });
+    } else if (msg.type === 'ultimate') {
+      if (!client.wormId || !client.roomKey) return;
+      const activeRoom = rooms.get(client.roomKey);
+      const worm = activeRoom && activeRoom.worms.get(client.wormId);
+      if (worm) activeRoom.triggerUltimate(worm);
     } else if (msg.type === 'emote') {
       if (!client.wormId || !client.roomKey) return;
       const activeRoom = rooms.get(client.roomKey);

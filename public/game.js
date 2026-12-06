@@ -20,6 +20,7 @@
   const eventBanner = document.getElementById('eventBanner');
   const modeBadge = document.getElementById('modeBadge');
   const levelBadge = document.getElementById('levelBadge');
+  const leagueBadge = document.getElementById('leagueBadge');
   const coinsBadge = document.getElementById('coinsBadge');
   const rubiesBadge = document.getElementById('rubiesBadge');
   const fpsBadge = document.getElementById('fpsBadge');
@@ -32,11 +33,13 @@
   const tabTrailsBtn = document.getElementById('tabTrailsBtn');
   const tabMissionsBtn = document.getElementById('tabMissionsBtn');
   const dashHudBtn = document.getElementById('dashHudBtn');
+  const ultHudBtn = document.getElementById('ultHudBtn');
   const mobileControls = document.getElementById('mobileControls');
   const joyBase = document.getElementById('joyBase');
   const joyKnob = document.getElementById('joyKnob');
   const mobBoostBtn = document.getElementById('mobBoostBtn');
   const mobDashBtn = document.getElementById('mobDashBtn');
+  const mobUltBtn = document.getElementById('mobUltBtn');
   const openWheelBtn = document.getElementById('openWheelBtn');
   const wheelModal = document.getElementById('wheelModal');
   const wheelCanvas = document.getElementById('wheelCanvas');
@@ -80,6 +83,7 @@
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
+  const ultSelector = document.getElementById('ultSelector');
 
   const lbTitle = document.getElementById('lbTitle');
   const leaderboardList = document.getElementById('leaderboardList');
@@ -92,6 +96,8 @@
   const activeEffectsEl = document.getElementById('activeEffects');
 
   const killedByText = document.getElementById('killedByText');
+  const newRecordBanner = document.getElementById('newRecordBanner');
+  const shareResultBtn = document.getElementById('shareResultBtn');
   const coinsEarnedPill = document.getElementById('coinsEarnedPill');
   const finalScore = document.getElementById('finalScore');
   const finalLength = document.getElementById('finalLength');
@@ -195,10 +201,12 @@
   let selectedSkinIdx = Number(localStorage.getItem('wormate_skin_idx') || 0) % window.WORM_SKINS.length;
   let selectedMode = localStorage.getItem('wormate_mode') || 'classic';
   let selectedTheme = localStorage.getItem('wormate_theme') || 'meadow';
+  let selectedUlt = localStorage.getItem('wormate_ult') || 'shockwave';
+  let lastRunStats = { score: 0, length: 0, kills: 0, time: '0s' };
   nicknameInput.value = localStorage.getItem('wormate_nick') || '';
   roomInput.value = localStorage.getItem('wormate_room') || '';
 
-  // Sync mode & theme selector buttons
+  // Sync mode, theme & ultimate selector buttons
   function syncSelectorUI() {
     modeSelector.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === selectedMode);
@@ -206,6 +214,11 @@
     themeSelector.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === selectedTheme);
     });
+    if (ultSelector) {
+      ultSelector.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ult === selectedUlt);
+      });
+    }
     R.setTheme(selectedTheme);
     if (renderer3d) renderer3d.setTheme(selectedTheme);
   }
@@ -227,6 +240,16 @@
     syncSelectorUI();
   });
 
+  if (ultSelector) {
+    ultSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      selectedUlt = btn.dataset.ult;
+      localStorage.setItem('wormate_ult', selectedUlt);
+      syncSelectorUI();
+    });
+  }
+
   // Side panel tabs (Skills, Ruby Trails Shop, Daily Missions)
   function selectSideTab(tab) {
     tabSkillsBtn.classList.toggle('active', tab === 'skills');
@@ -244,6 +267,10 @@
   function refreshProfileUI() {
     const p = Prog.getProfile();
     levelBadge.textContent = `⭐ Lvl ${p.level}`;
+    if (leagueBadge && Prog.getLeague) {
+      const lg = Prog.getLeague(p.trophies || 0);
+      leagueBadge.textContent = `${lg.icon} ${lg.name} • ${p.trophies || 0} 🏆`;
+    }
     coinsBadge.textContent = `🪙 ${p.coins}`;
     rubiesBadge.textContent = `💎 ${p.rubies}`;
     recordsStrip.textContent = `🏆 Rekords: ${p.bestScore} • 📏 ${p.bestLength} • ⚔️ ${p.bestKills}`;
@@ -776,18 +803,25 @@
         Audio.playLevelUp();
         showEventBanner(`⭐ Jauns spēlētāja līmenis: Lvl ${Prog.getProfile().level}! (+40 🪙, +2 💎)`);
       }
+      if (newRecordBanner) {
+        newRecordBanner.classList.toggle('hidden', !res.isNewRecord);
+        if (res.isNewRecord) Audio.playGoldenCake();
+      }
 
       killedByText.textContent = `Tevi pieveica: ${msg.killedBy}`;
       if (msg.killedBy && msg.killedBy !== 'Arēnas robeža' && msg.killedBy !== 'Sadursme') {
         revengeName = msg.killedBy;
       }
-      coinsEarnedPill.textContent = `+${res.earned} 🪙  •  +${res.xpGained} XP`;
+      coinsEarnedPill.textContent = `+${res.earned} 🪙  •  +${res.xpGained} XP  •  +${res.trophiesGained || 0} 🏆`;
       finalScore.textContent = msg.score;
       finalLength.textContent = msg.length;
       finalKills.textContent = msg.kills;
       const mins = Math.floor(msg.survivalSec / 60);
       const secs = msg.survivalSec % 60;
-      finalTime.textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      finalTime.textContent = timeStr;
+      lastRunStats = { score: msg.score, length: msg.length, kills: msg.kills, time: timeStr };
+      if (shareResultBtn) shareResultBtn.textContent = '📋 Kopēt rezultātu';
       gameOverOverlay.classList.remove('hidden');
     } else if (msg.type === 'state') {
       const nowPerf = performance.now();
@@ -889,6 +923,18 @@
           } else if (ev.type === 'dash_burst') {
             spawnParticles(ev.x, ev.y, '#00f5d4', 14, 190);
             if (ev.byId === myWormId) Audio.playDash();
+          } else if (ev.type === 'ult_burst') {
+            spawnDeathBurst(ev.x, ev.y);
+            spawnParticles(ev.x, ev.y, '#ffbe0b', 28, 280);
+            if (ev.byId === myWormId) {
+              Audio.playGoldenCake();
+              const ultNames = {
+                shockwave: '💣 ŠOKA VILNIS aktivizēts!',
+                cloak: '👻 ĒNU REŽĪMS aktivizēts!',
+                feast: '🔥 SALDUMU EKSPLOZIJA!'
+              };
+              showEventBanner(ultNames[ev.ultType] || '💥 SUPER-SPĒJA!');
+            }
           }
         }
       }
@@ -969,6 +1015,7 @@
       name: nick,
       skin: skin.id,
       trail: Prog.getProfile().selectedTrail || 'default',
+      ultType: selectedUlt,
       room,
       mode: selectedMode,
       skills: Prog.getProfile().skills
@@ -980,6 +1027,15 @@
     sendMsg({ type: 'dash' });
   }
   dashHudBtn.addEventListener('click', triggerDash);
+
+  function triggerUltimate() {
+    if (!isPlaying || !connected) return;
+    sendMsg({ type: 'ultimate' });
+  }
+  if (ultHudBtn) ultHudBtn.addEventListener('click', triggerUltimate);
+  if (mobUltBtn) {
+    mobUltBtn.addEventListener('touchstart', (e) => { triggerUltimate(); e.preventDefault(); }, { passive: false });
+  }
 
   // Mobile virtual joystick & thumb buttons (auto-detect touch device)
   const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -1056,6 +1112,19 @@
       if (spectateBar) spectateBar.classList.remove('hidden');
     });
   }
+  if (shareResultBtn) {
+    shareResultBtn.addEventListener('click', () => {
+      const lg = Prog.getLeague ? Prog.getLeague(Prog.getProfile().trophies || 0) : { icon: '🥉', name: 'Bronza' };
+      const text = `🐍 Wormate 3D Pro — mans rezultāts: ${lastRunStats.score} punkti | 📏 ${lastRunStats.length} garums | ⚔️ ${lastRunStats.kills} eliminēti | ⏱️ ${lastRunStats.time} | ${lg.icon} ${lg.name} līga!`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          shareResultBtn.textContent = '✅ Nokopēts!';
+        }).catch(() => {
+          shareResultBtn.textContent = '✅ Gatavs!';
+        });
+      }
+    });
+  }
   if (exitSpectateBtn) {
     exitSpectateBtn.addEventListener('click', () => {
       if (spectateBar) spectateBar.classList.add('hidden');
@@ -1096,6 +1165,9 @@
       e.preventDefault();
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       triggerDash();
+      e.preventDefault();
+    } else if (e.code === 'KeyE') {
+      triggerUltimate();
       e.preventDefault();
     } else if (EMOTE_KEYS[e.code]) {
       triggerEmote(EMOTE_KEYS[e.code]);
@@ -1161,6 +1233,19 @@
       } else {
         dashHudBtn.classList.remove('cooling');
         dashHudBtn.innerHTML = '🚀 <span>GATAVS</span>';
+      }
+    }
+
+    if (ultHudBtn) {
+      const ch = Math.min(100, Math.floor(state.me.ultCharge || 0));
+      const icons = { shockwave: '💣', cloak: '👻', feast: '🔥' };
+      const ic = icons[state.me.ultType || selectedUlt] || '💥';
+      if (ch >= 100) {
+        ultHudBtn.classList.add('ready');
+        ultHudBtn.innerHTML = `${ic} <span>GATAVS (E)</span>`;
+      } else {
+        ultHudBtn.classList.remove('ready');
+        ultHudBtn.innerHTML = `${ic} <span>${ch}%</span>`;
       }
     }
 
@@ -1448,6 +1533,10 @@
         }
         ctx.globalAlpha = 1;
         ctx.restore();
+
+        if (R.drawDirectionalArrows) {
+          R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now);
+        }
       }
     } else if (use3D && renderer3d) {
       renderer3d.renderFrame({

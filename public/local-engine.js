@@ -129,7 +129,8 @@ window.LocalGameEngine = class LocalGameEngine {
       const name = typeof msg.name === 'string' && msg.name.trim() ? msg.name.trim().slice(0, 16) : 'Spēlētājs';
       const skin = typeof msg.skin === 'string' ? msg.skin : 'cobra';
       const trail = typeof msg.trail === 'string' ? msg.trail : 'default';
-      const worm = this.createWorm({ name, skin, trail, isBot: false, skills: msg.skills });
+      const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
+      const worm = this.createWorm({ name, skin, trail, ultType, isBot: false, skills: msg.skills });
       this.playerWormId = worm.id;
       this.onMessage({ type: 'joined', wormId: worm.id, room: 'LOCAL', mode: this.mode });
     } else if (msg.type === 'input') {
@@ -143,6 +144,9 @@ window.LocalGameEngine = class LocalGameEngine {
       worm.dashTimer = 0.36;
       worm.dashCooldown = 6.0;
       this.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(worm.x), y: Math.round(worm.y) });
+    } else if (msg.type === 'ultimate') {
+      const worm = this.playerWormId && this.worms.get(this.playerWormId);
+      if (worm) this.triggerUltimate(worm);
     } else if (msg.type === 'emote') {
       const worm = this.playerWormId && this.worms.get(this.playerWormId);
       if (!worm || !this.ALLOWED_EMOTES.includes(msg.icon)) return;
@@ -218,7 +222,7 @@ window.LocalGameEngine = class LocalGameEngine {
   getWormRadius(score) { return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48); }
   getTargetSegments(score) { return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42)); }
 
-  createWorm({ name, skin, trail = 'default', isBot = false, skills = null }) {
+  createWorm({ name, skin, trail = 'default', ultType = 'shockwave', isBot = false, skills = null }) {
     const id = this.nextId++;
     let spawnPos = this.randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -267,6 +271,8 @@ window.LocalGameEngine = class LocalGameEngine {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
+      ultType: ['shockwave', 'cloak', 'feast'].includes(ultType) ? ultType : 'shockwave',
+      ultCharge: 0,
       team,
       isBot,
       skills: sSkills,
@@ -428,6 +434,7 @@ window.LocalGameEngine = class LocalGameEngine {
     }
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
+      killer.ultCharge = Math.min(100, (killer.ultCharge || 0) + 40);
       if (worm.id === this.bountyWormId) {
         this.bountyWormId = null;
         this.bountyTimer = 42;
@@ -450,6 +457,37 @@ window.LocalGameEngine = class LocalGameEngine {
         killedBy: killer ? killer.name : (reason === 'wall' ? 'Arēnas robeža' : 'Sadursme')
       });
     }
+  }
+
+  triggerUltimate(worm) {
+    if (!worm || worm.ultCharge < 100) return;
+    worm.ultCharge = 0;
+    const type = worm.ultType || 'shockwave';
+    if (type === 'shockwave') {
+      for (const other of this.worms.values()) {
+        if (other.id === worm.id || (this.mode === 'team' && other.team === worm.team)) continue;
+        const d = Math.hypot(other.x - worm.x, other.y - worm.y);
+        if (d < 380 && d > 1) {
+          const pushAngle = Math.atan2(other.y - worm.y, other.x - worm.x);
+          other.targetAngle = pushAngle;
+          other.angle = pushAngle;
+        }
+      }
+      worm.effects.magnet = Math.max(worm.effects.magnet, 5);
+    } else if (type === 'cloak') {
+      worm.effects.ghost = Math.max(worm.effects.ghost, 4.5);
+      worm.effects.speed = Math.max(worm.effects.speed, 4.5);
+    } else if (type === 'feast') {
+      worm.effects.speed = Math.max(worm.effects.speed, 5);
+      for (let k = 0; k < 12; k++) {
+        const dist = 90 + k * 24;
+        const spread = this.rand(-55, 55);
+        const fx = worm.x + Math.cos(worm.angle) * dist - Math.sin(worm.angle) * spread;
+        const fy = worm.y + Math.sin(worm.angle) * dist + Math.cos(worm.angle) * spread;
+        this.spawnFood(fx, fy, k % 2 === 0 ? 'cake' : 'donut', true, 18);
+      }
+    }
+    this.tickEvents.push({ type: 'ult_burst', ultType: type, byId: worm.id, x: Math.round(worm.x), y: Math.round(worm.y) });
   }
 
   tick() {
@@ -659,6 +697,7 @@ window.LocalGameEngine = class LocalGameEngine {
       if (this.goldenCake && Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
         const gained = Math.round(this.goldenCake.value * totalMult);
         worm.score += gained;
+        worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + 35);
         this.tickEvents.push({ type: 'golden_cake', by: worm.name, byId: worm.id, x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), value: gained });
         if (worm.id === this.playerWormId) eaten.push({ x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), v: gained, c: '#ffbe0b' });
         this.goldenCake = null;
@@ -669,6 +708,7 @@ window.LocalGameEngine = class LocalGameEngine {
         if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
           const gained = Math.round(c.value * totalMult);
           worm.score += gained;
+          worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + 18);
           if (c.kind === 'dragonfly') worm.effects.speed = Math.max(worm.effects.speed, 4);
           for (let k = 0; k < 4; k++) this.spawnFood(c.x + this.rand(-28, 28), c.y + this.rand(-28, 28), 'jelly', true);
           this.tickEvents.push({ type: 'bug_catch', kind: c.kind, byId: worm.id, x: Math.round(c.x), y: Math.round(c.y), value: gained });
@@ -703,6 +743,7 @@ window.LocalGameEngine = class LocalGameEngine {
             if (dist < eatDist + f.radius * 0.7) {
               const gained = Math.round(f.value * totalMult);
               worm.score += gained;
+              worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
               this.foods.delete(f.id);
               if (worm.id === this.playerWormId) eaten.push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
             } else if (dist < maxR) {
@@ -853,6 +894,8 @@ window.LocalGameEngine = class LocalGameEngine {
         id: myWorm.id, score: Math.floor(myWorm.score), length: myWorm.segments.length,
         kills: myWorm.kills, rank, totalWorms: sortedWorms.length, activeMult,
         dashCooldown: Math.round(myWorm.dashCooldown * 10) / 10,
+        ultCharge: Math.floor(myWorm.ultCharge || 0),
+        ultType: myWorm.ultType || 'shockwave',
         effects: {
           magnet: Math.round(myWorm.effects.magnet * 10) / 10,
           x2: Math.round(myWorm.effects.x2 * 10) / 10,
@@ -874,6 +917,9 @@ window.LocalGameEngine = class LocalGameEngine {
       else if (w.team === 'blue') blueScore += Math.floor(w.score);
     }
 
+    const bountyWorm = this.bountyWormId ? this.worms.get(this.bountyWormId) : null;
+    const bountyPos = bountyWorm ? { x: Math.round(bountyWorm.x), y: Math.round(bountyWorm.y), name: bountyWorm.name } : null;
+
     this.onMessage({
       type: 'state',
       room: 'LOCAL', mode: this.mode,
@@ -883,6 +929,7 @@ window.LocalGameEngine = class LocalGameEngine {
       onlinePlayers: 0, aliveCount: sortedWorms.length,
       camX: Math.round(camX), camY: Math.round(camY),
       goldenCake: this.goldenCake ? { x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), r: this.goldenCake.radius } : null,
+      bountyPos,
       me, worms: visWorms, foods: visFoods, powerups: visPowerups,
       creatures: visCreatures, chests: visChests,
       leaderboard,

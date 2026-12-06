@@ -41,6 +41,14 @@ window.GameProgression = (() => {
     { label: '👑 JACKPOT!', coins: 300, rubies: 10, color: '#ffbe0b' }
   ];
 
+  const LEAGUES = [
+    { name: '🥉 Bronza', min: 0, color: '#cd7f32' },
+    { name: '🥈 Sudrabs', min: 150, color: '#cbd5e1' },
+    { name: '🥇 Zelts', min: 450, color: '#ffdf5e' },
+    { name: '💎 Dimants', min: 1000, color: '#72efdd' },
+    { name: '👑 Čempions', min: 2200, color: '#ff70a6' }
+  ];
+
   function defaultSkills() {
     return { magnet: 1, boost: 1, greed: 1, vision: 1, potion: 1, startmass: 1, startshield: 1, agility: 1 };
   }
@@ -70,6 +78,7 @@ window.GameProgression = (() => {
       data = {
         coins: 120,
         rubies: 5,
+        trophies: 0,
         xp: 0,
         level: 1,
         unlockedSkins: [],
@@ -93,6 +102,7 @@ window.GameProgression = (() => {
     if (!data.selectedTrail) data.selectedTrail = 'default';
     if (typeof data.lastFreeSpinDay !== 'string') data.lastFreeSpinDay = '';
     if (typeof data.rubies !== 'number') data.rubies = 5;
+    if (typeof data.trophies !== 'number') data.trophies = 0;
     if (typeof data.xp !== 'number') data.xp = 0;
     if (typeof data.level !== 'number') data.level = 1;
     if (data.missionDay !== today || !Array.isArray(data.missions)) {
@@ -208,7 +218,16 @@ window.GameProgression = (() => {
     return updateMission('kill2', 1, false);
   }
 
+  function getLeague() {
+    let cur = LEAGUES[0];
+    for (const l of LEAGUES) {
+      if ((profile.trophies || 0) >= l.min) cur = l;
+    }
+    return cur;
+  }
+
   function recordRunFinish({ score, length, kills, wonBR = false }) {
+    const isNewRecord = score > profile.bestScore && score > 30;
     if (score > profile.bestScore) profile.bestScore = score;
     if (length > profile.bestLength) profile.bestLength = length;
     if (kills > profile.bestKills) profile.bestKills = kills;
@@ -216,10 +235,12 @@ window.GameProgression = (() => {
     const greedMult = 1 + ((profile.skills.greed || 1) - 1) * 0.12;
     const earned = Math.round((Math.max(8, Math.floor(score / 20)) + kills * 22 + (wonBR ? 120 : 0)) * greedMult);
     profile.coins += earned;
+    const trophiesGained = Math.max(5, Math.floor(score / 60) + kills * 12 + (wonBR ? 60 : 0));
+    profile.trophies = (profile.trophies || 0) + trophiesGained;
     const xpGained = Math.max(12, Math.floor(score / 6) + kills * 30 + (wonBR ? 100 : 0));
     const leveledUp = addXP(xpGained);
     saveNow();
-    return { earned, xpGained, leveledUp };
+    return { earned, xpGained, trophiesGained, leveledUp, isNewRecord };
   }
 
   function isTrailUnlocked(trailId) {
@@ -295,8 +316,10 @@ window.GameProgression = (() => {
     TRAILS_META,
     ACHIEVEMENTS_META,
     WHEEL_PRIZES,
+    LEAGUES,
     MAX_SKILL_LVL,
     getProfile: () => profile,
+    getLeague,
     xpForNextLevel,
     getSkillCost,
     upgradeSkill,
