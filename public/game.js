@@ -567,7 +567,7 @@
   let prevState = null;
   let currState = null;
   let lastStateTime = performance.now();
-  const SERVER_TICK_MS = 1000 / 30;
+  let avgTickMs = 1000 / 40;
 
   let camX = 0;
   let camY = 0;
@@ -790,10 +790,17 @@
       finalTime.textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
       gameOverOverlay.classList.remove('hidden');
     } else if (msg.type === 'state') {
+      const nowPerf = performance.now();
+      if (!localEngine && currState) {
+        const deltaMs = nowPerf - lastStateTime;
+        if (deltaMs > 10 && deltaMs < 120) {
+          avgTickMs = avgTickMs * 0.85 + deltaMs * 0.15;
+        }
+      }
       prevState = currState;
       currState = msg;
       worldRadius = msg.worldRadius || worldRadius;
-      lastStateTime = performance.now();
+      lastStateTime = nowPerf;
 
       if (!localEngine) {
         setModeBadge(true, msg.onlinePlayers || 0, msg.room || 'PUBLIC');
@@ -1111,7 +1118,7 @@
 
   function sendInput(now) {
     if (!isPlaying || !connected) return;
-    if (now - lastInputSent < 33) return;
+    if (!localEngine && now - lastInputSent < 25) return;
     lastInputSent = now;
     sendMsg({
       type: 'input',
@@ -1280,10 +1287,16 @@
 
     sendInput(now);
 
+    // Step local engine synchronously with requestAnimationFrame (100% jitter-free!)
+    if (localEngine) {
+      localEngine.stepFrame(dt);
+    }
+
     if (currState) {
-      const interpT = Math.min(1.25, Math.max(0, (now - lastStateTime) / SERVER_TICK_MS));
+      // Exact current positions in local mode; strict [0, 1] interpolation in WebSocket mode (never overshoots!)
+      const interpT = localEngine ? 1.0 : Math.min(1.0, Math.max(0, (now - lastStateTime) / Math.max(16, avgTickMs)));
       const prevMap = new Map();
-      if (prevState && prevState.worms) {
+      if (!localEngine && prevState && prevState.worms) {
         for (const pw of prevState.worms) prevMap.set(pw.id, pw);
       }
 
@@ -1305,8 +1318,15 @@
         }
       }
 
-      camX += (targetCamX - camX) * Math.min(1, dt * 11);
-      camY += (targetCamY - camY) * Math.min(1, dt * 11);
+      if (myWormObj && localEngine) {
+        // Lock camera directly onto player head in local mode -> zero head vibration!
+        camX = targetCamX;
+        camY = targetCamY;
+      } else {
+        const camFollow = myWormObj ? Math.min(1, dt * 22) : Math.min(1, dt * 8);
+        camX += (targetCamX - camX) * camFollow;
+        camY += (targetCamY - camY) * camFollow;
+      }
 
       let targetZoom = 1.0;
       if (myWormObj) {

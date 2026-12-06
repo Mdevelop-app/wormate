@@ -63,7 +63,13 @@ window.LocalGameEngine = class LocalGameEngine {
 
     this.seedWorld();
     this.onMessage({ type: 'welcome', worldRadius: this.worldRadius, skins: this.SKIN_IDS });
-    this.interval = setInterval(() => this.tick(), 1000 / this.TICK_RATE);
+    this.emitState([]);
+  }
+
+  stepFrame(dt) {
+    // Runs synchronously inside requestAnimationFrame for 100% jitter-free 60/120/144Hz motion!
+    this.DT = Math.min(0.05, Math.max(0.001, dt));
+    this.tick();
   }
 
   seedWorld() {
