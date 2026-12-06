@@ -1227,26 +1227,31 @@ window.GameRenderer = (() => {
       ctx.stroke();
     }
 
-    // 1. Soft dark ground shadow under the whole snake
+    // 1. Soft dark ground shadow under the whole snake (deeper & grander for MEGA snakes!)
+    const isMega = radius >= 34;
+    const isTitan = radius >= 52;
+    const shOffX = isMega ? 9 : 5;
+    const shOffY = isMega ? 15 : 9;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(headX + 5, headY + 9);
-    for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + 5, _ptsY[i] + 9);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.lineWidth = radius * 2.12;
+    ctx.moveTo(headX + shOffX, headY + shOffY);
+    for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + shOffX, _ptsY[i] + shOffY);
+    ctx.strokeStyle = isMega ? 'rgba(0, 0, 0, 0.54)' : 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = radius * (isMega ? 2.24 : 2.12);
     ctx.stroke();
 
-    // 1b. Epic Skin Bioluminescent Underglow Aura (skipped on Low quality)
-    if (currentQuality !== 'low') {
+    // 1b. Epic Skin Bioluminescent Underglow Aura (intensifies dramatically for MEGA & Titan snakes!)
+    if (currentQuality !== 'low' || isMega) {
       const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
       const prevAlpha = ctx.globalAlpha;
+      const megaPulse = isTitan ? (0.38 + Math.sin(now * 0.008) * 0.1) : (isMega ? 0.28 : 0.16);
       ctx.beginPath();
       ctx.moveTo(headX, headY);
       for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
       ctx.strokeStyle = auraCol;
-      ctx.globalAlpha = prevAlpha * ((worm.boosting || worm.speed) ? 0.34 : 0.16);
-      ctx.lineWidth = radius * ((worm.boosting || worm.speed) ? 2.9 : 2.45);
+      ctx.globalAlpha = prevAlpha * ((worm.boosting || worm.speed) ? Math.max(0.38, megaPulse + 0.1) : megaPulse);
+      ctx.lineWidth = radius * (isTitan ? 3.25 : isMega ? 2.85 : ((worm.boosting || worm.speed) ? 2.9 : 2.45));
       ctx.stroke();
       ctx.globalAlpha = prevAlpha;
     }

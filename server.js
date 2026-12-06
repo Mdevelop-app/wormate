@@ -109,11 +109,12 @@ function pickFoodType(highValueOnly = false) {
 }
 
 function getWormRadius(score) {
-  return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48);
+  // Continuous eating growth: from 12px baby all the way to 94px MEGA Titan!
+  return 10.5 + Math.min(84, Math.pow(Math.max(0, score - 15), 0.36) * 0.92);
 }
 
 function getTargetSegments(score) {
-  return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42));
+  return Math.min(500, Math.floor(10 + Math.pow(Math.max(10, score), 0.56) * 1.15));
 }
 
 class GameRoom {
@@ -268,9 +269,9 @@ class GameRoom {
       startshield: clampSkill(skills && skills.startshield),
       agility: clampSkill(skills && skills.agility)
     };
-    const isBossBot = isBot && Math.random() < 0.2;
+    const isBossBot = isBot && Math.random() < 0.22;
     const startScore = isBot
-      ? (isBossBot ? randInt(900, 3200) : randInt(35, 420))
+      ? (isBossBot ? randInt(1600, 9500) : randInt(35, 520))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = getWormRadius(startScore);
     const segCount = getTargetSegments(startScore);
@@ -1072,7 +1073,7 @@ class GameRoom {
       const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
       const visionBonus = myWorm ? (1 + (myWorm.skills.vision - 1) * 0.06) : 1;
       const radarMult = ((myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0) * visionBonus;
-      const sizeBonus = myWorm ? Math.min(550, (myWorm.radius - 12) * 18) : 0;
+      const sizeBonus = myWorm ? Math.min(1200, (myWorm.radius - 12) * 20) : 0;
       const viewW = (1180 + sizeBonus) * radarMult;
       const viewH = (790 + sizeBonus * 0.7) * radarMult;
 

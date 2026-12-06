@@ -1626,20 +1626,13 @@
       }
     }
 
-    let tier = GROWTH_TIERS[0];
-    for (const t of GROWTH_TIERS) {
-      if (state.me.score >= t.min) tier = t;
-    }
-    if (tier.name !== lastTierName) {
-      if (state.me.score >= 250) {
-        Audio.playLevelUp();
-        showEventBanner(`⬆️ Jauns līmenis: ${tier.name}!`);
-      }
-      lastTierName = tier.name;
-    }
-    hudTier.textContent = tier.name;
-    const pct = Math.min(100, Math.max(6, ((state.me.score - tier.min) / (tier.max - tier.min)) * 100));
-    growthBarFill.style.width = `${pct}%`;
+    // Continuous eating growth indicator (no artificial level caps — grows smoothly as you eat!)
+    const curRadius = 10.5 + Math.min(84, Math.pow(Math.max(0, state.me.score - 15), 0.36) * 0.92);
+    const sizeMult = (curRadius / 12.1).toFixed(1);
+    const megaTag = curRadius >= 52 ? '🔥 MEGA TITĀNS' : curRadius >= 34 ? '🐉 MEGA' : '🐍 Izmērs';
+    hudTier.textContent = `${megaTag} ${sizeMult}x`;
+    const growthPct = Math.min(100, Math.max(5, ((curRadius - 11.5) / 83) * 100));
+    growthBarFill.style.width = `${growthPct}%`;
 
     let effHtml = '';
     if (state.me.activeMult && state.me.activeMult > 1) {
@@ -1791,7 +1784,7 @@
       if (myWormObj) {
         const visionLvl = (Prog.getProfile().skills && Prog.getProfile().skills.vision) || 1;
         const visionZoomMult = 1 - (visionLvl - 1) * 0.045;
-        targetZoom = Math.max(0.42, (1.12 - (myWormObj.radius - 11.5) * 0.019) * visionZoomMult);
+        targetZoom = Math.max(0.28, (1.14 / (1 + (myWormObj.radius - 11.5) * 0.032)) * visionZoomMult);
         if (currState.me && currState.me.effects.radar > 0) targetZoom *= 0.72;
       } else {
         targetZoom = 0.85;

@@ -226,8 +226,8 @@ window.LocalGameEngine = class LocalGameEngine {
     return ch;
   }
 
-  getWormRadius(score) { return 11.5 + Math.min(34.5, Math.pow(Math.max(10, score), 0.42) * 1.48); }
-  getTargetSegments(score) { return Math.min(380, Math.floor(9 + Math.pow(Math.max(10, score), 0.78) * 1.42)); }
+  getWormRadius(score) { return 10.5 + Math.min(84, Math.pow(Math.max(0, score - 15), 0.36) * 0.92); }
+  getTargetSegments(score) { return Math.min(500, Math.floor(10 + Math.pow(Math.max(10, score), 0.56) * 1.15)); }
 
   createWorm({ name, skin, trail = 'default', hat = 'none', ultType = 'shockwave', isBot = false, skills = null }) {
     const id = this.nextId++;
@@ -252,9 +252,9 @@ window.LocalGameEngine = class LocalGameEngine {
       startshield: this.clampSkill(skills && skills.startshield),
       agility: this.clampSkill(skills && skills.agility)
     };
-    const isBossBot = isBot && Math.random() < 0.2;
+    const isBossBot = isBot && Math.random() < 0.22;
     const startScore = isBot
-      ? (isBossBot ? this.randInt(900, 3200) : this.randInt(35, 420))
+      ? (isBossBot ? this.randInt(1600, 9500) : this.randInt(35, 520))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = this.getWormRadius(startScore);
     const segCount = this.getTargetSegments(startScore);
@@ -869,7 +869,7 @@ window.LocalGameEngine = class LocalGameEngine {
     const camY = myWorm ? myWorm.y : (sortedWorms[0] ? sortedWorms[0].y : 0);
     const visionBonus = myWorm ? (1 + (myWorm.skills.vision - 1) * 0.06) : 1;
     const radarMult = ((myWorm && myWorm.effects.radar > 0) ? 1.48 : 1.0) * visionBonus;
-    const sizeBonus = myWorm ? Math.min(550, (myWorm.radius - 12) * 18) : 0;
+    const sizeBonus = myWorm ? Math.min(1200, (myWorm.radius - 12) * 20) : 0;
     const viewW = (1180 + sizeBonus) * radarMult;
     const viewH = (790 + sizeBonus * 0.7) * radarMult;
 
