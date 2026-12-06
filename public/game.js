@@ -1361,6 +1361,7 @@
       const ch = Math.min(100, Math.floor(state.me.ultCharge || 0));
       const icons = { shockwave: '💣', cloak: '👻', feast: '🔥' };
       const ic = icons[state.me.ultType || selectedUlt] || '💥';
+      ultHudBtn.style.setProperty('--ult-pct', `${ch}%`);
       if (ch >= 100) {
         ultHudBtn.classList.add('ready');
         ultHudBtn.innerHTML = `${ic} <span>GATAVS (E)</span>`;
@@ -1454,9 +1455,10 @@
     let lbHtml = '';
     for (const row of state.leaderboard) {
       const isMe = row.id === myWormId;
-      const medal = row.rank === 1 ? '👑' : `${row.rank}.`;
+      const medal = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `${row.rank}.`;
+      const topCls = row.rank <= 3 ? `top-${row.rank}` : '';
       lbHtml += `
-        <li class="lb-item ${isMe ? 'me' : ''}">
+        <li class="lb-item ${topCls} ${isMe ? 'me' : ''}">
           <span class="lb-left">
             <span class="lb-rank">${medal}</span>
             <span class="lb-name">${escapeHtml(row.name)}</span>

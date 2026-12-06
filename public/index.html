@@ -14,18 +14,23 @@
   <canvas id="overlayCanvas"></canvas>
   <canvas id="gameCanvas" class="hidden"></canvas>
 
-  <!-- Top-left controls: SFX, Music, Settings, 3D/2D, Connection Mode, Level, Coins, Rubies, FPS -->
+  <!-- Pro Two-Sided Top HUD Bar -->
   <div class="top-left-bar">
-    <button id="soundToggle" class="icon-btn" title="Skaņas efekti">🔊</button>
-    <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
-    <button id="settingsBtn" class="icon-btn" title="Iestatījumi">⚙️</button>
-    <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 2.5D / 3D">2.5D</button>
+    <div class="btn-dock">
+      <button id="soundToggle" class="icon-btn" title="Skaņas efekti">🔊</button>
+      <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
+      <button id="settingsBtn" class="icon-btn" title="Iestatījumi">⚙️</button>
+      <button id="graphicsToggle" class="icon-btn mode-3d-btn" title="Pārslēgt 2.5D / 3D">2.5D</button>
+    </div>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
-    <div id="levelBadge" class="level-badge">⭐ Lvl 1</div>
-    <div id="leagueBadge" class="league-badge">🥉 Bronza • 0 🏆</div>
+    <div id="fpsBadge" class="fps-badge">60 FPS</div>
+  </div>
+
+  <div class="top-right-wallet">
+    <div id="levelBadge" class="level-badge" title="Atvērt profilu">⭐ Lvl 1</div>
+    <div id="leagueBadge" class="league-badge" title="Atvērt profilu">🥉 Bronza • 0 🏆</div>
     <div id="coinsBadge" class="coins-badge">🪙 120</div>
     <div id="rubiesBadge" class="rubies-badge">💎 5</div>
-    <div id="fpsBadge" class="fps-badge">60 FPS</div>
   </div>
 
   <!-- Live Kill Feed & Event Banner -->
@@ -74,8 +79,9 @@
           />
         </div>
 
-        <!-- Mode & Biome selectors -->
+        <!-- Mode, Biome & Ultimate selectors -->
         <div class="selector-row">
+          <div class="selector-label">SPĒLES REŽĪMS</div>
           <div class="seg-group" id="modeSelector">
             <button class="seg-btn active" data-mode="classic">🍬 Klasiskais</button>
             <button class="seg-btn" data-mode="team">⚔️ Komandas</button>
@@ -84,14 +90,16 @@
         </div>
 
         <div class="selector-row">
+          <div class="selector-label">ARĒNAS TĒMA</div>
           <div class="seg-group" id="themeSelector">
             <button class="seg-btn active" data-theme="meadow">🏜️ Zeme</button>
-            <button class="seg-btn" data-theme="neon">🌃 Neona nakts</button>
+            <button class="seg-btn" data-theme="neon">🌃 Neons</button>
             <button class="seg-btn" data-theme="ice">❄️ Ledus</button>
           </div>
         </div>
 
         <div class="selector-row">
+          <div class="selector-label">SUPER-SPĒJA (TAUSTIŅŠ E)</div>
           <div class="seg-group" id="ultSelector" title="Super-Spēja (aktivizē ar taustiņu E, kad sasniedz 100%)">
             <button class="seg-btn active" data-ult="shockwave">💣 Šoka vilnis</button>
             <button class="seg-btn" data-ult="cloak">👻 Ēnu režīms</button>
