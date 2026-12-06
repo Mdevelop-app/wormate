@@ -79,6 +79,14 @@ window.GameProgression = (() => {
     { day: 7, icon: '👑', label: '+350 🪙 & +10 💎', coins: 350, rubies: 10 }
   ];
 
+  const START_BOOSTS_META = [
+    { id: 'none', icon: '🚫', name: 'Nav', price: 0 },
+    { id: 'magnet', icon: '🧲', name: 'Magnēts 20s', price: 35 },
+    { id: 'x2', icon: '⭐', name: 'x2 Punkti 20s', price: 45 },
+    { id: 'speed', icon: '⚡', name: 'Turbo 20s', price: 35 },
+    { id: 'shield', icon: '🛡️', name: 'Vairogs 20s', price: 50 }
+  ];
+
   const LEAGUES = [
     { icon: '🥉', name: 'Bronza', min: 0, color: '#cd7f32' },
     { icon: '🥈', name: 'Sudrabs', min: 150, color: '#cbd5e1' },
@@ -209,6 +217,14 @@ window.GameProgression = (() => {
     const greedMult = 1 + ((profile.skills.greed || 1) - 1) * 0.12;
     profile.coins += Math.floor(amount * greedMult);
     save();
+  }
+
+  function spendCoins(amount) {
+    if (!amount || amount <= 0) return true;
+    if (profile.coins < amount) return false;
+    profile.coins -= amount;
+    saveNow();
+    return true;
   }
 
   function addRubies(amount) {
@@ -463,6 +479,7 @@ window.GameProgression = (() => {
     WHEEL_PRIZES,
     BATTLE_PASS_TIERS,
     DAILY_REWARDS,
+    START_BOOSTS_META,
     LEAGUES,
     MAX_SKILL_LVL,
     getProfile: () => profile,
@@ -485,6 +502,7 @@ window.GameProgression = (() => {
     spinWheel,
     saveCustomSkin,
     addCoins,
+    spendCoins,
     addRubies,
     addXP,
     isSkinUnlocked,

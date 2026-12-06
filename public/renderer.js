@@ -1451,37 +1451,47 @@ window.GameRenderer = (() => {
     const labelY = headY + radius + 19;
     const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
     const nameColor = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
-    const np = getNameplateSprite(displayName, nameColor);
+    const np = getNameplateSprite(displayName, nameColor, worm.ct || '', worm.cc || '');
     ctx.drawImage(np.c, headX - np.hw, labelY - np.hh);
 
     ctx.restore();
     return { tailX: _ptsX[count - 1], tailY: _ptsY[count - 1] };
   }
 
-  // Nameplate Sprite Cache (~10x faster than strokeText+fillText per frame!)
+  // Nameplate Sprite Cache with Neon Clan Tag support (~10x faster than strokeText+fillText per frame!)
   const nameplateCache = new Map();
-  function getNameplateSprite(text, color) {
-    const key = text + '|' + color;
+  function getNameplateSprite(text, color, clanTag = '', clanColor = '#00f5d4') {
+    const key = text + '|' + color + '|' + clanTag + '|' + clanColor;
     let entry = nameplateCache.get(key);
     if (entry) return entry;
-    if (nameplateCache.size > 160) nameplateCache.clear();
+    if (nameplateCache.size > 180) nameplateCache.clear();
     const c = document.createElement('canvas');
     const tctx = c.getContext('2d');
     tctx.font = '800 13px Nunito, sans-serif';
-    const w = Math.ceil(tctx.measureText(text).width) + 14;
+    const tagStr = clanTag ? `[${clanTag}] ` : '';
+    const tagW = tagStr ? tctx.measureText(tagStr).width : 0;
+    const nameW = tctx.measureText(text).width;
+    const totalW = Math.ceil(tagW + nameW) + 16;
     const h = 24;
-    c.width = w;
+    c.width = totalW;
     c.height = h;
     tctx.font = '800 13px Nunito, sans-serif';
-    tctx.textAlign = 'center';
+    tctx.textAlign = 'left';
     tctx.textBaseline = 'middle';
-    tctx.lineWidth = 3.5;
+    tctx.lineWidth = 3.6;
     tctx.lineJoin = 'round';
-    tctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-    tctx.strokeText(text, w * 0.5, h * 0.5);
+    tctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    let x = 8;
+    if (tagStr) {
+      tctx.strokeText(tagStr, x, h * 0.5);
+      tctx.fillStyle = clanColor || '#00f5d4';
+      tctx.fillText(tagStr, x, h * 0.5);
+      x += tagW;
+    }
+    tctx.strokeText(text, x, h * 0.5);
     tctx.fillStyle = color;
-    tctx.fillText(text, w * 0.5, h * 0.5);
-    entry = { c, hw: w * 0.5, hh: h * 0.5 };
+    tctx.fillText(text, x, h * 0.5);
+    entry = { c, hw: totalW * 0.5, hh: h * 0.5 };
     nameplateCache.set(key, entry);
     return entry;
   }

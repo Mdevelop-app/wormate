@@ -91,6 +91,9 @@
   const teamBlueScore = document.getElementById('teamBlueScore');
   const teamRedFill = document.getElementById('teamRedFill');
   const nicknameInput = document.getElementById('nicknameInput');
+  const clanTagInput = document.getElementById('clanTagInput');
+  const clanColorInput = document.getElementById('clanColorInput');
+  const startBoostSelector = document.getElementById('startBoostSelector');
   const roomInput = document.getElementById('roomInput');
   const playBtn = document.getElementById('playBtn');
   const respawnBtn = document.getElementById('respawnBtn');
@@ -230,8 +233,29 @@
   let selectedMode = localStorage.getItem('wormate_mode') || 'classic';
   let selectedTheme = localStorage.getItem('wormate_theme') || 'meadow';
   let selectedUlt = localStorage.getItem('wormate_ult') || 'shockwave';
+  let selectedStartBoost = 'none';
   let lastRunStats = { score: 0, length: 0, kills: 0, time: '0s' };
   nicknameInput.value = localStorage.getItem('wormate_nick') || '';
+  if (clanTagInput) clanTagInput.value = localStorage.getItem('wormate_clan') || '';
+  if (clanColorInput) {
+    clanColorInput.value = localStorage.getItem('wormate_clan_col') || '#00f5d4';
+    if (clanTagInput) clanTagInput.style.color = clanColorInput.value;
+    clanColorInput.addEventListener('input', () => {
+      if (clanTagInput) clanTagInput.style.color = clanColorInput.value;
+      localStorage.setItem('wormate_clan_col', clanColorInput.value);
+    });
+  }
+  if (startBoostSelector) {
+    startBoostSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.boost-chip');
+      if (!btn) return;
+      selectedStartBoost = btn.dataset.boost || 'none';
+      startBoostSelector.querySelectorAll('.boost-chip').forEach(b => {
+        b.classList.toggle('active', b.dataset.boost === selectedStartBoost);
+      });
+      Audio.playEmote();
+    });
+  }
   roomInput.value = localStorage.getItem('wormate_room') || '';
 
   const ULT_DESCRIPTIONS = {
@@ -1483,12 +1507,37 @@
     if (!Prog.isSkinUnlocked(skin)) return;
     Audio.unlock();
     const nick = nicknameInput.value.trim() || 'Spēlētājs';
+    const clanTag = clanTagInput ? clanTagInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
+    const clanColor = clanColorInput ? clanColorInput.value : '#00f5d4';
     const room = roomInput.value.trim().toUpperCase() || 'PUBLIC';
     localStorage.setItem('wormate_nick', nick);
+    localStorage.setItem('wormate_clan', clanTag);
+    localStorage.setItem('wormate_clan_col', clanColor);
     localStorage.setItem('wormate_room', room === 'PUBLIC' ? '' : room);
+
+    let boostToUse = 'none';
+    if (selectedStartBoost && selectedStartBoost !== 'none' && Prog.START_BOOSTS_META) {
+      const bMeta = Prog.START_BOOSTS_META.find(b => b.id === selectedStartBoost);
+      if (bMeta && bMeta.price > 0) {
+        if (Prog.spendCoins(bMeta.price)) {
+          boostToUse = bMeta.id;
+          refreshProfileUI();
+        } else {
+          showEventBanner(`🪙 Nepietiek monētu starta bonusam (${bMeta.price} 🪙) — sāc bez bonusa!`);
+        }
+      }
+      selectedStartBoost = 'none';
+      if (startBoostSelector) {
+        startBoostSelector.querySelectorAll('.boost-chip').forEach(b => b.classList.toggle('active', b.dataset.boost === 'none'));
+      }
+    }
+
     sendMsg({
       type: 'join',
       name: nick,
+      clanTag,
+      clanColor,
+      startBoost: boostToUse,
       skin: skin.id,
       trail: Prog.getProfile().selectedTrail || 'default',
       hat: Prog.getProfile().selectedHat || 'none',
@@ -1811,11 +1860,12 @@
       const isMe = row.id === myWormId;
       const medal = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `${row.rank}.`;
       const topCls = row.rank <= 3 ? `top-${row.rank}` : '';
+      const clanHtml = row.ct ? `<span class="lb-clan" style="color:${escapeHtml(row.cc || '#00f5d4')}">[${escapeHtml(row.ct)}]</span>` : '';
       lbHtml += `
         <li class="lb-item ${topCls} ${isMe ? 'me' : ''}">
           <span class="lb-left">
             <span class="lb-rank">${medal}</span>
-            <span class="lb-name">${escapeHtml(row.name)}</span>
+            <span class="lb-name">${clanHtml}${escapeHtml(row.name)}</span>
           </span>
           <span class="lb-score">${row.score}</span>
         </li>

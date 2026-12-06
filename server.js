@@ -246,7 +246,7 @@ class GameRoom {
     return ch;
   }
 
-  createWorm({ name, skin, trail = 'default', hat = 'none', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
+  createWorm({ name, skin, trail = 'default', hat = 'none', clanTag = '', clanColor = '#00f5d4', startBoost = 'none', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
     const id = nextId++;
     let spawnPos = randomPointInCircle(this.worldRadius * 0.72);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -295,7 +295,9 @@ class GameRoom {
       segAngle += turnPerSeg;
     }
 
-    const startShieldSec = !isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0;
+    const startShieldSec = (!isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0) + (startBoost === 'shield' ? 20 : 0);
+    const cleanClan = typeof clanTag === 'string' ? clanTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
+    const cleanClanColor = typeof clanColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(clanColor) ? clanColor : '#00f5d4';
 
     let team = null;
     if (this.mode === 'team') {
@@ -313,6 +315,8 @@ class GameRoom {
       skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14) + 1],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
       hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns', 'bp_crown'].includes(hat) ? hat : 'none',
+      clanTag: cleanClan,
+      clanColor: cleanClanColor,
       team,
       isBot,
       ws,
@@ -336,7 +340,13 @@ class GameRoom {
       emote: null,
       emoteTimer: 0,
       slowed: false,
-      effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: startShieldSec },
+      effects: {
+        magnet: startBoost === 'magnet' ? 20 : 0,
+        x2: startBoost === 'x2' ? 20 : 0,
+        x5: 0, x10: 0, fever: 0,
+        speed: startBoost === 'speed' ? 20 : 0,
+        radar: 0, ghost: 0, freeze: 0, shield: startShieldSec
+      },
       segments,
       aiTimer: 0,
       aiWanderAngle: angle,
@@ -356,7 +366,11 @@ class GameRoom {
     const skin = SKIN_IDS[Math.floor(Math.random() * 10)];
     const botHats = ['none', 'none', 'none', 'shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
     const hat = botHats[Math.floor(Math.random() * botHats.length)];
-    return this.createWorm({ name, skin, hat, isBot: true });
+    const botClans = ['', '', '', '', 'LV', 'PRO', 'VIP', 'BOSS'];
+    const botClanColors = ['#00f5d4', '#ffbe0b', '#ff4d94', '#70ff4d', '#a78bfa'];
+    const clanTag = botClans[Math.floor(Math.random() * botClans.length)];
+    const clanColor = botClanColors[Math.floor(Math.random() * botClanColors.length)];
+    return this.createWorm({ name, skin, hat, clanTag, clanColor, isBot: true });
   }
 
   updateCreatures() {
@@ -1048,7 +1062,7 @@ class GameRoom {
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
     const leaderboard = includeHeavyMeta ? sortedWorms.slice(0, 10).map((w, idx) => ({
-      id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin
+      id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin, ct: w.clanTag || '', cc: w.clanColor || ''
     })) : null;
 
     let onlinePlayers = 0;
@@ -1164,7 +1178,7 @@ class GameRoom {
           (w.slowed ? 2048 : 0);
 
         visWorms.push({
-          id: w.id, name: w.name, skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
+          id: w.id, name: w.name, ct: w.clanTag || '', cc: w.clanColor || '', skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
@@ -1293,8 +1307,11 @@ wss.on('connection', (ws) => {
       const skin = typeof msg.skin === 'string' ? msg.skin : 'cobra';
       const trail = typeof msg.trail === 'string' ? msg.trail : 'default';
       const hat = typeof msg.hat === 'string' ? msg.hat : 'none';
+      const clanTag = typeof msg.clanTag === 'string' ? msg.clanTag : '';
+      const clanColor = typeof msg.clanColor === 'string' ? msg.clanColor : '#00f5d4';
+      const startBoost = ['magnet', 'x2', 'speed', 'shield'].includes(msg.startBoost) ? msg.startBoost : 'none';
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
-      const worm = activeRoom.createWorm({ name, skin, trail, hat, ultType, isBot: false, ws, skills: msg.skills });
+      const worm = activeRoom.createWorm({ name, skin, trail, hat, clanTag, clanColor, startBoost, ultType, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
     } else if (msg.type === 'input') {

@@ -1945,3 +1945,129 @@ html, body {
 .daily-icon {
   font-size: 22px;
 }
+
+/* =========================================================
+   ULTRA-MODERN 2026 GAMING UI POLISH (Clan Tag, Start Boosts, Neon Rim)
+   ========================================================= */
+.menu-layout {
+  max-width: 870px;
+}
+
+.menu-card {
+  position: relative;
+  overflow: hidden;
+  max-width: 475px !important;
+  padding: 20px 22px 16px !important;
+  background: linear-gradient(160deg, rgba(16, 21, 34, 0.92) 0%, rgba(9, 12, 21, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+.menu-card::before,
+.missions-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #00f5d4, #ffbe0b, #ff007f, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.missions-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(16, 21, 34, 0.92) 0%, rgba(9, 12, 21, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+.input-row-pro {
+  grid-template-columns: 98px 1.35fr 0.85fr !important;
+  gap: 7px !important;
+}
+
+.clan-input-wrap {
+  display: flex;
+  align-items: center;
+  background: rgba(6, 9, 16, 0.72);
+  border: 1.5px solid rgba(0, 245, 212, 0.35);
+  border-radius: 12px;
+  padding: 0 5px 0 8px;
+  gap: 4px;
+}
+
+.clan-input-wrap input[type="text"] {
+  border: none !important;
+  background: transparent !important;
+  padding: 9px 0 !important;
+  width: 52px !important;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #00f5d4 !important;
+  box-shadow: none !important;
+}
+
+.clan-input-wrap input[type="color"] {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.start-boost-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.boost-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 9, 16, 0.58);
+  color: #dfe8d8;
+  font-family: 'Nunito', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.boost-chip small {
+  font-size: 10px;
+  color: #ffdf5e;
+  font-weight: 800;
+}
+
+.boost-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 214, 112, 0.55);
+  background: rgba(255, 214, 112, 0.12);
+}
+
+.boost-chip.active {
+  border-color: #00f5d4;
+  background: linear-gradient(135deg, rgba(0, 245, 212, 0.22), rgba(58, 134, 255, 0.18));
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.32);
+}
+
+.lb-clan {
+  font-weight: 900;
+  margin-right: 3px;
+  text-shadow: 0 0 8px currentColor;
+}
+
+.input-row input:focus {
+  outline: none;
+  border-color: #00f5d4 !important;
+  box-shadow: 0 0 0 3px rgba(0, 245, 212, 0.16);
+}
