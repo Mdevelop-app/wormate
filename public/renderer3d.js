@@ -19,16 +19,13 @@ window.GameRenderer3D = class GameRenderer3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
 
     this.themeId = localStorage.getItem('wormate_theme') || 'meadow';
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#dff0ca');
-    this.scene.fog = new THREE.Fog('#dff0ca', 1700, 3600);
-
-    // Build procedural studio reflection environment for true glossy PBR metals & candies
-    this.buildStudioEnvironment();
+    this.scene.background = new THREE.Color('#3b2617');
+    this.scene.fog = new THREE.Fog('#3b2617', 1700, 3600);
 
     // Cinematic 3D perspective camera
     this.baseFov = 44;
@@ -257,16 +254,19 @@ window.GameRenderer3D = class GameRenderer3D {
   }
 
   initInstancedSystems() {
+    const initColor = new THREE.Color('#ffffff');
+
     // 1. ALL solid snake segments in ONE SINGLE WebGL draw call with glossy 3D scales!
     this.MAX_SEGMENTS = 3600;
     const solidSegMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       bumpMap: this.buildScaleBumpTexture(),
       bumpScale: 0.14,
-      roughness: 0.18,
-      metalness: 0.24
+      roughness: 0.28,
+      metalness: 0.12
     });
     this.solidSegInst = new THREE.InstancedMesh(this.geo.segSphere, solidSegMat, this.MAX_SEGMENTS);
+    this.solidSegInst.setColorAt(0, initColor); // Pre-allocate instanceColor BEFORE first render!
     this.solidSegInst.castShadow = true;
     this.solidSegInst.receiveShadow = false;
     this.solidSegInst.frustumCulled = false;
@@ -275,12 +275,9 @@ window.GameRenderer3D = class GameRenderer3D {
 
     // 1b. ALL glowing nectar orbs (jelly & candy) in ONE SINGLE draw call!
     this.MAX_NECTAR = 900;
-    const nectarMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.14,
-      metalness: 0.18
-    });
+    const nectarMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     this.nectarInst = new THREE.InstancedMesh(this.geo.jelly, nectarMat, this.MAX_NECTAR);
+    this.nectarInst.setColorAt(0, initColor);
     this.nectarInst.frustumCulled = false;
     this.nectarInst.count = 0;
     this.scene.add(this.nectarInst);
@@ -304,10 +301,11 @@ window.GameRenderer3D = class GameRenderer3D {
     this.MAX_SPIKES = 600;
     const spikeMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.18,
-      metalness: 0.65
+      roughness: 0.22,
+      metalness: 0.55
     });
     this.spikeInst = new THREE.InstancedMesh(this.geo.dorsalSpike, spikeMat, this.MAX_SPIKES);
+    this.spikeInst.setColorAt(0, initColor);
     this.spikeInst.frustumCulled = false;
     this.spikeInst.count = 0;
     this.scene.add(this.spikeInst);
@@ -316,6 +314,7 @@ window.GameRenderer3D = class GameRenderer3D {
     this.MAX_PARTICLES = 360;
     const ptMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     this.particleInst = new THREE.InstancedMesh(this.geo.particle, ptMat, this.MAX_PARTICLES);
+    this.particleInst.setColorAt(0, initColor);
     this.particleInst.frustumCulled = false;
     this.particleInst.count = 0;
     this.scene.add(this.particleInst);
@@ -373,15 +372,15 @@ window.GameRenderer3D = class GameRenderer3D {
       };
     }
     return {
-      sky: '#dff0ca',
-      outer: '#e6b8c2',
-      bg: '#e6f3d4',
-      hexA: '#e2f0cf',
-      hexB: '#f1f9e6',
-      hexStroke: 'rgba(130, 175, 100, 0.28)',
+      sky: '#362315',
+      outer: '#26140c',
+      bg: '#523722',
+      hexA: '#4a311e',
+      hexB: '#63432b',
+      hexStroke: 'rgba(28, 15, 6, 0.58)',
       beacons: ['#ff4d6d', '#ffbe0b', '#2ec4b6', '#8338ec', '#3a86ff', '#ff9f1c'],
-      moteColor: '#fff5b8',
-      sunIntensity: 0.95
+      moteColor: '#ffe066',
+      sunIntensity: 0.9
     };
   }
 
