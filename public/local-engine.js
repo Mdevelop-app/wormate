@@ -3,18 +3,18 @@
 window.LocalGameEngine = class LocalGameEngine {
   constructor(onMessage) {
     this.onMessage = onMessage;
-    this.BASE_WORLD_RADIUS = 3600;
-    this.BR_MIN_RADIUS = 520;
+    this.BASE_WORLD_RADIUS = 6400;
+    this.BR_MIN_RADIUS = 850;
     this.worldRadius = this.BASE_WORLD_RADIUS;
     this.mode = 'classic';
     this.TICK_RATE = 30;
     this.DT = 1 / this.TICK_RATE;
-    this.TARGET_FOOD_COUNT = 880;
-    this.TARGET_POWERUP_COUNT = 22;
-    this.TARGET_BUG_COUNT = 20;
-    this.TARGET_DRAGONFLY_COUNT = 9;
-    this.TARGET_CHEST_COUNT = 8;
-    this.MIN_TOTAL_WORMS = 16;
+    this.TARGET_FOOD_COUNT = 1650;
+    this.TARGET_POWERUP_COUNT = 36;
+    this.TARGET_BUG_COUNT = 32;
+    this.TARGET_DRAGONFLY_COUNT = 15;
+    this.TARGET_CHEST_COUNT = 14;
+    this.MIN_TOTAL_WORMS = 22;
 
     this.SKIN_IDS = (window.WORM_SKINS || []).map(s => s.id);
     if (this.SKIN_IDS.length === 0) this.SKIN_IDS = ['rainbow'];

@@ -5,16 +5,16 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const BASE_WORLD_RADIUS = 3600;
-const BR_MIN_RADIUS = 520;
+const BASE_WORLD_RADIUS = 6400;
+const BR_MIN_RADIUS = 850;
 const TICK_RATE = 60;
 let DT = 1 / TICK_RATE;
-const TARGET_FOOD_COUNT = 940;
-const TARGET_POWERUP_COUNT = 22;
-const TARGET_BUG_COUNT = 20;
-const TARGET_DRAGONFLY_COUNT = 9;
-const TARGET_CHEST_COUNT = 8;
-const MIN_TOTAL_WORMS = 16;
+const TARGET_FOOD_COUNT = 1850;
+const TARGET_POWERUP_COUNT = 38;
+const TARGET_BUG_COUNT = 34;
+const TARGET_DRAGONFLY_COUNT = 16;
+const TARGET_CHEST_COUNT = 14;
+const MIN_TOTAL_WORMS = 22;
 
 const SKIN_IDS = [
   'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
