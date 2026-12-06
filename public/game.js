@@ -1688,6 +1688,11 @@
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
+    if (document.hidden) {
+      requestAnimationFrame(frame);
+      return;
+    }
+
     fpsFrames++;
     if (now - fpsLastCheck >= 500) {
       const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));

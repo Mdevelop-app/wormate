@@ -1251,16 +1251,18 @@ window.GameRenderer = (() => {
       ctx.globalAlpha = prevAlpha;
     }
 
-    // 2. Smooth continuous dark outer skin silhouette (zero gaps!)
+    // 2. Smooth continuous dark outer skin silhouette (zero gaps, LOD step for long snakes!)
     const basePal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
+    const lineStep = count > 90 ? 2 : 1;
     ctx.beginPath();
     ctx.moveTo(headX, headY);
-    for (let i = 1; i < count; i++) ctx.lineTo(_ptsX[i], _ptsY[i]);
+    for (let i = 1; i < count; i += lineStep) ctx.lineTo(_ptsX[i], _ptsY[i]);
+    if (lineStep > 1) ctx.lineTo(_ptsX[count - 1], _ptsY[count - 1]);
     ctx.strokeStyle = basePal.edge;
     ctx.lineWidth = radius * 2.04;
     ctx.stroke();
 
-    // 3. Layered overlapping painted reptilian diamond scales (Sprite Atlas + Fast Matrix + Adaptive LOD!)
+    // 3. Layered overlapping painted reptilian diamond scales (Direct 2D Matrix — Zero atan2/sin/cos/translate/rotate!)
     const boostWavePos = (now * 0.045) % 24;
     const accType = skin.accessory;
     const pad = radius * 2.2;
@@ -1273,6 +1275,8 @@ window.GameRenderer = (() => {
     if (count > 220) stride = zoom < 0.78 ? 3 : 2;
     else if (count > 105 && (zoom < 0.85 || currentQuality !== 'ultra')) stride = 2;
     const baseMatrix = ctx.getTransform();
+    const bmA = baseMatrix.a, bmD = baseMatrix.d, bmE = baseMatrix.e, bmF = baseMatrix.f;
+    const headCos = Math.cos(angle), headSin = Math.sin(angle);
 
     for (let i = count - 1; i >= 0; i -= stride) {
       if (stride > 1 && i < stride && i > 0) i = 0;
@@ -1282,11 +1286,17 @@ window.GameRenderer = (() => {
 
       const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.06 : 1);
       const segR = radius * tailFactor;
-      const segAngle = i === 0 ? angle : Math.atan2(_ptsY[i - 1] - py, _ptsX[i - 1] - px);
+      let cos = headCos, sin = headSin;
+      if (i > 0) {
+        const dx = _ptsX[i - 1] - px;
+        const dy = _ptsY[i - 1] - py;
+        const invLen = 1 / (Math.sqrt(dx * dx + dy * dy) || 1);
+        cos = dx * invLen;
+        sin = dy * invLen;
+      }
       const pal = skin.scalePalette ? skin.scalePalette(i) : { edge: '#14331a', mid: skin.colorAt(i), ridge: '#ffffff' };
 
-      ctx.translate(px, py);
-      ctx.rotate(segAngle);
+      ctx.setTransform(bmA * cos, bmA * sin, -bmD * sin, bmD * cos, bmA * px + bmE, bmD * py + bmF);
 
       // Epic side spikes / flame fins along the body
       if (i > 1 && i < count - 3 && i % 3 === 0) {
@@ -1335,9 +1345,8 @@ window.GameRenderer = (() => {
         ctx.arc(0, ((i % 2 === 0) ? 1 : -1) * segR * 0.32, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      ctx.setTransform(baseMatrix);
     }
+    ctx.setTransform(baseMatrix);
 
     // 4. Flicking forked red snake tongue!
     const tongueCycle = (now + worm.id * 617) % 2800;

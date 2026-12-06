@@ -856,9 +856,23 @@ window.LocalGameEngine = class LocalGameEngine {
     const viewH = (790 + sizeBonus * 0.7) * radarMult;
 
     const visFoods = [];
-    for (const f of this.foods.values()) {
-      if (Math.abs(f.x - camX) <= viewW && Math.abs(f.y - camY) <= viewH) {
-        visFoods.push([f.id, Math.round(f.x), Math.round(f.y), f.type, f.radius, f.color, f.loot ? 1 : 0]);
+    const fCell = 260;
+    const gxMin = Math.floor((camX - viewW) / fCell);
+    const gxMax = Math.floor((camX + viewW) / fCell);
+    const gyMin = Math.floor((camY - viewH) / fCell);
+    const gyMax = Math.floor((camY + viewH) / fCell);
+    for (let gx = gxMin; gx <= gxMax; gx++) {
+      const rowKey = (gx + 500) * 1000;
+      for (let gy = gyMin; gy <= gyMax; gy++) {
+        const bucket = this.foodGrid.get(rowKey + (gy + 500));
+        if (!bucket || bucket.length === 0) continue;
+        for (let bi = 0; bi < bucket.length; bi++) {
+          const f = bucket[bi];
+          if (!this.foods.has(f.id)) continue;
+          if (Math.abs(f.x - camX) <= viewW && Math.abs(f.y - camY) <= viewH) {
+            visFoods.push([f.id, Math.round(f.x), Math.round(f.y), f.type, f.radius, f.color, f.loot ? 1 : 0]);
+          }
+        }
       }
     }
     const visPowerups = [];
