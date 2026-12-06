@@ -157,7 +157,7 @@ class GameRoom {
     for (let i = 0; i < MIN_TOTAL_WORMS; i++) this.spawnBot();
   }
 
-  spawnFood(x, y, forcedType = null, isLoot = false) {
+  spawnFood(x, y, forcedType = null, isLoot = false, forcedValue = null) {
     const maxR = Math.max(120, this.worldRadius - 80);
     const pos = (x !== undefined && y !== undefined) ? { x, y } : randomPointInCircle(maxR);
     const dist = Math.hypot(pos.x, pos.y);
@@ -171,14 +171,17 @@ class GameRoom {
       ? FOOD_TYPES.find(f => f.type === forcedType) || pickFoodType()
       : pickFoodType(isLoot);
 
+    const val = forcedValue !== null ? Math.max(2, Math.round(forcedValue)) : (isLoot ? Math.round(ft.value * 1.4) : ft.value);
+    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(8, Math.floor((forcedValue - 18) * 0.22)) : 0;
+
     const id = nextId++;
     const food = {
       id,
       x: pos.x,
       y: pos.y,
       type: ft.type,
-      value: isLoot ? Math.round(ft.value * 1.4) : ft.value,
-      radius: ft.radius,
+      value: val,
+      radius: ft.radius + radiusBoost,
       color: CANDY_COLORS[Math.floor(Math.random() * CANDY_COLORS.length)],
       loot: isLoot
     };
@@ -436,11 +439,17 @@ class GameRoom {
     if (!this.worms.has(worm.id)) return;
     this.worms.delete(worm.id);
 
-    const step = Math.max(1, Math.floor(worm.segments.length / Math.min(48, Math.max(10, Math.floor(worm.score / 8)))));
-    for (let i = 0; i < worm.segments.length; i += step) {
-      const seg = worm.segments[i];
-      const jitter = worm.radius * 0.7;
-      this.spawnFood(seg.x + rand(-jitter, jitter), seg.y + rand(-jitter, jitter), null, true);
+    // Drop 100% of the snake's collected food/score along its entire body!
+    const totalMass = Math.max(20, Math.floor(worm.score));
+    const dropCount = Math.min(90, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 12))));
+    const perDropValue = totalMass / dropCount;
+
+    for (let k = 0; k < dropCount; k++) {
+      const segIdx = Math.min(worm.segments.length - 1, Math.floor((k / dropCount) * worm.segments.length));
+      const seg = worm.segments[segIdx];
+      const jitter = worm.radius * 0.78;
+      const forcedType = perDropValue >= 22 ? 'cake' : perDropValue >= 14 ? 'donut' : null;
+      this.spawnFood(seg.x + rand(-jitter, jitter), seg.y + rand(-jitter, jitter), forcedType, true, perDropValue);
     }
 
     if (killer && this.worms.has(killer.id)) {

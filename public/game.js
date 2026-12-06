@@ -371,7 +371,7 @@
     const skin = window.WORM_SKINS[selectedSkinIdx];
     const segCount = 16;
     const radius = 15;
-    const startX = 184;
+    const startX = 180;
     const baseY = ph / 2 + 2;
 
     const pts = [];
@@ -382,6 +382,19 @@
       });
     }
 
+    // Glowing aura under preview snake
+    const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
+    pctx.save();
+    pctx.lineCap = 'round';
+    pctx.beginPath();
+    pctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < segCount; i++) pctx.lineTo(pts[i].x, pts[i].y);
+    pctx.strokeStyle = auraCol;
+    pctx.globalAlpha = 0.25;
+    pctx.lineWidth = radius * 2.55;
+    pctx.stroke();
+    pctx.restore();
+
     for (let i = segCount - 1; i >= 0; i--) {
       const p = pts[i];
       const segR = i > segCount - 4 ? radius * (0.62 + (segCount - i) * 0.1) : radius;
@@ -391,6 +404,19 @@
       pctx.save();
       pctx.translate(p.x, p.y);
       pctx.rotate(segAngle);
+
+      if (i > 1 && i < segCount - 2 && i % 3 === 0 && (skin.accessory === 'dragon' || skin.accessory === 'magma')) {
+        for (const side of [-1, 1]) {
+          pctx.beginPath();
+          pctx.moveTo(segR * 0.2, side * segR * 0.78);
+          pctx.lineTo(-segR * 0.55, side * segR * 1.35);
+          pctx.lineTo(-segR * 0.4, side * segR * 0.65);
+          pctx.closePath();
+          pctx.fillStyle = skin.accessory === 'magma' ? '#ff7b00' : pal.ridge;
+          pctx.fill();
+        }
+      }
+
       pctx.beginPath();
       pctx.ellipse(0, 0, segR * 0.88, segR * 0.98, 0, 0, Math.PI * 2);
       pctx.fillStyle = pal.edge;
@@ -405,10 +431,15 @@
       pctx.ellipse(segR * 0.14, 0, segR * 0.54, segR * 0.3, 0, 0, Math.PI * 2);
       pctx.fillStyle = pal.ridge;
       pctx.fill();
+      pctx.beginPath();
+      pctx.ellipse(segR * 0.24, -segR * 0.05, segR * 0.22, segR * 0.09, 0, 0, Math.PI * 2);
+      pctx.fillStyle = 'rgba(255,255,255,0.45)';
+      pctx.fill();
       pctx.restore();
     }
 
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
+    if (R.drawEpicHeadgear) R.drawEpicHeadgear(pctx, pts[0].x, pts[0].y, 0, radius, skin, t);
   }
 
   function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {

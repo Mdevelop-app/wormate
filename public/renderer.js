@@ -1074,8 +1074,22 @@ window.GameRenderer = (() => {
     ctx.beginPath();
     ctx.moveTo(pts[0].x + 5, pts[0].y + 9);
     for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x + 5, pts[i].y + 9);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.lineWidth = radius * 2.08;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = radius * 2.12;
+    ctx.stroke();
+    ctx.restore();
+
+    // 1b. Epic Skin Bioluminescent Underglow Aura along the whole snake!
+    const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = auraCol;
+    ctx.globalAlpha = (worm.boosting || worm.speed) ? 0.34 : 0.16;
+    ctx.lineWidth = radius * ((worm.boosting || worm.speed) ? 2.9 : 2.45);
     ctx.stroke();
     ctx.restore();
 
@@ -1088,18 +1102,18 @@ window.GameRenderer = (() => {
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < count; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.strokeStyle = basePal.edge;
-    ctx.lineWidth = radius * 2.02;
+    ctx.lineWidth = radius * 2.04;
     ctx.stroke();
     ctx.restore();
 
-    // 3. Layered overlapping painted reptilian diamond scales from tail to head!
+    // 3. Layered overlapping painted reptilian diamond scales + EPIC body armor/fins!
     const boostWavePos = (now * 0.045) % 24;
+    const accType = skin.accessory;
     for (let i = count - 1; i >= 0; i--) {
       const p = pts[i];
-      const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.04 : 1);
+      const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.06 : 1);
       const segR = radius * tailFactor;
 
-      // Tangent direction along spine
       const segAngle = i === 0
         ? angle
         : Math.atan2(pts[i - 1].y - p.y, pts[i - 1].x - p.x);
@@ -1110,19 +1124,48 @@ window.GameRenderer = (() => {
       ctx.translate(p.x, p.y);
       ctx.rotate(segAngle);
 
+      // Epic side spikes / flame fins along the body!
+      if (i > 1 && i < count - 3 && i % 3 === 0) {
+        if (accType === 'dragon') {
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(segR * 0.25, side * segR * 0.78);
+            ctx.lineTo(-segR * 0.55, side * segR * 1.38);
+            ctx.lineTo(-segR * 0.45, side * segR * 0.65);
+            ctx.closePath();
+            ctx.fillStyle = pal.ridge;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        } else if (accType === 'magma') {
+          const flick = Math.sin(now * 0.02 + i) * 0.22;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(segR * 0.2, side * segR * 0.75);
+            ctx.quadraticCurveTo(-segR * 0.2, side * segR * (1.35 + flick), -segR * 0.75, side * segR * 0.95);
+            ctx.lineTo(-segR * 0.35, side * segR * 0.6);
+            ctx.closePath();
+            ctx.fillStyle = '#ff7b00';
+            ctx.fill();
+          }
+        }
+      }
+
       // Cylindrical shaded base ring
       ctx.beginPath();
-      ctx.ellipse(0, 0, segR * 0.86, segR * 0.96, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, segR * 0.86, segR * 0.98, 0, 0, Math.PI * 2);
       ctx.fillStyle = pal.edge;
       ctx.fill();
 
-      // 2 Side flank scales (darker mid tone)
+      // 2 Side flank scales
       for (const side of [-1, 1]) {
         ctx.beginPath();
-        ctx.ellipse(-segR * 0.08, side * segR * 0.56, segR * 0.56, segR * 0.34, side * 0.16, 0, Math.PI * 2);
+        ctx.ellipse(-segR * 0.08, side * segR * 0.56, segR * 0.58, segR * 0.35, side * 0.16, 0, Math.PI * 2);
         ctx.fillStyle = pal.mid;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.38)';
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
@@ -1130,23 +1173,46 @@ window.GameRenderer = (() => {
       // 2 Upper-mid glossy scales
       for (const side of [-1, 1]) {
         ctx.beginPath();
-        ctx.ellipse(segR * 0.14, side * segR * 0.28, segR * 0.52, segR * 0.3, side * 0.08, 0, Math.PI * 2);
+        ctx.ellipse(segR * 0.14, side * segR * 0.28, segR * 0.54, segR * 0.31, side * 0.08, 0, Math.PI * 2);
         ctx.fillStyle = pal.mid;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
         ctx.lineWidth = 1.0;
         ctx.stroke();
       }
 
-      // Bright glossy central dorsal diamond scale!
-      const isBoostLit = (worm.boosting || worm.speed) && Math.abs((i % 24) - boostWavePos) < 2.5;
+      // Bright glossy central dorsal diamond scale + specular shine!
+      const isBoostLit = (worm.boosting || worm.speed) && Math.abs((i % 24) - boostWavePos) < 2.6;
       ctx.beginPath();
-      ctx.ellipse(segR * 0.18, 0, segR * 0.54, segR * 0.29, 0, 0, Math.PI * 2);
+      ctx.ellipse(segR * 0.18, 0, segR * 0.56, segR * 0.3, 0, 0, Math.PI * 2);
       ctx.fillStyle = isBoostLit ? '#ffffff' : pal.ridge;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
       ctx.lineWidth = 0.9;
       ctx.stroke();
+
+      // Glossy 3D specular glint on ridge
+      ctx.beginPath();
+      ctx.ellipse(segR * 0.26, -segR * 0.06, segR * 0.24, segR * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fill();
+
+      // Cyber neon chevron / Galaxy twinkling star on spine
+      if (accType === 'cyber' && i % 3 === 0) {
+        ctx.strokeStyle = '#00f5d4';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-segR * 0.18, -segR * 0.48);
+        ctx.lineTo(segR * 0.32, 0);
+        ctx.lineTo(-segR * 0.18, segR * 0.48);
+        ctx.stroke();
+      } else if (accType === 'galaxy' && i % 4 === 0) {
+        const tw = 0.5 + 0.5 * Math.sin(now * 0.012 + i);
+        ctx.fillStyle = `rgba(255, 255, 255, ${tw.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, ((i % 2 === 0) ? 1 : -1) * segR * 0.32, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
     }
@@ -1305,6 +1371,7 @@ window.GameRenderer = (() => {
     drawChest,
     drawGoldenCake,
     drawWormEyes,
+    drawEpicHeadgear,
     drawWorm,
     drawMinimap
   };

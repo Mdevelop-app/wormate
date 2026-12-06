@@ -138,17 +138,19 @@ window.LocalGameEngine = class LocalGameEngine {
     return this.FOOD_TYPES[0];
   }
 
-  spawnFood(x, y, forcedType = null, isLoot = false) {
+  spawnFood(x, y, forcedType = null, isLoot = false, forcedValue = null) {
     const maxR = Math.max(120, this.worldRadius - 80);
     const pos = (x !== undefined && y !== undefined) ? { x, y } : this.randomPointInCircle(maxR);
     const dist = Math.hypot(pos.x, pos.y);
     if (dist > maxR) { const s = maxR / dist; pos.x *= s; pos.y *= s; }
     const ft = forcedType ? this.FOOD_TYPES.find(f => f.type === forcedType) || this.pickFoodType() : this.pickFoodType(isLoot);
+    const val = forcedValue !== null ? Math.max(2, Math.round(forcedValue)) : (isLoot ? Math.round(ft.value * 1.4) : ft.value);
+    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(8, Math.floor((forcedValue - 18) * 0.22)) : 0;
     const id = this.nextId++;
     const food = {
       id, x: pos.x, y: pos.y, type: ft.type,
-      value: isLoot ? Math.round(ft.value * 1.4) : ft.value,
-      radius: ft.radius,
+      value: val,
+      radius: ft.radius + radiusBoost,
       color: this.CANDY_COLORS[Math.floor(Math.random() * this.CANDY_COLORS.length)],
       loot: isLoot
     };
@@ -348,11 +350,18 @@ window.LocalGameEngine = class LocalGameEngine {
   killWorm(worm, killer = null, reason = 'wall') {
     if (!this.worms.has(worm.id)) return;
     this.worms.delete(worm.id);
-    const step = Math.max(1, Math.floor(worm.segments.length / Math.min(48, Math.max(10, Math.floor(worm.score / 8)))));
-    for (let i = 0; i < worm.segments.length; i += step) {
-      const seg = worm.segments[i];
-      const jitter = worm.radius * 0.7;
-      this.spawnFood(seg.x + this.rand(-jitter, jitter), seg.y + this.rand(-jitter, jitter), null, true);
+
+    // Drop 100% of the snake's collected food/score along its entire body!
+    const totalMass = Math.max(20, Math.floor(worm.score));
+    const dropCount = Math.min(90, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 12))));
+    const perDropValue = totalMass / dropCount;
+
+    for (let k = 0; k < dropCount; k++) {
+      const segIdx = Math.min(worm.segments.length - 1, Math.floor((k / dropCount) * worm.segments.length));
+      const seg = worm.segments[segIdx];
+      const jitter = worm.radius * 0.78;
+      const forcedType = perDropValue >= 22 ? 'cake' : perDropValue >= 14 ? 'donut' : null;
+      this.spawnFood(seg.x + this.rand(-jitter, jitter), seg.y + this.rand(-jitter, jitter), forcedType, true, perDropValue);
     }
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;

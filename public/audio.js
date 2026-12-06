@@ -2,7 +2,7 @@
 window.GameAudio = (() => {
   let audioCtx = null;
   let sfxEnabled = localStorage.getItem('wormate_sound') !== '0';
-  let musicEnabled = localStorage.getItem('wormate_music') !== '0';
+  let musicEnabled = localStorage.getItem('wormate_music') === '1';
   let lastEatTime = 0;
   let musicTimer = null;
   let musicStep = 0;
