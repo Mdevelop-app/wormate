@@ -130,6 +130,8 @@ class GameRoom {
     this.tickEvents = [];
     this.pendingEaten = new Map();
     this.tickNum = 0;
+    this.foodGrid = new Map();
+    this.foodGridActive = [];
 
     this.goldenCake = null;
     this.goldenCakeTimer = 28;
@@ -476,16 +478,28 @@ class GameRoom {
         }
       }
 
+      const CELL_SIZE = 260;
       const searchRadius = 460;
-      for (const f of this.foods.values()) {
-        const dx = f.x - worm.x, dy = f.y - worm.y;
-        if (Math.abs(dx) > searchRadius || Math.abs(dy) > searchRadius) continue;
-        const d = Math.hypot(dx, dy);
-        if (d < searchRadius) {
-          const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
-          if (val > bestScore) {
-            bestScore = val;
-            bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 };
+      const srSq = searchRadius * searchRadius;
+      const bgx = Math.floor(worm.x / CELL_SIZE);
+      const bgy = Math.floor(worm.y / CELL_SIZE);
+      for (let gx = bgx - 2; gx <= bgx + 2; gx++) {
+        const rowKey = (gx + 500) * 1000;
+        for (let gy = bgy - 2; gy <= bgy + 2; gy++) {
+          const bucket = this.foodGrid.get(rowKey + (gy + 500));
+          if (!bucket || bucket.length === 0) continue;
+          for (let bi = 0; bi < bucket.length; bi++) {
+            const f = bucket[bi];
+            const dx = f.x - worm.x, dy = f.y - worm.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < srSq) {
+              const d = Math.sqrt(dSq);
+              const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
+              if (val > bestScore) {
+                bestScore = val;
+                bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 };
+              }
+            }
           }
         }
       }
@@ -690,6 +704,18 @@ class GameRoom {
       }
     }
 
+    // 0b. Rebuild reusable Zero-GC Food Spatial Hash Grid BEFORE Bot AI & Eating!
+    const CELL_SIZE = 260;
+    for (let i = 0; i < this.foodGridActive.length; i++) this.foodGridActive[i].length = 0;
+    this.foodGridActive.length = 0;
+    for (const f of this.foods.values()) {
+      const key = (Math.floor(f.x / CELL_SIZE) + 500) * 1000 + (Math.floor(f.y / CELL_SIZE) + 500);
+      let bucket = this.foodGrid.get(key);
+      if (!bucket) { bucket = []; this.foodGrid.set(key, bucket); }
+      if (bucket.length === 0) this.foodGridActive.push(bucket);
+      bucket.push(f);
+    }
+
     // 1. Update worms
     for (const worm of this.worms.values()) {
       if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - DT);
@@ -788,15 +814,8 @@ class GameRoom {
       while (worm.segments.length > targetLen && worm.segments.length > 10) worm.segments.pop();
     }
 
-    // 1b. Compute Worm AABBs & Food Spatial Hash Grid (Zero-string integer keys!)
-    const CELL_SIZE = 260;
-    const foodGrid = new Map();
-    for (const f of this.foods.values()) {
-      const key = (Math.floor(f.x / CELL_SIZE) + 500) * 1000 + (Math.floor(f.y / CELL_SIZE) + 500);
-      let bucket = foodGrid.get(key);
-      if (!bucket) { bucket = []; foodGrid.set(key, bucket); }
-      bucket.push(f);
-    }
+    // 1b. Compute Worm AABBs (foodGrid already built in Zero-GC step 0b)
+    const foodGrid = this.foodGrid;
 
     for (const w of this.worms.values()) {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1086,23 +1105,27 @@ class GameRoom {
           segs[i * 2 + 1] = Math.round(w.segments[i].y * 10) / 10;
         }
 
+        const isBoosting = w.boosting && (w.score > 24 || w.effects.speed > 0 || w.effects.fever > 0);
+        const f =
+          (isBoosting ? 1 : 0) |
+          (w.dashTimer > 0 ? 2 : 0) |
+          (w.invulnTimer > 0 ? 4 : 0) |
+          (w.id === leaderId ? 8 : 0) |
+          (w.id === this.bountyWormId ? 16 : 0) |
+          (w.effects.magnet > 0 ? 32 : 0) |
+          (w.effects.speed > 0 ? 64 : 0) |
+          (w.effects.x2 > 0 ? 128 : 0) |
+          (w.effects.ghost > 0 ? 256 : 0) |
+          (w.effects.freeze > 0 ? 512 : 0) |
+          (w.effects.shield > 0 ? 1024 : 0) |
+          (w.slowed ? 2048 : 0);
+
         visWorms.push({
           id: w.id, name: w.name, skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
-          boosting: w.boosting && (w.score > 24 || w.effects.speed > 0 || w.effects.fever > 0),
-          dashing: w.dashTimer > 0,
-          invuln: w.invulnTimer > 0,
-          leader: w.id === leaderId,
-          bounty: w.id === this.bountyWormId,
-          magnet: w.effects.magnet > 0,
-          speed: w.effects.speed > 0,
-          x2: w.effects.x2 > 0,
-          ghost: w.effects.ghost > 0,
-          freeze: w.effects.freeze > 0,
-          shield: w.effects.shield > 0,
-          slowed: w.slowed,
+          f,
           emote: w.emote,
           segs
         });

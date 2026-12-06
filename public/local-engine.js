@@ -61,6 +61,8 @@ window.LocalGameEngine = class LocalGameEngine {
     this.mapEventTimer = 26;
     this.brResetTimer = 0;
     this.frameCount = 0;
+    this.foodGrid = new Map();
+    this.foodGridActive = [];
 
     this.seedWorld();
     this.onMessage({ type: 'welcome', worldRadius: this.worldRadius, skins: this.SKIN_IDS });
@@ -89,6 +91,8 @@ window.LocalGameEngine = class LocalGameEngine {
     this.mapEventTimer = 26;
     this.brResetTimer = 0;
     this.frameCount = 0;
+    this.foodGrid = new Map();
+    this.foodGridActive = [];
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
     for (let i = 0; i < this.TARGET_BUG_COUNT; i++) this.spawnCreature('beetle');
@@ -401,14 +405,26 @@ window.LocalGameEngine = class LocalGameEngine {
         const d = Math.hypot(p.x - worm.x, p.y - worm.y);
         if (d < 500) { const val = 420 / (d + 40); if (val > bestScore) { bestScore = val; bestTarget = { x: p.x, y: p.y, boost: d < 250 && worm.score > 60 }; } }
       }
+      const CELL_SIZE = 260;
       const searchRadius = 460;
-      for (const f of this.foods.values()) {
-        const dx = f.x - worm.x, dy = f.y - worm.y;
-        if (Math.abs(dx) > searchRadius || Math.abs(dy) > searchRadius) continue;
-        const d = Math.hypot(dx, dy);
-        if (d < searchRadius) {
-          const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
-          if (val > bestScore) { bestScore = val; bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 }; }
+      const srSq = searchRadius * searchRadius;
+      const bgx = Math.floor(worm.x / CELL_SIZE);
+      const bgy = Math.floor(worm.y / CELL_SIZE);
+      for (let gx = bgx - 2; gx <= bgx + 2; gx++) {
+        const rowKey = (gx + 500) * 1000;
+        for (let gy = bgy - 2; gy <= bgy + 2; gy++) {
+          const bucket = this.foodGrid.get(rowKey + (gy + 500));
+          if (!bucket || bucket.length === 0) continue;
+          for (let bi = 0; bi < bucket.length; bi++) {
+            const f = bucket[bi];
+            const dx = f.x - worm.x, dy = f.y - worm.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < srSq) {
+              const d = Math.sqrt(dSq);
+              const val = (f.value * (f.loot ? 3.2 : 1.0) * 18) / (d + 35);
+              if (val > bestScore) { bestScore = val; bestTarget = { x: f.x, y: f.y, boost: f.loot && d > 90 && d < 280 && worm.score > 55 && worm.aiPersonality > 0.35 }; }
+            }
+          }
         }
       }
       if (bestTarget) {
@@ -583,6 +599,18 @@ window.LocalGameEngine = class LocalGameEngine {
       }
     }
 
+    // Rebuild reusable Zero-GC Food Spatial Hash Grid BEFORE Bot AI & Eating
+    const CELL_SIZE = 260;
+    for (let i = 0; i < this.foodGridActive.length; i++) this.foodGridActive[i].length = 0;
+    this.foodGridActive.length = 0;
+    for (const f of this.foods.values()) {
+      const key = (Math.floor(f.x / CELL_SIZE) + 500) * 1000 + (Math.floor(f.y / CELL_SIZE) + 500);
+      let bucket = this.foodGrid.get(key);
+      if (!bucket) { bucket = []; this.foodGrid.set(key, bucket); }
+      if (bucket.length === 0) this.foodGridActive.push(bucket);
+      bucket.push(f);
+    }
+
     for (const worm of this.worms.values()) {
       if (worm.invulnTimer > 0) worm.invulnTimer = Math.max(0, worm.invulnTimer - this.DT);
       if (worm.dashTimer > 0) worm.dashTimer = Math.max(0, worm.dashTimer - this.DT);
@@ -666,15 +694,8 @@ window.LocalGameEngine = class LocalGameEngine {
       while (worm.segments.length > targetLen && worm.segments.length > 10) worm.segments.pop();
     }
 
-    // Build Food Spatial Hash Grid (Zero-string integer keys) & Worm AABBs
-    const CELL_SIZE = 260;
-    const foodGrid = new Map();
-    for (const f of this.foods.values()) {
-      const key = (Math.floor(f.x / CELL_SIZE) + 500) * 1000 + (Math.floor(f.y / CELL_SIZE) + 500);
-      let bucket = foodGrid.get(key);
-      if (!bucket) { bucket = []; foodGrid.set(key, bucket); }
-      bucket.push(f);
-    }
+    // Worm AABBs (foodGrid already built in Zero-GC step above)
+    const foodGrid = this.foodGrid;
     for (const w of this.worms.values()) {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       for (let i = 0; i < w.segments.length; i++) {

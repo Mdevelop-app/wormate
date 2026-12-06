@@ -535,14 +535,20 @@ window.GameRenderer = (() => {
     return c;
   }
 
-  // Ultra-fast single-drawImage Sweet renderer!
+  // Ultra-fast single-drawImage Sweet renderer with 8-phase per-frame sin cache!
+  const _sweetBob = new Float32Array(8);
+  let _lastSweetBobNow = -1;
   function drawSweet(ctx, f, now) {
-    const [id, x, y, type, radius, color, isLoot] = f;
-    const bob = Math.sin(now * 0.0042 + (id % 31)) * 1.6;
-    const sprite = getSweetSprite(type, color, isLoot);
-    const drawSize = (radius / 16) * 96;
+    if (now !== _lastSweetBobNow) {
+      _lastSweetBobNow = now;
+      const t = now * 0.0042;
+      for (let i = 0; i < 8; i++) _sweetBob[i] = Math.sin(t + i * 0.7854) * 1.6;
+    }
+    const bob = _sweetBob[f[0] & 7];
+    const sprite = getSweetSprite(f[3], f[5], f[6]);
+    const drawSize = f[4] * 6;
     const half = drawSize * 0.5;
-    ctx.drawImage(sprite, x - half, y + bob - half, drawSize, drawSize);
+    ctx.drawImage(sprite, f[1] - half, f[2] + bob - half, drawSize, drawSize);
   }
 
   // Living Firefly Ladybugs (Juja) & Scurrying Purple Mice from the screenshot!
@@ -1142,22 +1148,37 @@ window.GameRenderer = (() => {
     const prevSegs = prevWorm ? prevWorm.segs : null;
     const prevCount = prevSegs ? (prevSegs.length >> 1) : 0;
 
+    let wMinX = Infinity, wMaxX = -Infinity, wMinY = Infinity, wMaxY = -Infinity;
     for (let i = 0; i < count; i++) {
       const cx = segs[i * 2];
       const cy = segs[i * 2 + 1];
+      let px, py;
       if (prevSegs && i < prevCount) {
-        _ptsX[i] = prevSegs[i * 2] + (cx - prevSegs[i * 2]) * interpT;
-        _ptsY[i] = prevSegs[i * 2 + 1] + (cy - prevSegs[i * 2 + 1]) * interpT;
+        px = prevSegs[i * 2] + (cx - prevSegs[i * 2]) * interpT;
+        py = prevSegs[i * 2 + 1] + (cy - prevSegs[i * 2 + 1]) * interpT;
       } else {
-        _ptsX[i] = cx;
-        _ptsY[i] = cy;
+        px = cx;
+        py = cy;
+      }
+      _ptsX[i] = px;
+      _ptsY[i] = py;
+      if (px < wMinX) wMinX = px;
+      if (px > wMaxX) wMaxX = px;
+      if (py < wMinY) wMinY = py;
+      if (py > wMaxY) wMaxY = py;
+    }
+
+    const radius = worm.radius;
+    if (viewBounds) {
+      const m = radius * 3.5;
+      if (wMaxX < viewBounds.minX - m || wMinX > viewBounds.maxX + m || wMaxY < viewBounds.minY - m || wMinY > viewBounds.maxY + m) {
+        return null;
       }
     }
 
     const headX = _ptsX[0];
     const headY = _ptsY[0];
     const angle = prevWorm ? lerpAngle(prevWorm.angle, worm.angle, interpT) : worm.angle;
-    const radius = worm.radius;
     const skin = window.getSkinById(worm.skin);
 
     ctx.save();

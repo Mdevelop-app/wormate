@@ -1120,6 +1120,27 @@
           avgTickMs = avgTickMs * 0.85 + deltaMs * 0.15;
         }
       }
+      if (msg.worms) {
+        for (let i = 0; i < msg.worms.length; i++) {
+          const w = msg.worms[i];
+          if (typeof w.f === 'number') {
+            const f = w.f;
+            w.boosting = (f & 1) !== 0;
+            w.dashing = (f & 2) !== 0;
+            w.invuln = (f & 4) !== 0;
+            w.leader = (f & 8) !== 0;
+            w.bounty = (f & 16) !== 0;
+            w.magnet = (f & 32) !== 0;
+            w.speed = (f & 64) !== 0;
+            w.x2 = (f & 128) !== 0;
+            w.ghost = (f & 256) !== 0;
+            w.freeze = (f & 512) !== 0;
+            w.shield = (f & 1024) !== 0;
+            w.slowed = (f & 2048) !== 0;
+          }
+        }
+      }
+
       if (msg.leaderboard) lastLeaderboard = msg.leaderboard;
       else msg.leaderboard = lastLeaderboard;
       if (msg.minimap) lastMinimap = msg.minimap;
@@ -1512,6 +1533,8 @@
   ];
 
   let lastHudUpdate = 0;
+  let lastEffHtml = '';
+  let lastLbHtml = '';
 
   function updateHUD(state) {
     if (!state.me) return;
@@ -1628,7 +1651,10 @@
         `;
       }
     }
-    activeEffectsEl.innerHTML = effHtml;
+    if (effHtml !== lastEffHtml) {
+      lastEffHtml = effHtml;
+      activeEffectsEl.innerHTML = effHtml;
+    }
 
     let lbHtml = '';
     for (const row of state.leaderboard) {
@@ -1645,7 +1671,10 @@
         </li>
       `;
     }
-    leaderboardList.innerHTML = lbHtml;
+    if (lbHtml !== lastLbHtml) {
+      lastLbHtml = lbHtml;
+      leaderboardList.innerHTML = lbHtml;
+    }
 
     R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId);
   }
