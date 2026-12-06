@@ -300,7 +300,7 @@ window.LocalGameEngine = class LocalGameEngine {
       x: spawnPos.x, y: spawnPos.y, angle, targetAngle: angle,
       score: startScore, radius, boosting: false, boostDropTimer: 0,
       dashTimer: 0, dashCooldown: 0, portalCooldown: 0,
-      kills: 0, spawnTime: Date.now(), invulnTimer: 2.5,
+      kills: 0, spawnTime: Date.now(), invulnTimer: 1.8,
       emote: null, emoteTimer: 0, slowed: false,
       effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: startShieldSec },
       segments, aiTimer: 0, aiWanderAngle: angle, aiPersonality: Math.random()
@@ -652,6 +652,8 @@ window.LocalGameEngine = class LocalGameEngine {
       else if (hasSpeedBuff) speed = 335;
       if (worm.slowed && !isDashing) speed *= 0.55;
 
+      worm.prevX = worm.x;
+      worm.prevY = worm.y;
       worm.x += Math.cos(worm.angle) * speed * this.DT;
       worm.y += Math.sin(worm.angle) * speed * this.DT;
 
@@ -824,8 +826,11 @@ window.LocalGameEngine = class LocalGameEngine {
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
         if (this.mode === 'team' && w.team && w.team === other.team) continue;
-        const hitDist = w.radius * 0.72 + other.radius * 0.78;
-        if (w.x < other.minX - hitDist || w.x > other.maxX + hitDist || w.y < other.minY - hitDist || w.y > other.maxY + hitDist) continue;
+        const hitDist = w.radius * 0.88 + other.radius * 0.92;
+        const midX = w.prevX !== undefined ? (w.prevX + w.x) * 0.5 : w.x;
+        const midY = w.prevY !== undefined ? (w.prevY + w.y) * 0.5 : w.y;
+        const pad = hitDist + 24;
+        if (w.x < other.minX - pad || w.x > other.maxX + pad || w.y < other.minY - pad || w.y > other.maxY + pad) continue;
         const hitDistSq = hitDist * hitDist;
 
         let collided = false;
@@ -836,6 +841,8 @@ window.LocalGameEngine = class LocalGameEngine {
             const seg = other.segments[i];
             const dx = w.x - seg.x, dy = w.y - seg.y;
             if (dx * dx + dy * dy < hitDistSq) { collided = true; break; }
+            const mdx = midX - seg.x, mdy = midY - seg.y;
+            if (mdx * mdx + mdy * mdy < hitDistSq) { collided = true; break; }
           }
         }
         if (collided) {

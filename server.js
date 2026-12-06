@@ -332,7 +332,7 @@ class GameRoom {
       ultCharge: 0,
       kills: 0,
       spawnTime: Date.now(),
-      invulnTimer: 2.5,
+      invulnTimer: 1.8,
       emote: null,
       emoteTimer: 0,
       slowed: false,
@@ -761,6 +761,8 @@ class GameRoom {
       else if (hasSpeedBuff) speed = 335;
       if (worm.slowed && !isDashing) speed *= 0.55;
 
+      worm.prevX = worm.x;
+      worm.prevY = worm.y;
       worm.x += Math.cos(worm.angle) * speed * DT;
       worm.y += Math.sin(worm.angle) * speed * DT;
 
@@ -986,9 +988,12 @@ class GameRoom {
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
         if (this.mode === 'team' && w.team && w.team === other.team) continue; // Friendly pass-through!
-        const hitDist = w.radius * 0.72 + other.radius * 0.78;
+        const hitDist = w.radius * 0.88 + other.radius * 0.92;
+        const midX = w.prevX !== undefined ? (w.prevX + w.x) * 0.5 : w.x;
+        const midY = w.prevY !== undefined ? (w.prevY + w.y) * 0.5 : w.y;
         // O(1) AABB bounding-box reject before scanning segments!
-        if (w.x < other.minX - hitDist || w.x > other.maxX + hitDist || w.y < other.minY - hitDist || w.y > other.maxY + hitDist) {
+        const pad = hitDist + 24;
+        if (w.x < other.minX - pad || w.x > other.maxX + pad || w.y < other.minY - pad || w.y > other.maxY + pad) {
           continue;
         }
         const hitDistSq = hitDist * hitDist;
@@ -1002,6 +1007,8 @@ class GameRoom {
             const seg = other.segments[i];
             const dx = w.x - seg.x, dy = w.y - seg.y;
             if (dx * dx + dy * dy < hitDistSq) { collided = true; break; }
+            const mdx = midX - seg.x, mdy = midY - seg.y;
+            if (mdx * mdx + mdy * mdy < hitDistSq) { collided = true; break; }
           }
         }
 
