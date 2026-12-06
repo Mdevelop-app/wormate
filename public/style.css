@@ -2071,3 +2071,90 @@ html, body {
   border-color: #00f5d4 !important;
   box-shadow: 0 0 0 3px rgba(0, 245, 212, 0.16);
 }
+
+/* Compact, Zero-Overlap Lobby Layout */
+.overlay {
+  padding: 64px 16px 16px !important;
+  align-items: center;
+}
+
+.menu-card {
+  padding: 16px 20px 14px !important;
+}
+
+.logo {
+  font-size: 38px !important;
+}
+
+.skin-preview-box {
+  margin: 8px 0 9px !important;
+  padding: 5px 10px !important;
+}
+
+.selector-row {
+  margin-bottom: 7px !important;
+}
+
+#themeSelector .seg-btn {
+  font-size: 11px !important;
+  padding: 6px 3px !important;
+  white-space: nowrap;
+}
+
+.ult-desc-box {
+  margin-top: 4px !important;
+  padding: 5px 9px !important;
+  font-size: 11px !important;
+}
+
+.boost-chip {
+  padding: 5px 3px !important;
+  font-size: 15px !important;
+}
+
+.quick-tools-compact {
+  display: grid !important;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 6px !important;
+  margin: 8px 0 10px !important;
+}
+
+.quick-tools-compact .tool-pill-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 2px !important;
+  border-radius: 12px !important;
+  font-size: 16px !important;
+  line-height: 1.1;
+}
+
+.quick-tools-compact .tool-pill-btn small {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e6eee0;
+}
+
+.play-btn {
+  padding: 13px 20px !important;
+  font-size: 20px !important;
+}
+
+.controls-hint {
+  margin-top: 7px !important;
+  font-size: 11px !important;
+}
+
+.missions-card {
+  max-height: 620px;
+  display: flex;
+  flex-direction: column;
+}
+
+.missions-card .skills-list,
+.missions-card .missions-list {
+  flex: 1;
+  max-height: 540px !important;
+}
