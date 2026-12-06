@@ -747,13 +747,11 @@ class GameRoom {
       while (worm.segments.length > targetLen && worm.segments.length > 10) worm.segments.pop();
     }
 
-    // 1b. Compute Worm AABBs & Food Spatial Hash Grid (80%+ CPU speedup!)
+    // 1b. Compute Worm AABBs & Food Spatial Hash Grid (Zero-string integer keys!)
     const CELL_SIZE = 260;
     const foodGrid = new Map();
     for (const f of this.foods.values()) {
-      const gx = Math.floor(f.x / CELL_SIZE);
-      const gy = Math.floor(f.y / CELL_SIZE);
-      const key = `${gx},${gy}`;
+      const key = (Math.floor(f.x / CELL_SIZE) + 500) * 1000 + (Math.floor(f.y / CELL_SIZE) + 500);
       let bucket = foodGrid.get(key);
       if (!bucket) { bucket = []; foodGrid.set(key, bucket); }
       bucket.push(f);
@@ -847,8 +845,9 @@ class GameRoom {
       const wgx = Math.floor(worm.x / CELL_SIZE);
       const wgy = Math.floor(worm.y / CELL_SIZE);
       for (let gx = wgx - cellRange; gx <= wgx + cellRange; gx++) {
+        const rowKey = (gx + 500) * 1000;
         for (let gy = wgy - cellRange; gy <= wgy + cellRange; gy++) {
-          const bucket = foodGrid.get(`${gx},${gy}`);
+          const bucket = foodGrid.get(rowKey + (gy + 500));
           if (!bucket) continue;
           for (let bi = 0; bi < bucket.length; bi++) {
             const f = bucket[bi];

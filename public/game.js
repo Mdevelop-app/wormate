@@ -4,7 +4,7 @@
   const Prog = window.GameProgression;
 
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
   const canvas3d = document.getElementById('gameCanvas3d');
   const overlayCanvas = document.getElementById('overlayCanvas');
   const minimapCanvas = document.getElementById('minimapCanvas');
@@ -1346,7 +1346,8 @@
           minX: camX - halfVW,
           maxX: camX + halfVW,
           minY: camY - halfVH,
-          maxY: camY + halfVH
+          maxY: camY + halfVH,
+          zoom: camZoom
         };
 
         if (currState.portals && R.drawPortals) R.drawPortals(ctx, currState.portals, now);
@@ -1370,19 +1371,17 @@
 
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;
-          const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds);
-          if ((w.boosting || w.dashing) && pts && pts.length > 2 && Math.random() < (w.dashing ? 0.85 : 0.4)) {
-            const tail = pts[pts.length - 1];
-            spawnParticles(tail.x, tail.y, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
+          const tail = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds);
+          if ((w.boosting || w.dashing) && tail && Math.random() < (w.dashing ? 0.85 : 0.4)) {
+            spawnParticles(tail.tailX, tail.tailY, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
           }
         }
         if (myWormObj) {
-          const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null, viewBounds);
-          if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && pts && pts.length > 2) {
+          const tail = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null, viewBounds);
+          if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && tail) {
             const chance = myWormObj.dashing ? 0.95 : myWormObj.boosting ? 0.65 : 0.25;
             if (Math.random() < chance) {
-              const tail = pts[pts.length - 1];
-              spawnParticles(tail.x, tail.y, myWormObj.dashing ? '#00f5d4' : pickTrailColor(myWormObj), myWormObj.dashing ? 2 : 1, 75);
+              spawnParticles(tail.tailX, tail.tailY, myWormObj.dashing ? '#00f5d4' : pickTrailColor(myWormObj), myWormObj.dashing ? 2 : 1, 75);
             }
           }
         }

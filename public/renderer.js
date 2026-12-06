@@ -19,6 +19,9 @@ window.GameRenderer = (() => {
   const glowSpriteCache = new Map();
   const sweetSpriteCache = new Map();
   const scaleSpriteCache = new Map();
+  const powerupSpriteCache = new Map();
+  const _ptsX = new Float32Array(512);
+  const _ptsY = new Float32Array(512);
   let cachedVigW = 0, cachedVigH = 0, cachedVigNormal = null;
 
   function setTheme(themeId) {
@@ -712,59 +715,63 @@ window.GameRenderer = (() => {
     }
   }
 
-  // Glossy 2.5D Mystery / Power-Up Orb (matching the green '?' bubble in the screenshot!)
-  function drawPowerup(ctx, p, now) {
-    const [id, x, y, type] = p;
+  // Pre-baked Glossy 2.5D Power-Up Orb Sprite (zero per-frame radial gradients!)
+  function getPowerupSprite(type) {
+    if (powerupSpriteCache.has(type)) return powerupSpriteCache.get(type);
     const meta = EFFECT_META[type] || EFFECT_META.magnet;
-    const bob = Math.sin(now * 0.0045 + id) * 3.5;
+    const size = 96;
+    const mid = size / 2;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const pctx = c.getContext('2d');
+    pctx.translate(mid, mid);
 
-    ctx.save();
-    ctx.translate(x, y);
-
-    // Soft dark ground shadow
-    ctx.beginPath();
-    ctx.ellipse(2, 22, 20, 10, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-    ctx.fill();
-
-    ctx.translate(0, bob);
-
-    // Outer ambient bloom
     const glow = getGlowSprite(meta.color);
-    ctx.drawImage(glow, -40, -40, 80, 80);
+    pctx.drawImage(glow, -42, -42, 84, 84);
 
-    // Glossy 3D-shaded translucent orb
-    const g = ctx.createRadialGradient(-7, -8, 3, 0, 0, 23);
+    const g = pctx.createRadialGradient(-7, -8, 3, 0, 0, 23);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.28, meta.color);
     g.addColorStop(0.85, meta.color + 'cc');
     g.addColorStop(1, '#09120d');
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.stroke();
+    pctx.beginPath();
+    pctx.arc(0, 0, 22, 0, Math.PI * 2);
+    pctx.fillStyle = g;
+    pctx.fill();
+    pctx.lineWidth = 2;
+    pctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    pctx.stroke();
 
-    // Glassy top-left reflection highlight
-    ctx.beginPath();
-    ctx.ellipse(-7, -9, 7, 4, -0.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
-    ctx.fill();
+    pctx.beginPath();
+    pctx.ellipse(-7, -9, 7, 4, -0.5, 0, Math.PI * 2);
+    pctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+    pctx.fill();
 
-    // Crisp symbol inside
     const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'x5' ? 'x5' : type === 'x10' ? 'x10' : type === 'fever' ? '🍬' : type === 'speed' ? '⚡' : type === 'radar' ? '?' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = (icon === 'x2' || icon === 'x5' || icon === 'x10' || icon === '?') ? '700 18px Fredoka, sans-serif' : '18px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.6)';
-    ctx.shadowBlur = 4;
-    ctx.fillText(icon, 0, 1);
-    ctx.shadowBlur = 0;
+    pctx.fillStyle = '#ffffff';
+    pctx.font = (icon === 'x2' || icon === 'x5' || icon === 'x10' || icon === '?') ? '700 18px Fredoka, sans-serif' : '18px sans-serif';
+    pctx.textAlign = 'center';
+    pctx.textBaseline = 'middle';
+    pctx.shadowColor = 'rgba(0,0,0,0.6)';
+    pctx.shadowBlur = 4;
+    pctx.fillText(icon, 0, 1);
 
-    ctx.restore();
+    powerupSpriteCache.set(type, c);
+    return c;
+  }
+
+  function drawPowerup(ctx, p, now) {
+    const [id, x, y, type] = p;
+    const bob = Math.sin(now * 0.0045 + id) * 3.5;
+
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + 22, 20, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fill();
+
+    const sprite = getPowerupSprite(type);
+    ctx.drawImage(sprite, x - 48, y + bob - 48);
   }
 
   // Glowing 2.5D Golden Treasure Chest
@@ -1126,26 +1133,29 @@ window.GameRenderer = (() => {
     return c;
   }
 
-  // Draw Realistic Continuous Scaled Snake (Pre-baked Sprite Atlas + Viewport Culling!)
+  // Draw Realistic Continuous Scaled Snake (Zero-GC Float32Array + Sprite Atlas + Fast Transform + LOD!)
   function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId, revengeName = null, viewBounds = null) {
     const segs = worm.segs;
-    const count = segs.length / 2;
+    const count = Math.min(512, segs.length >> 1);
     if (count < 1) return null;
 
     const prevSegs = prevWorm ? prevWorm.segs : null;
-    const prevCount = prevSegs ? prevSegs.length / 2 : 0;
+    const prevCount = prevSegs ? (prevSegs.length >> 1) : 0;
 
-    const pts = new Array(count);
     for (let i = 0; i < count; i++) {
       const cx = segs[i * 2];
       const cy = segs[i * 2 + 1];
       if (prevSegs && i < prevCount) {
-        pts[i] = { x: lerp(prevSegs[i * 2], cx, interpT), y: lerp(prevSegs[i * 2 + 1], cy, interpT) };
+        _ptsX[i] = prevSegs[i * 2] + (cx - prevSegs[i * 2]) * interpT;
+        _ptsY[i] = prevSegs[i * 2 + 1] + (cy - prevSegs[i * 2 + 1]) * interpT;
       } else {
-        pts[i] = { x: cx, y: cy };
+        _ptsX[i] = cx;
+        _ptsY[i] = cy;
       }
     }
 
+    const headX = _ptsX[0];
+    const headY = _ptsY[0];
     const angle = prevWorm ? lerpAngle(prevWorm.angle, worm.angle, interpT) : worm.angle;
     const radius = worm.radius;
     const skin = window.getSkinById(worm.skin);
@@ -1161,7 +1171,7 @@ window.GameRenderer = (() => {
     if (worm.magnet) {
       const mPulse = 1 + Math.sin(now * 0.01) * 0.07;
       ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, (185 + radius * 2.5) * mPulse, 0, Math.PI * 2);
+      ctx.arc(headX, headY, (185 + radius * 2.5) * mPulse, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255, 77, 109, 0.38)';
       ctx.lineWidth = 3;
       ctx.setLineDash([12, 10]);
@@ -1170,7 +1180,7 @@ window.GameRenderer = (() => {
     }
     if (worm.freeze) {
       ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, 355, 0, Math.PI * 2);
+      ctx.arc(headX, headY, 355, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(76, 201, 240, 0.42)';
       ctx.lineWidth = 3.5;
       ctx.setLineDash([14, 10]);
@@ -1180,12 +1190,11 @@ window.GameRenderer = (() => {
 
     // Boost / Dash / Bounty glowing energy aura
     if (worm.boosting || worm.speed || worm.dashing || worm.bounty) {
-      ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.moveTo(headX, headY);
+      for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
       ctx.strokeStyle = worm.dashing
         ? 'rgba(0, 245, 212, 0.55)'
         : worm.bounty
@@ -1195,51 +1204,42 @@ window.GameRenderer = (() => {
         : 'rgba(255, 224, 90, 0.34)';
       ctx.lineWidth = radius * (worm.dashing ? 3.2 : 2.8);
       ctx.stroke();
-      ctx.restore();
     }
 
     // 1. Soft dark ground shadow under the whole snake
-    ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(pts[0].x + 5, pts[0].y + 9);
-    for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x + 5, pts[i].y + 9);
+    ctx.moveTo(headX + 5, headY + 9);
+    for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + 5, _ptsY[i] + 9);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.lineWidth = radius * 2.12;
     ctx.stroke();
-    ctx.restore();
 
-    // 1b. Epic Skin Bioluminescent Underglow Aura (skipped on Low quality for max FPS)
+    // 1b. Epic Skin Bioluminescent Underglow Aura (skipped on Low quality)
     if (currentQuality !== 'low') {
       const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      const prevAlpha = ctx.globalAlpha;
       ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.moveTo(headX, headY);
+      for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
       ctx.strokeStyle = auraCol;
-      ctx.globalAlpha = (worm.boosting || worm.speed) ? 0.34 : 0.16;
+      ctx.globalAlpha = prevAlpha * ((worm.boosting || worm.speed) ? 0.34 : 0.16);
       ctx.lineWidth = radius * ((worm.boosting || worm.speed) ? 2.9 : 2.45);
       ctx.stroke();
-      ctx.restore();
+      ctx.globalAlpha = prevAlpha;
     }
 
     // 2. Smooth continuous dark outer skin silhouette (zero gaps!)
     const basePal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < count; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.moveTo(headX, headY);
+    for (let i = 1; i < count; i++) ctx.lineTo(_ptsX[i], _ptsY[i]);
     ctx.strokeStyle = basePal.edge;
     ctx.lineWidth = radius * 2.04;
     ctx.stroke();
-    ctx.restore();
 
-    // 3. Layered overlapping painted reptilian diamond scales (Pre-baked Sprite + Frustum Culling!)
+    // 3. Layered overlapping painted reptilian diamond scales (Sprite Atlas + Fast Matrix + Adaptive LOD!)
     const boostWavePos = (now * 0.045) % 24;
     const accType = skin.accessory;
     const pad = radius * 2.2;
@@ -1247,22 +1247,20 @@ window.GameRenderer = (() => {
     const maxX = viewBounds ? viewBounds.maxX + pad : Infinity;
     const minY = viewBounds ? viewBounds.minY - pad : -Infinity;
     const maxY = viewBounds ? viewBounds.maxY + pad : Infinity;
+    const stride = (count > 95 && viewBounds && viewBounds.zoom < 0.72) ? 2 : 1;
+    const baseMatrix = ctx.getTransform();
 
-    for (let i = count - 1; i >= 0; i--) {
-      const p = pts[i];
-      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+    for (let i = count - 1; i >= 0; i -= stride) {
+      const px = _ptsX[i];
+      const py = _ptsY[i];
+      if (px < minX || px > maxX || py < minY || py > maxY) continue;
 
       const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.06 : 1);
       const segR = radius * tailFactor;
-
-      const segAngle = i === 0
-        ? angle
-        : Math.atan2(pts[i - 1].y - p.y, pts[i - 1].x - p.x);
-
+      const segAngle = i === 0 ? angle : Math.atan2(_ptsY[i - 1] - py, _ptsX[i - 1] - px);
       const pal = skin.scalePalette ? skin.scalePalette(i) : { edge: '#14331a', mid: skin.colorAt(i), ridge: '#ffffff' };
 
-      ctx.save();
-      ctx.translate(p.x, p.y);
+      ctx.translate(px, py);
       ctx.rotate(segAngle);
 
       // Epic side spikes / flame fins along the body
@@ -1291,14 +1289,12 @@ window.GameRenderer = (() => {
         }
       }
 
-      // Single GPU-accelerated drawImage of pre-baked 5-scale ring!
       const isBoostLit = (worm.boosting || worm.speed) && Math.abs((i % 24) - boostWavePos) < 2.6;
       const sprite = getScaleSprite(pal, isBoostLit);
       const drawSize = (segR / 28) * 72;
       const half = drawSize * 0.5;
       ctx.drawImage(sprite, -half, -half, drawSize, drawSize);
 
-      // Cyber neon chevron / Galaxy twinkling star on spine
       if (accType === 'cyber' && i % 3 === 0) {
         ctx.strokeStyle = '#00f5d4';
         ctx.lineWidth = 1.8;
@@ -1315,7 +1311,7 @@ window.GameRenderer = (() => {
         ctx.fill();
       }
 
-      ctx.restore();
+      ctx.setTransform(baseMatrix);
     }
 
     // 4. Flicking forked red snake tongue!
@@ -1323,8 +1319,7 @@ window.GameRenderer = (() => {
     if (tongueCycle < 340 || worm.boosting) {
       const ext = worm.boosting ? 1.0 : Math.sin((tongueCycle / 340) * Math.PI);
       const flick = Math.sin(now * 0.05) * 0.18;
-      ctx.save();
-      ctx.translate(pts[0].x, pts[0].y);
+      ctx.translate(headX, headY);
       ctx.rotate(angle + flick);
       ctx.strokeStyle = '#ff2a55';
       ctx.lineWidth = Math.max(2, radius * 0.12);
@@ -1338,18 +1333,18 @@ window.GameRenderer = (() => {
       ctx.moveTo(len, 0);
       ctx.lineTo(len + radius * 0.28, radius * 0.18);
       ctx.stroke();
-      ctx.restore();
+      ctx.setTransform(baseMatrix);
     }
 
     // 5. Realistic forward-angled reptilian eyes + Epic 2.5D Headgear!
     const blinkCycle = (now + worm.id * 973) % 4200;
-    drawWormEyes(ctx, pts[0].x, pts[0].y, angle, radius, worm.boosting, blinkCycle > 4060 && !worm.boosting);
-    drawEpicHeadgear(ctx, pts[0].x, pts[0].y, angle, radius, skin, now);
+    drawWormEyes(ctx, headX, headY, angle, radius, worm.boosting, blinkCycle > 4060 && !worm.boosting);
+    drawEpicHeadgear(ctx, headX, headY, angle, radius, skin, now);
 
     // 6. Translucent Bubble Shield around head
     if (worm.shield) {
       ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, radius * 1.52, 0, Math.PI * 2);
+      ctx.arc(headX, headY, radius * 1.52, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(6, 214, 160, 0.24)';
       ctx.fill();
       ctx.lineWidth = 2.5;
@@ -1358,16 +1353,16 @@ window.GameRenderer = (() => {
     }
 
     // 7. Royal Crown for #1 leader & Bounty Target Skull
-    if (worm.leader) drawCrown(ctx, pts[0].x, pts[0].y, radius, now);
+    if (worm.leader) drawCrown(ctx, headX, headY, radius, now);
     if (worm.bounty) {
       ctx.font = '700 14px Fredoka, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      const by = pts[0].y - radius - (worm.leader ? 34 : 18);
-      ctx.strokeText('💀 MEKLĒTAIS BOSS', pts[0].x, by);
+      const by = headY - radius - (worm.leader ? 34 : 18);
+      ctx.strokeText('💀 MEKLĒTAIS BOSS', headX, by);
       ctx.fillStyle = '#ff3b5c';
-      ctx.fillText('💀 MEKLĒTAIS BOSS', pts[0].x, by);
+      ctx.fillText('💀 MEKLĒTAIS BOSS', headX, by);
     }
 
     if (revengeName && worm.name === revengeName && worm.id !== myWormId) {
@@ -1375,10 +1370,10 @@ window.GameRenderer = (() => {
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      const ry = pts[0].y - radius - (worm.bounty ? 50 : 20);
-      ctx.strokeText('💢 ATRIEBĪBA (+100🪙)', pts[0].x, ry);
+      const ry = headY - radius - (worm.bounty ? 50 : 20);
+      ctx.strokeText('💢 ATRIEBĪBA (+100🪙)', headX, ry);
       ctx.fillStyle = '#ff9f1c';
-      ctx.fillText('💢 ATRIEBĪBA (+100🪙)', pts[0].x, ry);
+      ctx.fillText('💢 ATRIEBĪBA (+100🪙)', headX, ry);
     }
 
     // 8. Floating Emote & Crisp Name Tag
@@ -1386,21 +1381,21 @@ window.GameRenderer = (() => {
     if (worm.emote) {
       ctx.font = '28px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(worm.emote, pts[0].x, pts[0].y - radius - 22);
+      ctx.fillText(worm.emote, headX, headY - radius - 22);
     }
 
     ctx.font = '800 13px Nunito, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
-    const labelY = pts[0].y + radius + 19;
+    const labelY = headY + radius + 19;
     const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
-    ctx.strokeText(displayName, pts[0].x, labelY);
+    ctx.strokeText(displayName, headX, labelY);
     ctx.fillStyle = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
-    ctx.fillText(displayName, pts[0].x, labelY);
+    ctx.fillText(displayName, headX, labelY);
 
     ctx.restore();
-    return pts;
+    return { tailX: _ptsX[count - 1], tailY: _ptsY[count - 1] };
   }
 
   // Dark Pro Radar Minimap (matching the Little Big Snake screenshot!)
