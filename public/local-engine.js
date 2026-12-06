@@ -3,18 +3,18 @@
 window.LocalGameEngine = class LocalGameEngine {
   constructor(onMessage) {
     this.onMessage = onMessage;
-    this.BASE_WORLD_RADIUS = 2600;
-    this.BR_MIN_RADIUS = 440;
+    this.BASE_WORLD_RADIUS = 3600;
+    this.BR_MIN_RADIUS = 520;
     this.worldRadius = this.BASE_WORLD_RADIUS;
     this.mode = 'classic';
     this.TICK_RATE = 30;
     this.DT = 1 / this.TICK_RATE;
-    this.TARGET_FOOD_COUNT = 580;
-    this.TARGET_POWERUP_COUNT = 13;
-    this.TARGET_BUG_COUNT = 14;
-    this.TARGET_DRAGONFLY_COUNT = 6;
-    this.TARGET_CHEST_COUNT = 5;
-    this.MIN_TOTAL_WORMS = 16;
+    this.TARGET_FOOD_COUNT = 880;
+    this.TARGET_POWERUP_COUNT = 22;
+    this.TARGET_BUG_COUNT = 20;
+    this.TARGET_DRAGONFLY_COUNT = 9;
+    this.TARGET_CHEST_COUNT = 8;
+    this.MIN_TOTAL_WORMS = 22;
 
     this.SKIN_IDS = (window.WORM_SKINS || []).map(s => s.id);
     if (this.SKIN_IDS.length === 0) this.SKIN_IDS = ['rainbow'];
@@ -38,8 +38,8 @@ window.LocalGameEngine = class LocalGameEngine {
     ];
     this.FOOD_WEIGHT_TOTAL = this.FOOD_TYPES.reduce((s, f) => s + f.weight, 0);
 
-    this.POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
-    this.POWERUP_DURATIONS = { magnet: 14, x2: 15, speed: 10, radar: 14, ghost: 6, freeze: 6, shield: 14 };
+    this.POWERUP_TYPES = ['magnet', 'x2', 'x5', 'x10', 'fever', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
+    this.POWERUP_DURATIONS = { magnet: 14, x2: 15, x5: 10, x10: 6, fever: 8, speed: 10, radar: 14, ghost: 6, freeze: 6, shield: 14 };
     this.CANDY_COLORS = ['#ff4d6d', '#ff9f1c', '#2ec4b6', '#8338ec', '#3a86ff', '#ffbe0b', '#fb5607', '#ff006e', '#06d6a0', '#ff70a6'];
     this.BUG_COLORS = ['#ff3b5c', '#ffbe0b', '#00f5d4', '#9b5de5', '#ff6d00'];
     this.ALLOWED_EMOTES = ['😎', '😂', '🔥', '💀'];
@@ -230,7 +230,7 @@ window.LocalGameEngine = class LocalGameEngine {
       score: startScore, radius, boosting: false, boostDropTimer: 0,
       kills: 0, spawnTime: Date.now(), invulnTimer: 2.5,
       emote: null, emoteTimer: 0, slowed: false,
-      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
+      effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
       segments, aiTimer: 0, aiWanderAngle: angle, aiPersonality: Math.random()
     };
 
@@ -431,7 +431,10 @@ window.LocalGameEngine = class LocalGameEngine {
 
       if (worm.isBot) this.updateBotAI(worm);
 
-      const hasSpeedBuff = worm.effects.speed > 0;
+      const hasSpeedBuff = worm.effects.speed > 0 || worm.effects.fever > 0;
+      if (worm.effects.fever > 0 && Math.random() < 0.25) {
+        this.spawnFood(worm.x + Math.cos(worm.angle) * 140 + this.rand(-90, 90), worm.y + Math.sin(worm.angle) * 140 + this.rand(-90, 90), Math.random() > 0.5 ? 'donut' : 'cake', true);
+      }
       const canBoost = worm.boosting && (worm.score > 24 || hasSpeedBuff);
       const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = this.lerpAngle(worm.angle, worm.targetAngle, turnSpeed * this.DT);
@@ -485,13 +488,15 @@ window.LocalGameEngine = class LocalGameEngine {
     const eaten = [];
     for (const worm of this.worms.values()) {
       const greedMult = 1 + (worm.skills.greed - 1) * 0.12;
+      const bonusMult = worm.effects.x10 > 0 ? 10 : worm.effects.x5 > 0 ? 5 : (worm.effects.x2 > 0 || worm.effects.fever > 0) ? 2 : 1;
+      const totalMult = bonusMult * greedMult;
       const magMult = 1 + (worm.skills.magnet - 1) * 0.15;
       const eatDist = worm.radius + 14;
       const magnetRange = (worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 48)) * magMult;
       const pullStrength = worm.effects.magnet > 0 ? 540 : 210;
 
       if (this.goldenCake && Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
-        const gained = Math.round(this.goldenCake.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+        const gained = Math.round(this.goldenCake.value * totalMult);
         worm.score += gained;
         this.tickEvents.push({ type: 'golden_cake', by: worm.name, byId: worm.id, x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), value: gained });
         if (worm.id === this.playerWormId) eaten.push({ x: Math.round(this.goldenCake.x), y: Math.round(this.goldenCake.y), v: gained, c: '#ffbe0b' });
@@ -501,7 +506,7 @@ window.LocalGameEngine = class LocalGameEngine {
 
       for (const [cid, c] of this.creatures) {
         if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
-          const gained = Math.round(c.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          const gained = Math.round(c.value * totalMult);
           worm.score += gained;
           if (c.kind === 'dragonfly') worm.effects.speed = Math.max(worm.effects.speed, 4);
           for (let k = 0; k < 4; k++) this.spawnFood(c.x + this.rand(-28, 28), c.y + this.rand(-28, 28), 'jelly', true);
@@ -525,7 +530,7 @@ window.LocalGameEngine = class LocalGameEngine {
         if (Math.abs(dx) > maxR || Math.abs(dy) > maxR) continue;
         const dist = Math.hypot(dx, dy);
         if (dist < eatDist + f.radius * 0.7) {
-          const gained = Math.round(f.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          const gained = Math.round(f.value * totalMult);
           worm.score += gained;
           this.foods.delete(fid);
           if (worm.id === this.playerWormId) eaten.push({ x: Math.round(f.x), y: Math.round(f.y), v: gained, c: f.color });
@@ -666,6 +671,9 @@ window.LocalGameEngine = class LocalGameEngine {
         effects: {
           magnet: Math.round(myWorm.effects.magnet * 10) / 10,
           x2: Math.round(myWorm.effects.x2 * 10) / 10,
+          x5: Math.round(myWorm.effects.x5 * 10) / 10,
+          x10: Math.round(myWorm.effects.x10 * 10) / 10,
+          fever: Math.round(myWorm.effects.fever * 10) / 10,
           speed: Math.round(myWorm.effects.speed * 10) / 10,
           radar: Math.round(myWorm.effects.radar * 10) / 10,
           ghost: Math.round(myWorm.effects.ghost * 10) / 10,

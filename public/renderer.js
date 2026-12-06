@@ -3,6 +3,9 @@ window.GameRenderer = (() => {
   const EFFECT_META = {
     magnet: { label: '🧲 Magnēts', color: '#ff4d6d', max: 14 },
     x2: { label: '⭐ x2 Punkti', color: '#ff9f1c', max: 15 },
+    x5: { label: '🔥 x5 MEGA', color: '#ff5400', max: 10 },
+    x10: { label: '💎 x10 JACKPOT', color: '#ff007f', max: 6 },
+    fever: { label: '🍬 Saldumu drudzis', color: '#ff70a6', max: 8 },
     speed: { label: '⚡ Turbo', color: '#3a86ff', max: 10 },
     radar: { label: '🔭 Radars', color: '#8338ec', max: 14 },
     ghost: { label: '👻 Spoks', color: '#00d2d3', max: 6 },
@@ -315,15 +318,205 @@ window.GameRenderer = (() => {
     ctx.fillRect(0, 0, width, height);
   }
 
-  // Glowing Nectar Light Orbs (just like Little Big Snake!)
+  // Realistic Shaded 2.5D Sweets (donuts, cakes, cupcakes, lollipops, cookies, candies, jellybeans!)
   function drawSweet(ctx, f, now) {
-    const [id, x, y, , radius, color, isLoot] = f;
-    const pulse = 1 + Math.sin(now * 0.0055 + (id % 29)) * 0.12;
-    const glowCol = isLoot ? '#ffe066' : (id % 3 === 0 ? '#ffe57f' : id % 3 === 1 ? '#72efdd' : color);
-    const sprite = getGlowSprite(glowCol);
-    const drawR = (radius * (isLoot ? 3.2 : 2.55)) * pulse;
+    const [id, x, y, type, radius, color, isLoot] = f;
+    const bob = Math.sin(now * 0.0042 + (id % 31)) * 1.8;
 
-    ctx.drawImage(sprite, x - drawR, y - drawR, drawR * 2, drawR * 2);
+    ctx.save();
+    ctx.translate(x, y + bob);
+
+    // Warm glowing halo behind sweets (extra vivid on dark cracked earth!)
+    if (isLoot || type === 'donut' || type === 'cake' || type === 'cupcake') {
+      const sprite = getGlowSprite(isLoot ? '#ffe066' : color);
+      const gr = radius * (isLoot ? 2.5 : 1.9);
+      ctx.drawImage(sprite, -gr, -gr, gr * 2, gr * 2);
+    }
+
+    // Soft dark ground shadow
+    ctx.beginPath();
+    ctx.ellipse(2, radius * 0.85, radius * 0.9, radius * 0.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fill();
+
+    if (type === 'jelly') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.18, radius * 0.86, 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.28, -radius * 0.28, radius * 0.44, radius * 0.24, 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fill();
+    } else if (type === 'candy') {
+      ctx.fillStyle = color;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(dir * radius * 0.62, 0);
+        ctx.lineTo(dir * radius * 1.55, -radius * 0.6);
+        ctx.lineTo(dir * radius * 1.4, 0);
+        ctx.lineTo(dir * radius * 1.55, radius * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.88, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.48, 0.2, Math.PI * 1.25);
+      ctx.stroke();
+    } else if (type === 'cookie') {
+      const cg = ctx.createRadialGradient(-3, -3, 2, 0, 0, radius);
+      cg.addColorStop(0, '#f0be7a');
+      cg.addColorStop(0.7, '#d18e45');
+      cg.addColorStop(1, '#8c521b');
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fillStyle = cg;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#5c320d';
+      ctx.stroke();
+      ctx.fillStyle = '#3b1e0c';
+      for (const [cx, cy] of [[-4, -3], [4, -2.5], [0, 4], [-3.5, 3.6], [4.2, 3.5]]) {
+        ctx.beginPath();
+        ctx.arc(cx * (radius / 11), cy * (radius / 11), 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === 'lollipop') {
+      ctx.strokeStyle = '#f5f5f5';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, radius * 0.5);
+      ctx.lineTo(0, radius * 1.65);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 1.65);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.24, Math.PI * 0.4, Math.PI * 1.8);
+      ctx.stroke();
+    } else if (type === 'cupcake') {
+      ctx.fillStyle = '#ffbe0b';
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.74, 1);
+      ctx.lineTo(radius * 0.74, 1);
+      ctx.lineTo(radius * 0.52, radius * 0.94);
+      ctx.lineTo(-radius * 0.52, radius * 0.94);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#9e6b00';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, -2.5, radius * 0.78, Math.PI, 0);
+      ctx.arc(-radius * 0.35, 0, radius * 0.44, 0, Math.PI * 2);
+      ctx.arc(radius * 0.35, 0, radius * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, -radius * 0.76, 4.0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff1744';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-1.2, -radius * 0.76 - 1.2, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    } else if (type === 'donut') {
+      const dg = ctx.createRadialGradient(-3, -3, 3, 0, 0, radius);
+      dg.addColorStop(0, '#f5c67d');
+      dg.addColorStop(1, '#b5742c');
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fillStyle = dg;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#6e4112';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.34, 0, Math.PI * 2);
+      ctx.fillStyle = '#3d2817';
+      ctx.fill();
+
+      const spr = [
+        [-6, -5, '#fff', 0.4], [5, -6, '#ffbe0b', -0.5], [7, 3, '#06d6a0', 0.8],
+        [-6, 5, '#3a86ff', -0.3], [0, -8, '#ff006e', 0.1]
+      ];
+      for (const [sx, sy, sc, rot] of spr) {
+        ctx.save();
+        ctx.translate(sx * (radius / 15), sy * (radius / 15));
+        ctx.rotate(rot);
+        ctx.fillStyle = sc;
+        ctx.fillRect(-2, -1, 4, 2);
+        ctx.restore();
+      }
+    } else if (type === 'cake') {
+      ctx.fillStyle = '#fff1cc';
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.92, radius * 0.68);
+      ctx.lineTo(radius * 0.96, radius * 0.68);
+      ctx.lineTo(radius * 0.96, -radius * 0.34);
+      ctx.lineTo(-radius * 0.92, -radius * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#8c6129';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff3366';
+      ctx.fillRect(-radius * 0.88, radius * 0.14, radius * 1.8, 3.8);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.96, -radius * 0.08);
+      ctx.lineTo(radius * 1.0, -radius * 0.34);
+      ctx.lineTo(radius * 0.28, -radius * 0.94);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(radius * 0.14, -radius * 0.88, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff1744';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(radius * 0.14 - 1.3, -radius * 0.88 - 1.3, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   // Living Firefly Ladybugs (Juja) & Scurrying Purple Mice from the screenshot!
@@ -538,9 +731,9 @@ window.GameRenderer = (() => {
     ctx.fill();
 
     // Crisp symbol inside
-    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'speed' ? '⚡' : type === 'radar' ? '?' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
+    const icon = type === 'magnet' ? '🧲' : type === 'x2' ? 'x2' : type === 'x5' ? 'x5' : type === 'x10' ? 'x10' : type === 'fever' ? '🍬' : type === 'speed' ? '⚡' : type === 'radar' ? '?' : type === 'ghost' ? '👻' : type === 'freeze' ? '❄️' : '🛡️';
     ctx.fillStyle = '#ffffff';
-    ctx.font = (icon === 'x2' || icon === '?') ? '700 20px Fredoka, sans-serif' : '18px sans-serif';
+    ctx.font = (icon === 'x2' || icon === 'x5' || icon === 'x10' || icon === '?') ? '700 18px Fredoka, sans-serif' : '18px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
@@ -701,6 +894,110 @@ window.GameRenderer = (() => {
     ctx.arc(0, 2, 2.5, 0, Math.PI * 2);
     ctx.fillStyle = '#ff0054';
     ctx.fill();
+    ctx.restore();
+  }
+
+  // Epic 2.5D Headgear & Skin Effects (Dragon horns, Phoenix flames, Cyber visor, Unicorn horn, Cosmic ring, Bee wings!)
+  function drawEpicHeadgear(ctx, hx, hy, angle, radius, skin, now) {
+    const type = skin.accessory;
+    if (!type || type === 'none') return;
+
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(angle);
+
+    if (type === 'dragon') {
+      // Curved golden armored dragon horns sweeping back from temples
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.1, side * radius * 0.55);
+        ctx.quadraticCurveTo(-radius * 0.75, side * radius * 1.15, -radius * 1.18, side * radius * 0.85);
+        ctx.quadraticCurveTo(-radius * 0.65, side * radius * 0.8, -radius * 0.35, side * radius * 0.38);
+        ctx.closePath();
+        const hg = ctx.createLinearGradient(0, 0, -radius * 1.1, side * radius);
+        hg.addColorStop(0, '#fff29c');
+        hg.addColorStop(0.5, '#ffbe0b');
+        hg.addColorStop(1, '#8c5300');
+        ctx.fillStyle = hg;
+        ctx.fill();
+        ctx.strokeStyle = '#3d2200';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    } else if (type === 'magma') {
+      // Glowing molten Phoenix / Magma flame crest!
+      const flick = Math.sin(now * 0.025) * 0.14;
+      for (const side of [-0.45, 0, 0.45]) {
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.05, side * radius * 0.65);
+        ctx.quadraticCurveTo(-radius * 0.65, side * radius * (1.05 + flick), -radius * (1.08 + (side === 0 ? 0.3 : 0)), side * radius * 0.55);
+        ctx.lineTo(-radius * 0.32, side * radius * 0.25);
+        ctx.closePath();
+        ctx.fillStyle = side === 0 ? '#fff275' : '#ff5400';
+        ctx.fill();
+      }
+    } else if (type === 'cyber') {
+      // Glowing neon cyan cyber visor across the eyes!
+      ctx.beginPath();
+      ctx.arc(radius * 0.28, 0, radius * 0.78, -Math.PI * 0.44, Math.PI * 0.44);
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = Math.max(4, radius * 0.26);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#00f5d4';
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else if (type === 'unicorn') {
+      // Spiraled pearlescent unicorn horn jutting forward!
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.68, -radius * 0.2);
+      ctx.lineTo(radius * 1.75, 0);
+      ctx.lineTo(radius * 0.68, radius * 0.2);
+      ctx.closePath();
+      const ug = ctx.createLinearGradient(radius * 0.65, 0, radius * 1.75, 0);
+      ug.addColorStop(0, '#ff99c8');
+      ug.addColorStop(0.5, '#fff5d6');
+      ug.addColorStop(1, '#72efdd');
+      ctx.fillStyle = ug;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80, 40, 90, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else if (type === 'galaxy') {
+      // Orbiting glowing cosmic Saturn ring!
+      ctx.rotate(now * 0.0025);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.48, radius * 0.52, 0.35, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(114, 239, 221, 0.78)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else if (type === 'bee') {
+      // Translucent fluttering wings behind head!
+      const flap = Math.sin(now * 0.05) * 0.35;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(-radius * 0.35, side * radius * 0.62);
+        ctx.rotate(side * (0.4 + flap));
+        ctx.beginPath();
+        ctx.ellipse(-radius * 0.3, side * radius * 0.55, radius * 0.75, radius * 0.38, side * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220, 248, 255, 0.55)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (type === 'latvia') {
+      // 3 glowing golden stars orbiting!
+      ctx.rotate(now * 0.0022);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * radius * 1.15, Math.sin(a) * radius * 1.15, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffdf4d';
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -877,9 +1174,10 @@ window.GameRenderer = (() => {
       ctx.restore();
     }
 
-    // 5. Realistic forward-angled reptilian eyes
+    // 5. Realistic forward-angled reptilian eyes + Epic 2.5D Headgear!
     const blinkCycle = (now + worm.id * 973) % 4200;
     drawWormEyes(ctx, pts[0].x, pts[0].y, angle, radius, worm.boosting, blinkCycle > 4060 && !worm.boosting);
+    drawEpicHeadgear(ctx, pts[0].x, pts[0].y, angle, radius, skin, now);
 
     // 6. Translucent Bubble Shield around head
     if (worm.shield) {

@@ -3,20 +3,74 @@ window.WORM_SKINS = [
   {
     id: 'cobra',
     label: '🐍 Smaragda Kobra',
-    accessory: 'none',
+    accessory: 'dragon',
+    aura: '#70ff4d',
     roughness: 0.2,
     metalness: 0.15,
     scalePalette(i) {
-      // Exact emerald green flanks + bright lime-yellow glossy dorsal scales from Little Big Snake!
       const band = Math.sin(i * 0.55) > 0;
       return {
-        edge: '#113b18',
+        edge: '#0e3615',
         mid: band ? '#2b8a32' : '#1f6f28',
         ridge: band ? '#d4f552' : '#9be038'
       };
     },
     colorAt(i) { return i % 2 === 0 ? '#2b8a32' : '#7ac936'; },
     emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'phoenix',
+    label: '🔥 Fēniksa Liesma',
+    accessory: 'magma',
+    aura: '#ff6d00',
+    roughness: 0.18,
+    metalness: 0.35,
+    scalePalette(i) {
+      const hot = i % 3 === 0;
+      return {
+        edge: '#4a0800',
+        mid: hot ? '#ff3c00' : '#c91800',
+        ridge: hot ? '#fff380' : '#ff9e00'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#ff4800' : '#ffbe0b'; },
+    emissiveAt(i) { return i % 2 === 0 ? '#661800' : '#331100'; }
+  },
+  {
+    id: 'storm_dragon',
+    label: '⚡ Zibens Pūķis',
+    accessory: 'dragon',
+    aura: '#00d9ff',
+    roughness: 0.14,
+    metalness: 0.55,
+    scalePalette(i) {
+      const zap = i % 4 === 0;
+      return {
+        edge: '#051538',
+        mid: zap ? '#00b4d8' : '#14387d',
+        ridge: zap ? '#fff75e' : '#72efdd'
+      };
+    },
+    colorAt(i) { return i % 3 === 0 ? '#00f5d4' : '#1d4ed8'; },
+    emissiveAt(i) { return i % 3 === 0 ? '#004866' : '#000c24'; }
+  },
+  {
+    id: 'void_nebula',
+    label: '🌌 Melnais Caurums',
+    accessory: 'galaxy',
+    aura: '#c77dff',
+    roughness: 0.12,
+    metalness: 0.65,
+    scalePalette(i) {
+      const star = i % 3 === 0;
+      return {
+        edge: '#080314',
+        mid: star ? '#7b2cbf' : '#1a0b38',
+        ridge: star ? '#ff007f' : '#00f5d4'
+      };
+    },
+    colorAt(i) { return i % 3 === 0 ? '#ff007f' : '#240046'; },
+    emissiveAt(i) { return i % 3 === 0 ? '#4d0026' : '#120024'; }
   },
   {
     id: 'rainbow',

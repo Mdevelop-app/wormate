@@ -5,20 +5,21 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const BASE_WORLD_RADIUS = 2600;
-const BR_MIN_RADIUS = 440;
+const BASE_WORLD_RADIUS = 3600;
+const BR_MIN_RADIUS = 520;
 const TICK_RATE = 30;
 const DT = 1 / TICK_RATE;
-const TARGET_FOOD_COUNT = 640;
-const TARGET_POWERUP_COUNT = 13;
-const TARGET_BUG_COUNT = 14;
-const TARGET_DRAGONFLY_COUNT = 6;
-const TARGET_CHEST_COUNT = 5;
-const MIN_TOTAL_WORMS = 16;
+const TARGET_FOOD_COUNT = 940;
+const TARGET_POWERUP_COUNT = 22;
+const TARGET_BUG_COUNT = 20;
+const TARGET_DRAGONFLY_COUNT = 9;
+const TARGET_CHEST_COUNT = 8;
+const MIN_TOTAL_WORMS = 22;
 
 const SKIN_IDS = [
-  'cobra', 'rainbow', 'dragon', 'cyber', 'latvia', 'bumblebee',
-  'magma', 'galaxy', 'watermelon', 'candycane', 'berry',
+  'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
+  'dragon', 'cyber', 'latvia', 'bumblebee', 'magma',
+  'galaxy', 'watermelon', 'candycane', 'berry',
   'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
 ];
 
@@ -41,10 +42,18 @@ const FOOD_TYPES = [
 ];
 const FOOD_WEIGHT_TOTAL = FOOD_TYPES.reduce((s, f) => s + f.weight, 0);
 
-const POWERUP_TYPES = ['magnet', 'x2', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
+const POWERUP_TYPES = ['magnet', 'x2', 'x5', 'x10', 'fever', 'speed', 'radar', 'ghost', 'freeze', 'shield'];
+const POWERUP_WEIGHTS = {
+  magnet: 16, x2: 18, x5: 10, x10: 5, fever: 9,
+  speed: 14, radar: 10, ghost: 8, freeze: 8, shield: 10
+};
+const POWERUP_WEIGHT_TOTAL = Object.values(POWERUP_WEIGHTS).reduce((a, b) => a + b, 0);
 const POWERUP_DURATIONS = {
   magnet: 14,
   x2: 15,
+  x5: 10,
+  x10: 6,
+  fever: 8,
   speed: 10,
   radar: 14,
   ghost: 6,
@@ -180,7 +189,12 @@ class GameRoom {
   spawnPowerup() {
     const pos = randomPointInCircle(Math.max(160, this.worldRadius - 240));
     const id = nextId++;
-    const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+    let r = Math.random() * POWERUP_WEIGHT_TOTAL;
+    let type = 'magnet';
+    for (const key of POWERUP_TYPES) {
+      r -= POWERUP_WEIGHTS[key];
+      if (r <= 0) { type = key; break; }
+    }
     const p = { id, x: pos.x, y: pos.y, type, radius: 22 };
     this.powerups.set(id, p);
     return p;
@@ -266,7 +280,7 @@ class GameRoom {
       emote: null,
       emoteTimer: 0,
       slowed: false,
-      effects: { magnet: 0, x2: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
+      effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
       segments,
       aiTimer: 0,
       aiWanderAngle: angle,
@@ -526,7 +540,10 @@ class GameRoom {
 
       if (worm.isBot) this.updateBotAI(worm);
 
-      const hasSpeedBuff = worm.effects.speed > 0;
+      const hasSpeedBuff = worm.effects.speed > 0 || worm.effects.fever > 0;
+      if (worm.effects.fever > 0 && Math.random() < 0.25) {
+        this.spawnFood(worm.x + Math.cos(worm.angle) * 140 + rand(-90, 90), worm.y + Math.sin(worm.angle) * 140 + rand(-90, 90), Math.random() > 0.5 ? 'donut' : 'cake', true);
+      }
       const canBoost = worm.boosting && (worm.score > 24 || hasSpeedBuff);
       const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = lerpAngle(worm.angle, worm.targetAngle, turnSpeed * DT);
@@ -580,10 +597,12 @@ class GameRoom {
       while (worm.segments.length > targetLen && worm.segments.length > 10) worm.segments.pop();
     }
 
-    // 2. Eating nectar, living bugs/dragonflies, treasure chests, Golden Cake & powerups
+    // 2. Eating sweets, living bugs/dragonflies, treasure chests, Golden Cake & powerups
     const eatenEvents = new Map();
     for (const worm of this.worms.values()) {
       const greedMult = 1 + (worm.skills.greed - 1) * 0.12;
+      const bonusMult = worm.effects.x10 > 0 ? 10 : worm.effects.x5 > 0 ? 5 : (worm.effects.x2 > 0 || worm.effects.fever > 0) ? 2 : 1;
+      const totalMult = bonusMult * greedMult;
       const magMult = 1 + (worm.skills.magnet - 1) * 0.15;
       const eatDist = worm.radius + 14;
       const magnetRange = (worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 48)) * magMult;
@@ -592,7 +611,7 @@ class GameRoom {
       // Golden Cake
       if (this.goldenCake) {
         if (Math.hypot(worm.x - this.goldenCake.x, worm.y - this.goldenCake.y) < worm.radius + this.goldenCake.radius) {
-          const gained = Math.round(this.goldenCake.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          const gained = Math.round(this.goldenCake.value * totalMult);
           worm.score += gained;
           this.tickEvents.push({
             type: 'golden_cake', by: worm.name, byId: worm.id,
@@ -610,7 +629,7 @@ class GameRoom {
       // Living Beetles & Dragonflies
       for (const [cid, c] of this.creatures) {
         if (Math.hypot(worm.x - c.x, worm.y - c.y) < worm.radius + c.radius + 8) {
-          const gained = Math.round(c.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          const gained = Math.round(c.value * totalMult);
           worm.score += gained;
           if (c.kind === 'dragonfly') {
             worm.effects.speed = Math.max(worm.effects.speed, 4);
@@ -644,7 +663,7 @@ class GameRoom {
         }
       }
 
-      // Nectar orbs
+      // Sweets
       for (const [fid, f] of this.foods) {
         const dx = worm.x - f.x, dy = worm.y - f.y;
         const maxR = magnetRange + f.radius;
@@ -652,7 +671,7 @@ class GameRoom {
         const dist = Math.hypot(dx, dy);
 
         if (dist < eatDist + f.radius * 0.7) {
-          const gained = Math.round(f.value * (worm.effects.x2 > 0 ? 2 : 1) * greedMult);
+          const gained = Math.round(f.value * totalMult);
           worm.score += gained;
           this.foods.delete(fid);
           if (!worm.isBot) {
@@ -838,6 +857,9 @@ class GameRoom {
           effects: {
             magnet: Math.round(myWorm.effects.magnet * 10) / 10,
             x2: Math.round(myWorm.effects.x2 * 10) / 10,
+            x5: Math.round(myWorm.effects.x5 * 10) / 10,
+            x10: Math.round(myWorm.effects.x10 * 10) / 10,
+            fever: Math.round(myWorm.effects.fever * 10) / 10,
             speed: Math.round(myWorm.effects.speed * 10) / 10,
             radar: Math.round(myWorm.effects.radar * 10) / 10,
             ghost: Math.round(myWorm.effects.ghost * 10) / 10,

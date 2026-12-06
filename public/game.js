@@ -444,13 +444,20 @@
       const names = {
         magnet: '🧲 Magnēts!',
         x2: '⭐ x2 Punkti!',
+        x5: '🔥 x5 MEGA Reizinātājs!',
+        x10: '💎 x10 JACKPOT!',
+        fever: '🍬 Saldumu drudzis!',
         speed: '⚡ Turbo ātrums!',
         radar: '🔭 Radars!',
         ghost: '👻 Spoka režīms!',
         freeze: '❄️ Ledus vilnis!',
         shield: '🛡️ Burbuļa vairogs!'
       };
-      spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#8338ec');
+      if (msg.effect === 'x10' || msg.effect === 'x5' || msg.effect === 'fever') {
+        Audio.playGoldenCake();
+        showEventBanner(names[msg.effect]);
+      }
+      spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#ffbe0b');
     } else if (msg.type === 'dead') {
       isPlaying = false;
       myWormId = null;
