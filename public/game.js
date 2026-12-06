@@ -11,6 +11,8 @@
   const minimapCtx = minimapCanvas.getContext('2d');
   const skinPreviewCanvas = document.getElementById('skinPreviewCanvas');
   const skinPreviewCtx = skinPreviewCanvas.getContext('2d');
+  const creatorPreviewCanvas = document.getElementById('creatorPreviewCanvas');
+  const creatorPreviewCtx = creatorPreviewCanvas ? creatorPreviewCanvas.getContext('2d') : null;
 
   // UI elements
   const menuOverlay = document.getElementById('menuOverlay');
@@ -781,22 +783,22 @@
     setTimeout(() => el.remove(), 3600);
   }
 
-  function renderSkinPreview(t) {
-    const pctx = skinPreviewCtx;
-    const pw = skinPreviewCanvas.width;
-    const ph = skinPreviewCanvas.height;
+  function drawPreviewSnake(pctx, targetCanvas, skin, t) {
+    if (!pctx || !targetCanvas) return;
+    const pw = targetCanvas.width;
+    const ph = targetCanvas.height;
     pctx.clearRect(0, 0, pw, ph);
 
-    const skin = window.WORM_SKINS[selectedSkinIdx];
     const segCount = 16;
-    const radius = 15;
-    const startX = 180;
+    const radius = pw > 240 ? 17 : 15;
+    const startX = pw * 0.78;
+    const stepX = pw > 240 ? 11.5 : 9.5;
     const baseY = ph / 2 + 2;
 
     const pts = [];
     for (let i = 0; i < segCount; i++) {
       pts.push({
-        x: startX - i * 9.5,
+        x: startX - i * stepX,
         y: baseY + Math.sin(t * 0.0055 - i * 0.45) * 9
       });
     }
@@ -809,8 +811,8 @@
     pctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < segCount; i++) pctx.lineTo(pts[i].x, pts[i].y);
     pctx.strokeStyle = auraCol;
-    pctx.globalAlpha = 0.25;
-    pctx.lineWidth = radius * 2.55;
+    pctx.globalAlpha = 0.28;
+    pctx.lineWidth = radius * 2.6;
     pctx.stroke();
     pctx.restore();
 
@@ -861,6 +863,25 @@
     if (R.drawEpicHeadgear) R.drawEpicHeadgear(pctx, pts[0].x, pts[0].y, 0, radius, skin, t);
     const previewHat = Prog.getProfile().selectedHat;
     if (R.drawHat && previewHat && previewHat !== 'none') R.drawHat(pctx, pts[0].x, pts[0].y, 0, radius, previewHat, t);
+  }
+
+  function renderSkinPreview(t) {
+    drawPreviewSnake(skinPreviewCtx, skinPreviewCanvas, window.WORM_SKINS[selectedSkinIdx], t);
+  }
+
+  function renderCreatorPreview(t) {
+    if (!creatorPreviewCtx || !creatorPreviewCanvas) return;
+    const liveSkin = {
+      id: 'custom',
+      aura: custAura ? custAura.value : '#ff007f',
+      accessory: custAcc ? custAcc.value : 'dragon',
+      scalePalette: () => ({
+        edge: custEdge ? custEdge.value : '#1a0b38',
+        mid: custMid ? custMid.value : '#7b2cbf',
+        ridge: custRidge ? custRidge.value : '#00f5d4'
+      })
+    };
+    drawPreviewSnake(creatorPreviewCtx, creatorPreviewCanvas, liveSkin, t);
   }
 
   function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {
@@ -1491,6 +1512,9 @@
 
     if (!menuOverlay.classList.contains('hidden')) {
       renderSkinPreview(now);
+    }
+    if (creatorModal && !creatorModal.classList.contains('hidden')) {
+      renderCreatorPreview(now);
     }
 
     sendInput(now);
