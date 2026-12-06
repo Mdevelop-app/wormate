@@ -1025,9 +1025,9 @@ class GameRoom {
 
     for (const d of deaths) this.killWorm(d.worm, d.killer, d.reason);
 
-    // 60Hz physics, 30Hz network broadcast (50% less CPU/bandwidth, silky-smooth with 48ms interpolation buffer!)
+    // 60Hz physics, strict steady 30Hz network broadcast (never breaks cadence!)
     this.tickNum++;
-    if (this.tickNum % 2 === 0 || this.tickEvents.length > 0) {
+    if (this.tickNum % 2 === 0) {
       this.broadcastState(this.pendingEaten, this.tickNum % 6 === 0);
       this.pendingEaten.clear();
       this.tickEvents = [];
@@ -1036,6 +1036,7 @@ class GameRoom {
 
   broadcastState(eatenEvents, includeHeavyMeta = true) {
     if (this.clients.size === 0) return;
+    const serverTimeMs = Math.round(Number(process.hrtime.bigint() - serverStartNs) / 1e6);
 
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
@@ -1130,10 +1131,14 @@ class GameRoom {
         }
         if (!inView) continue;
 
-        const segs = new Array(w.segments.length * 2);
-        for (let i = 0; i < w.segments.length; i++) {
-          segs[i * 2] = Math.round(w.segments[i].x * 10) / 10;
-          segs[i * 2 + 1] = Math.round(w.segments[i].y * 10) / 10;
+        const segStep = w.segments.length > 140 ? 2 : 1;
+        const segs = [];
+        for (let i = 0; i < w.segments.length; i += segStep) {
+          segs.push(Math.round(w.segments[i].x), Math.round(w.segments[i].y));
+        }
+        if (segStep > 1 && (w.segments.length - 1) % segStep !== 0) {
+          const last = w.segments[w.segments.length - 1];
+          segs.push(Math.round(last.x), Math.round(last.y));
         }
 
         const isBoosting = w.boosting && (w.score > 24 || w.effects.speed > 0 || w.effects.fever > 0);
@@ -1198,6 +1203,7 @@ class GameRoom {
 
       ws.send(JSON.stringify({
         type: 'state',
+        t: serverTimeMs,
         room: this.code,
         mode: this.mode,
         teamScores,
@@ -1326,7 +1332,8 @@ wss.on('connection', (ws) => {
   });
 });
 
-let lastServerTickNs = process.hrtime.bigint();
+const serverStartNs = process.hrtime.bigint();
+let lastServerTickNs = serverStartNs;
 setInterval(() => {
   const nowNs = process.hrtime.bigint();
   DT = Math.min(0.05, Math.max(0.004, Number(nowNs - lastServerTickNs) / 1e9));

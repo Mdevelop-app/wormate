@@ -845,9 +845,10 @@
   let prevState = null;
   let currState = null;
   let lastStateTime = performance.now();
-  let avgTickMs = 1000 / 60;
+  let avgTickMs = 1000 / 30;
   const stateBuffer = [];
-  const RENDER_DELAY_MS = 48;
+  let serverClockOffset = null;
+  const RENDER_DELAY_MS = 85;
 
   let camX = 0;
   let camY = 0;
@@ -1161,8 +1162,15 @@
       worldRadius = msg.worldRadius || worldRadius;
       lastStateTime = nowPerf;
       if (!localEngine) {
-        stateBuffer.push({ time: nowPerf, state: msg });
-        while (stateBuffer.length > 8) stateBuffer.shift();
+        const st = typeof msg.t === 'number' ? msg.t : nowPerf;
+        const sampleOffset = st - nowPerf;
+        if (serverClockOffset === null || Math.abs(sampleOffset - serverClockOffset) > 400) {
+          serverClockOffset = sampleOffset;
+        } else {
+          serverClockOffset = serverClockOffset * 0.94 + sampleOffset * 0.06;
+        }
+        stateBuffer.push({ st, time: nowPerf, state: msg });
+        while (stateBuffer.length > 10) stateBuffer.shift();
       }
 
       if (!localEngine) {
@@ -1724,26 +1732,27 @@
       let drawPrevState = prevState;
       let interpT = 1.0;
 
-      if (!localEngine && stateBuffer.length >= 2) {
-        const renderTime = now - RENDER_DELAY_MS;
+      if (!localEngine && stateBuffer.length >= 2 && serverClockOffset !== null) {
+        const perfNow = performance.now();
+        const renderServerTime = perfNow + serverClockOffset - RENDER_DELAY_MS;
         let idx = -1;
         for (let i = stateBuffer.length - 2; i >= 0; i--) {
-          if (stateBuffer[i].time <= renderTime) { idx = i; break; }
+          if (stateBuffer[i].st <= renderServerTime) { idx = i; break; }
         }
         if (idx >= 0) {
           const a = stateBuffer[idx];
           const b = stateBuffer[idx + 1];
           drawPrevState = a.state;
           drawState = b.state;
-          const span = Math.max(1, b.time - a.time);
-          interpT = Math.min(1.0, Math.max(0, (renderTime - a.time) / span));
+          const span = Math.max(1, b.st - a.st);
+          interpT = Math.min(1.0, Math.max(0, (renderServerTime - a.st) / span));
         } else {
           drawPrevState = stateBuffer[0].state;
           drawState = stateBuffer[1].state;
           interpT = 0;
         }
       } else if (!localEngine) {
-        interpT = Math.min(1.0, Math.max(0, (now - lastStateTime) / Math.max(16, avgTickMs)));
+        interpT = Math.min(1.0, Math.max(0, (performance.now() - lastStateTime) / Math.max(16, avgTickMs)));
       }
 
       reusablePrevMap.clear();
