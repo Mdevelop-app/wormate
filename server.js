@@ -297,7 +297,7 @@ class GameRoom {
       name: (name || 'Čūska').slice(0, 16),
       skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14) + 1],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
-      hat: ['none', 'shades', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
+      hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
       team,
       isBot,
       ws,
@@ -339,7 +339,7 @@ class GameRoom {
       ? available[Math.floor(Math.random() * available.length)]
       : `Bots #${randInt(10, 99)}`;
     const skin = SKIN_IDS[Math.floor(Math.random() * 10)];
-    const botHats = ['none', 'none', 'none', 'shades', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const botHats = ['none', 'none', 'none', 'shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
     const hat = botHats[Math.floor(Math.random() * botHats.length)];
     return this.createWorm({ name, skin, hat, isBot: true });
   }

@@ -272,7 +272,7 @@ window.LocalGameEngine = class LocalGameEngine {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
-      hat: ['none', 'shades', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
+      hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
       ultType: ['shockwave', 'cloak', 'feast'].includes(ultType) ? ultType : 'shockwave',
       ultCharge: 0,
       team,
@@ -296,7 +296,7 @@ window.LocalGameEngine = class LocalGameEngine {
     const available = this.BOT_NAMES.filter(n => !usedNames.has(n));
     const name = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Bots #${this.randInt(10, 99)}`;
     const skin = this.SKIN_IDS[Math.floor(Math.random() * Math.min(10, this.SKIN_IDS.length))];
-    const botHats = ['none', 'none', 'none', 'shades', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const botHats = ['none', 'none', 'none', 'shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
     const hat = botHats[Math.floor(Math.random() * botHats.length)];
     return this.createWorm({ name, skin, hat, isBot: true });
   }

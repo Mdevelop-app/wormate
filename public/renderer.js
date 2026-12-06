@@ -1612,6 +1612,106 @@ window.GameRenderer = (() => {
         targetCtx.lineTo(gx + lensW * 0.2, ly + lensH * 0.1);
         targetCtx.stroke();
       }
+    } else if (hatId === 'pixel') {
+      // 8-bit MLG "Deal With It" Pixel Shades
+      const gx = radius * 0.44;
+      const px = Math.max(2, radius * 0.11);
+      // Black pixelated frame bar across head
+      targetCtx.fillStyle = '#090b10';
+      targetCtx.fillRect(gx - px * 1.4, -radius * 0.88, px * 2.8, radius * 1.76);
+      // Cutout nose bridge indentation
+      targetCtx.fillStyle = '#090b10';
+      for (const side of [-1, 1]) {
+        const ly = side * radius * 0.44;
+        targetCtx.fillStyle = '#0f121a';
+        targetCtx.fillRect(gx - px * 1.8, ly - px * 2.6, px * 3.4, px * 5.2);
+        // Classic white diagonal pixel shine squares
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.fillRect(gx - px * 0.8, ly - px * 1.4, px * 0.9, px * 0.9);
+        targetCtx.fillRect(gx + px * 0.1, ly - px * 0.5, px * 0.9, px * 0.9);
+        targetCtx.fillRect(gx - px * 0.8, ly + px * 0.4, px * 0.9, px * 0.9);
+      }
+    } else if (hatId === 'laser') {
+      // Glowing futuristic Cyber Laser Visor Glasses
+      const gx = radius * 0.48;
+      const scanY = Math.sin(now * 0.01) * radius * 0.52;
+      targetCtx.fillStyle = '#141824';
+      targetCtx.strokeStyle = '#ff1744';
+      targetCtx.lineWidth = Math.max(1.6, radius * 0.09);
+      targetCtx.beginPath();
+      targetCtx.roundRect(gx - radius * 0.24, -radius * 0.88, radius * 0.48, radius * 1.76, radius * 0.18);
+      targetCtx.fill();
+      targetCtx.stroke();
+      // Glowing red laser strip
+      targetCtx.fillStyle = '#ff1744';
+      targetCtx.fillRect(gx - radius * 0.09, -radius * 0.74, radius * 0.18, radius * 1.48);
+      // Bright scanning core dot
+      targetCtx.beginPath();
+      targetCtx.arc(gx, scanY, radius * 0.15, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.fill();
+    } else if (hatId === 'heart') {
+      // Bright pink Heart-Shaped Party Glasses
+      const gx = radius * 0.45;
+      targetCtx.strokeStyle = '#ff85b3';
+      targetCtx.lineWidth = Math.max(1.8, radius * 0.1);
+      targetCtx.beginPath();
+      targetCtx.moveTo(gx, -radius * 0.2);
+      targetCtx.lineTo(gx, radius * 0.2);
+      targetCtx.stroke();
+      for (const side of [-1, 1]) {
+        const ly = side * radius * 0.45;
+        const s = radius * 0.26;
+        targetCtx.save();
+        targetCtx.translate(gx, ly);
+        targetCtx.rotate(-Math.PI / 2);
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, s * 0.85);
+        targetCtx.bezierCurveTo(-s * 1.4, s * 0.1, -s * 1.2, -s * 1.15, 0, -s * 0.35);
+        targetCtx.bezierCurveTo(s * 1.2, -s * 1.15, s * 1.4, s * 0.1, 0, s * 0.85);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#ff2a85';
+        targetCtx.fill();
+        targetCtx.lineWidth = Math.max(1.4, radius * 0.08);
+        targetCtx.strokeStyle = '#ffd1e6';
+        targetCtx.stroke();
+        // Gloss dot
+        targetCtx.beginPath();
+        targetCtx.arc(-s * 0.35, -s * 0.2, s * 0.2, 0, Math.PI * 2);
+        targetCtx.fillStyle = 'rgba(255,255,255,0.8)';
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+    } else if (hatId === 'aviator') {
+      // Gold-rimmed Teardrop Aviator Sunglasses
+      const gx = radius * 0.44;
+      // Double gold nose bridge
+      targetCtx.strokeStyle = '#ffdf5e';
+      targetCtx.lineWidth = Math.max(1.6, radius * 0.09);
+      targetCtx.beginPath();
+      targetCtx.moveTo(gx + radius * 0.08, -radius * 0.24);
+      targetCtx.lineTo(gx + radius * 0.08, radius * 0.24);
+      targetCtx.moveTo(gx - radius * 0.06, -radius * 0.18);
+      targetCtx.lineTo(gx - radius * 0.06, radius * 0.18);
+      targetCtx.stroke();
+      for (const side of [-1, 1]) {
+        const ly = side * radius * 0.45;
+        const grad = targetCtx.createLinearGradient(gx - radius * 0.22, ly - radius * 0.25, gx + radius * 0.22, ly + radius * 0.25);
+        grad.addColorStop(0, '#0a3d62');
+        grad.addColorStop(0.55, '#1e88e5');
+        grad.addColorStop(1, '#72efdd');
+        targetCtx.beginPath();
+        targetCtx.ellipse(gx, ly, radius * 0.22, radius * 0.28, side * 0.18, 0, Math.PI * 2);
+        targetCtx.fillStyle = grad;
+        targetCtx.fill();
+        targetCtx.lineWidth = Math.max(1.6, radius * 0.09);
+        targetCtx.strokeStyle = '#ffdf5e';
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.arc(gx + radius * 0.06, ly - radius * 0.08, radius * 0.07, 0, Math.PI * 2);
+        targetCtx.fillStyle = 'rgba(255,255,255,0.72)';
+        targetCtx.fill();
+      }
     } else if (hatId === 'tophat') {
       // Classic gentleman's Top Hat with crimson ribbon
       const cx = -radius * 0.12;

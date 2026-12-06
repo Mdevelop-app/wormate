@@ -42,8 +42,12 @@ window.GameProgression = (() => {
   ];
 
   const HATS_META = [
-    { id: 'none', icon: '🚫', name: 'Bez cepures', price: 0, currency: 'coins' },
-    { id: 'shades', icon: '🕶️', name: 'Saulesbrilles', price: 80, currency: 'coins' },
+    { id: 'none', icon: '🚫', name: 'Nav', price: 0, currency: 'coins' },
+    { id: 'shades', icon: '🕶️', name: 'Saulesbrilles', price: 0, currency: 'coins' },
+    { id: 'pixel', icon: '👾', name: '8-bit MLG', price: 0, currency: 'coins' },
+    { id: 'laser', icon: '🔴', name: 'Lāzera brilles', price: 0, currency: 'coins' },
+    { id: 'heart', icon: '💖', name: 'Sirds brilles', price: 0, currency: 'coins' },
+    { id: 'aviator', icon: '✈️', name: 'Aviatora brilles', price: 0, currency: 'coins' },
     { id: 'bow', icon: '🎀', name: 'Bante', price: 110, currency: 'coins' },
     { id: 'cowboy', icon: '🤠', name: 'Kovboja cepure', price: 180, currency: 'coins' },
     { id: 'headphones', icon: '🎧', name: 'Austiņas', price: 240, currency: 'coins' },
@@ -64,7 +68,7 @@ window.GameProgression = (() => {
   }
 
   function defaultCustomSkin() {
-    return { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4', aura: '#ff007f', accessory: 'dragon' };
+    return { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4', aura: '#ff007f', accessory: 'dragon', pattern: 'solid' };
   }
 
   function getTodayKey() {

@@ -66,6 +66,10 @@
   const custAcc = document.getElementById('custAcc');
   const saveCreatorBtn = document.getElementById('saveCreatorBtn');
   const closeCreatorBtn = document.getElementById('closeCreatorBtn');
+  const randomCreatorBtn = document.getElementById('randomCreatorBtn');
+  const creatorPresets = document.getElementById('creatorPresets');
+  const creatorPatternGroup = document.getElementById('creatorPatternGroup');
+  const creatorHatsGrid = document.getElementById('creatorHatsGrid');
   const spectateBtn = document.getElementById('spectateBtn');
   const spectateBar = document.getElementById('spectateBar');
   const exitSpectateBtn = document.getElementById('exitSpectateBtn');
@@ -488,15 +492,124 @@
     });
   }
 
-  // Custom Snake Creator Modal
+  // Pro Custom Snake Creator Modal (Presets, Patterns, All Glasses/Hats & Random Generator!)
+  let creatorPattern = 'solid';
+  let creatorHat = 'none';
+
+  const CREATOR_PRESETS = {
+    cyber:  { edge: '#0b1026', mid: '#3a0ca3', ridge: '#00f5d4', aura: '#ff007f', acc: 'cyber',  pat: 'striped', hat: 'laser' },
+    magma:  { edge: '#3b0800', mid: '#d00000', ridge: '#ffba08', aura: '#ff5400', acc: 'magma',  pat: 'pulse',   hat: 'shades' },
+    frost:  { edge: '#031d44', mid: '#0077b6', ridge: '#caf0f8', aura: '#00f5d4', acc: 'dragon', pat: 'solid',   hat: 'aviator' },
+    royal:  { edge: '#2b1a00', mid: '#b8860b', ridge: '#fff275', aura: '#ffbe0b', acc: 'latvia', pat: 'striped', hat: 'shades' },
+    toxic:  { edge: '#081c15', mid: '#2d6a4f', ridge: '#70ff4d', aura: '#52b788', acc: 'dragon', pat: 'pulse',   hat: 'pixel' },
+    candy:  { edge: '#4a0d36', mid: '#ff4d94', ridge: '#72efdd', aura: '#ffbe0b', acc: 'unicorn',pat: 'rainbow', hat: 'heart' }
+  };
+
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+    return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+  }
+
+  function syncCreatorPatternUI() {
+    if (!creatorPatternGroup) return;
+    creatorPatternGroup.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.pat === creatorPattern);
+    });
+  }
+
+  function renderCreatorHatsGrid() {
+    if (!creatorHatsGrid || !Prog.HATS_META) return;
+    creatorHatsGrid.innerHTML = Prog.HATS_META.map(h => {
+      const unlocked = Prog.isHatUnlocked(h.id);
+      const active = creatorHat === h.id;
+      const priceStr = unlocked ? (active ? '✓' : 'Brīvs') : `${h.price}${h.currency === 'rubies' ? '💎' : '🪙'}`;
+      return `
+        <button class="hat-tile-btn ${active ? 'active' : ''}" data-hat="${h.id}" title="${h.name}">
+          <span class="hat-ic">${h.icon}</span>
+          <span>${h.name}</span>
+          <span class="hat-price">${priceStr}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  if (creatorPatternGroup) {
+    creatorPatternGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      creatorPattern = btn.dataset.pat;
+      syncCreatorPatternUI();
+    });
+  }
+
+  if (creatorPresets) {
+    creatorPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-chip');
+      if (!btn) return;
+      const pr = CREATOR_PRESETS[btn.dataset.preset];
+      if (!pr) return;
+      custEdge.value = pr.edge;
+      custMid.value = pr.mid;
+      custRidge.value = pr.ridge;
+      custAura.value = pr.aura;
+      custAcc.value = pr.acc;
+      creatorPattern = pr.pat;
+      creatorHat = pr.hat;
+      syncCreatorPatternUI();
+      renderCreatorHatsGrid();
+      Audio.playEmote();
+    });
+  }
+
+  if (creatorHatsGrid) {
+    creatorHatsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.hat-tile-btn');
+      if (!btn) return;
+      creatorHat = btn.dataset.hat;
+      renderCreatorHatsGrid();
+      Audio.playEmote();
+    });
+  }
+
+  if (randomCreatorBtn) {
+    randomCreatorBtn.addEventListener('click', () => {
+      const baseH = Math.floor(Math.random() * 360);
+      const compH = (baseH + 120 + Math.floor(Math.random() * 120)) % 360;
+      const auraH = (baseH + 60 + Math.floor(Math.random() * 180)) % 360;
+      custEdge.value = hslToHex(baseH, 68, 16);
+      custMid.value = hslToHex(baseH, 82, 46);
+      custRidge.value = hslToHex(compH, 92, 62);
+      custAura.value = hslToHex(auraH, 95, 56);
+      const accs = ['dragon', 'magma', 'cyber', 'unicorn', 'galaxy', 'bee', 'latvia', 'none'];
+      custAcc.value = accs[Math.floor(Math.random() * accs.length)];
+      const pats = ['solid', 'striped', 'rainbow', 'pulse'];
+      creatorPattern = pats[Math.floor(Math.random() * pats.length)];
+      const unlockedHats = Prog.HATS_META.filter(h => Prog.isHatUnlocked(h.id));
+      const pickHat = unlockedHats[Math.floor(Math.random() * unlockedHats.length)];
+      creatorHat = pickHat ? pickHat.id : 'shades';
+      syncCreatorPatternUI();
+      renderCreatorHatsGrid();
+      Audio.playPowerup();
+    });
+  }
+
   if (openCreatorBtn) {
     openCreatorBtn.addEventListener('click', () => {
-      const c = Prog.getProfile().customSkin;
+      const p = Prog.getProfile();
+      const c = p.customSkin;
       custEdge.value = c.edge;
       custMid.value = c.mid;
       custRidge.value = c.ridge;
       custAura.value = c.aura;
       custAcc.value = c.accessory;
+      creatorPattern = c.pattern || 'solid';
+      creatorHat = p.selectedHat || 'none';
+      syncCreatorPatternUI();
+      renderCreatorHatsGrid();
       creatorModal.classList.remove('hidden');
     });
   }
@@ -510,13 +623,21 @@
         mid: custMid.value,
         ridge: custRidge.value,
         aura: custAura.value,
-        accessory: custAcc.value
+        accessory: custAcc.value,
+        pattern: creatorPattern
       });
+      if (creatorHat) {
+        const hRes = Prog.buyOrSelectHat(creatorHat);
+        if (!hRes.ok) {
+          showEventBanner(`🔒 Šī cepure maksā ${hRes.need} ${hRes.currency === 'rubies' ? '💎' : '🪙'} — skins saglabāts!`);
+        }
+      }
       selectedSkinIdx = 0; // 'custom' skin
       updateSkinLabel();
+      refreshProfileUI();
       Audio.playLevelUp();
       creatorModal.classList.add('hidden');
-      showEventBanner('🎨 Tavs unikālais čūskas dizains saglabāts!');
+      showEventBanner('🎨 Tavs Pro čūskas dizains saglabāts!');
     });
   }
 
@@ -783,7 +904,7 @@
     setTimeout(() => el.remove(), 3600);
   }
 
-  function drawPreviewSnake(pctx, targetCanvas, skin, t) {
+  function drawPreviewSnake(pctx, targetCanvas, skin, t, overrideHat = null) {
     if (!pctx || !targetCanvas) return;
     const pw = targetCanvas.width;
     const ph = targetCanvas.height;
@@ -861,7 +982,7 @@
 
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
     if (R.drawEpicHeadgear) R.drawEpicHeadgear(pctx, pts[0].x, pts[0].y, 0, radius, skin, t);
-    const previewHat = Prog.getProfile().selectedHat;
+    const previewHat = overrideHat !== null ? overrideHat : Prog.getProfile().selectedHat;
     if (R.drawHat && previewHat && previewHat !== 'none') R.drawHat(pctx, pts[0].x, pts[0].y, 0, radius, previewHat, t);
   }
 
@@ -871,17 +992,32 @@
 
   function renderCreatorPreview(t) {
     if (!creatorPreviewCtx || !creatorPreviewCanvas) return;
+    const edge = custEdge ? custEdge.value : '#1a0b38';
+    const mid = custMid ? custMid.value : '#7b2cbf';
+    const ridge = custRidge ? custRidge.value : '#00f5d4';
+    const aura = custAura ? custAura.value : '#ff007f';
+    const pat = creatorPattern || 'solid';
     const liveSkin = {
       id: 'custom',
-      aura: custAura ? custAura.value : '#ff007f',
+      aura,
       accessory: custAcc ? custAcc.value : 'dragon',
-      scalePalette: () => ({
-        edge: custEdge ? custEdge.value : '#1a0b38',
-        mid: custMid ? custMid.value : '#7b2cbf',
-        ridge: custRidge ? custRidge.value : '#00f5d4'
-      })
+      scalePalette: (i = 0) => {
+        if (pat === 'striped') {
+          const alt = (i % 4) < 2;
+          return { edge, mid: alt ? mid : ridge, ridge: alt ? ridge : mid };
+        }
+        if (pat === 'rainbow') {
+          const hue = (i * 22) % 360;
+          return { edge, mid: `hsl(${hue}, 82%, 48%)`, ridge: `hsl(${(hue + 40) % 360}, 95%, 72%)` };
+        }
+        if (pat === 'pulse') {
+          const hot = i % 3 === 0;
+          return { edge, mid: hot ? aura : mid, ridge: hot ? '#ffffff' : ridge };
+        }
+        return { edge, mid, ridge };
+      }
     };
-    drawPreviewSnake(creatorPreviewCtx, creatorPreviewCanvas, liveSkin, t);
+    drawPreviewSnake(creatorPreviewCtx, creatorPreviewCanvas, liveSkin, t, creatorHat);
   }
 
   function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {

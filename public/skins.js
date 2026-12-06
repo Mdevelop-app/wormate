@@ -11,8 +11,21 @@ window.WORM_SKINS = [
     },
     roughness: 0.16,
     metalness: 0.35,
-    scalePalette() {
-      const c = (window.GameProgression && window.GameProgression.getProfile().customSkin) || { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4' };
+    scalePalette(i = 0) {
+      const c = (window.GameProgression && window.GameProgression.getProfile().customSkin) || { edge: '#1a0b38', mid: '#7b2cbf', ridge: '#00f5d4', pattern: 'solid' };
+      const pat = c.pattern || 'solid';
+      if (pat === 'striped') {
+        const alt = (i % 4) < 2;
+        return { edge: c.edge, mid: alt ? c.mid : c.ridge, ridge: alt ? c.ridge : c.mid };
+      }
+      if (pat === 'rainbow') {
+        const hue = (i * 22) % 360;
+        return { edge: c.edge, mid: `hsl(${hue}, 82%, 48%)`, ridge: `hsl(${(hue + 40) % 360}, 95%, 72%)` };
+      }
+      if (pat === 'pulse') {
+        const hot = i % 3 === 0;
+        return { edge: c.edge, mid: hot ? c.aura : c.mid, ridge: hot ? '#ffffff' : c.ridge };
+      }
       return { edge: c.edge, mid: c.mid, ridge: c.ridge };
     },
     colorAt(i) {

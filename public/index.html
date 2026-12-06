@@ -205,22 +205,49 @@
     </div>
   </div>
 
-  <!-- Custom Snake Creator Modal -->
+  <!-- Pro Custom Snake Creator Modal -->
   <div id="creatorModal" class="overlay hidden">
-    <div class="menu-card modal-compact">
-      <h2 class="modal-title">🎨 Čūskas darbnīca</h2>
-      <p class="modal-sub">Izveido savu unikālo čūskas skinu!</p>
-      <div class="skin-preview-box" style="justify-content:center; margin: 10px 0 14px;">
-        <canvas id="creatorPreviewCanvas" width="270" height="92"></canvas>
+    <div class="menu-card creator-pro-card">
+      <div class="creator-header-row">
+        <h2 class="modal-title" style="margin:0">🎨 Pro Čūskas Darbnīca</h2>
+        <button id="randomCreatorBtn" class="random-gen-btn" title="Ģenerēt nejaušu unikālu čūsku!">🎲 Nejaušs</button>
       </div>
-      <div class="creator-grid">
-        <label>Malas krāsa <input type="color" id="custEdge" value="#1a0b38" /></label>
-        <label>Zvīņu krāsa <input type="color" id="custMid" value="#7b2cbf" /></label>
-        <label>Muguras spīdums <input type="color" id="custRidge" value="#00f5d4" /></label>
-        <label>Auras krāsa <input type="color" id="custAura" value="#ff007f" /></label>
+
+      <div class="skin-preview-box creator-preview-bay">
+        <canvas id="creatorPreviewCanvas" width="340" height="96"></canvas>
       </div>
+
+      <!-- Quick Pro Color Presets -->
+      <div class="selector-label">ĀTRĀS PALETES</div>
+      <div id="creatorPresets" class="creator-presets">
+        <button class="preset-chip" data-preset="cyber" title="Neona Kiborgs">🌌 Neons</button>
+        <button class="preset-chip" data-preset="magma" title="Vulkāna Magma">🔥 Magma</button>
+        <button class="preset-chip" data-preset="frost" title="Ledus Pūķis">❄️ Ledus</button>
+        <button class="preset-chip" data-preset="royal" title="Karaliskais Zelts">👑 Zelts</button>
+        <button class="preset-chip" data-preset="toxic" title="Toksiskā Kobra">☠️ Toksisks</button>
+        <button class="preset-chip" data-preset="candy" title="Saldumu Sapnis">🍬 Saldumi</button>
+      </div>
+
+      <!-- Body Pattern -->
+      <div class="selector-label">ĶERMEŅA RAKSTS</div>
+      <div class="seg-group" id="creatorPatternGroup" style="margin-bottom:10px">
+        <button class="seg-btn active" data-pat="solid">✨ Klasisks</button>
+        <button class="seg-btn" data-pat="striped">🦓 Svītrains</button>
+        <button class="seg-btn" data-pat="rainbow">🌈 Varavīksne</button>
+        <button class="seg-btn" data-pat="pulse">⚡ Pulss</button>
+      </div>
+
+      <!-- 4 Color Pickers in a sleek 4-col bar -->
+      <div class="creator-grid creator-grid-4">
+        <label>Mala <input type="color" id="custEdge" value="#1a0b38" /></label>
+        <label>Zvīņas <input type="color" id="custMid" value="#7b2cbf" /></label>
+        <label>Spīdums <input type="color" id="custRidge" value="#00f5d4" /></label>
+        <label>Aura <input type="color" id="custAura" value="#ff007f" /></label>
+      </div>
+
+      <!-- Headgear / Horns -->
       <div class="creator-acc-row">
-        <label>Aksesuārs:
+        <label>Galvas efekts:
           <select id="custAcc">
             <option value="dragon">🐉 Pūķa ragi & spuras</option>
             <option value="magma">🔥 Liesmu sekste</option>
@@ -229,12 +256,19 @@
             <option value="galaxy">🪐 Saturna gredzens</option>
             <option value="bee">🐝 Spārni</option>
             <option value="latvia">⭐ Zelta zvaigznes</option>
-            <option value="none">Nav</option>
+            <option value="none">🚫 Bez efekta</option>
           </select>
         </label>
       </div>
-      <button id="saveCreatorBtn" class="play-btn">SAGLABĀT UN IZVĒLĒTIES</button>
-      <button id="closeCreatorBtn" class="secondary-btn">Aizvērt</button>
+
+      <!-- All Glasses & Hats Live Picker Grid -->
+      <div class="selector-label">🕶️ BRILLES UN CEPURES (PIELAIKO DZĪVAJĀ)</div>
+      <div id="creatorHatsGrid" class="creator-hats-grid"></div>
+
+      <div class="creator-footer-btns">
+        <button id="saveCreatorBtn" class="play-btn" style="flex:1">SAGLABĀT UN IZVĒLĒTIES</button>
+        <button id="closeCreatorBtn" class="secondary-btn">Aizvērt</button>
+      </div>
     </div>
   </div>
 
