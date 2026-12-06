@@ -90,6 +90,30 @@ window.GameRenderer = (() => {
           grassA: '#90e0ef',
           grassB: '#caf0f8'
         }
+      : themeId === 'volcano'
+      ? {
+          base: '#211210',
+          center: '#331a15',
+          edge: '#160b09',
+          groove: '#ff4800',
+          bevel: 'rgba(255, 110, 30, 0.24)',
+          crack: 'rgba(255, 85, 0, 0.78)',
+          crackRim: 'rgba(255, 200, 60, 0.45)',
+          grassA: '#ff6d00',
+          grassB: '#ffbe0b'
+        }
+      : themeId === 'space'
+      ? {
+          base: '#080a18',
+          center: '#121530',
+          edge: '#050610',
+          groove: '#1d1438',
+          bevel: 'rgba(131, 56, 236, 0.24)',
+          crack: 'rgba(114, 239, 221, 0.2)',
+          crackRim: 'rgba(255, 112, 166, 0.16)',
+          grassA: '#72efdd',
+          grassB: '#ffffff'
+        }
       : {
           base: '#543924',
           center: '#6b4a30',
@@ -1869,6 +1893,38 @@ window.GameRenderer = (() => {
       targetCtx.fillStyle = '#ffbe0b';
       targetCtx.fill();
       targetCtx.stroke();
+    } else if (hatId === 'bp_crown') {
+      // Exclusive Battle Pass Tier 10 Emperor Gold Crown with glowing ruby & sapphire gems!
+      const cx = -radius * 0.1;
+      targetCtx.fillStyle = '#ffbe0b';
+      targetCtx.strokeStyle = '#7c4700';
+      targetCtx.lineWidth = Math.max(1.8, radius * 0.09);
+      targetCtx.beginPath();
+      targetCtx.ellipse(cx, 0, radius * 0.56, radius * 0.76, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      // Golden spikes radiating around the crown
+      for (let k = 0; k < 5; k++) {
+        const a = -Math.PI * 0.65 + k * (Math.PI * 0.325);
+        const sx = cx + Math.cos(a) * radius * 0.88;
+        const sy = Math.sin(a) * radius * 0.96;
+        targetCtx.beginPath();
+        targetCtx.arc(sx, sy, radius * 0.15, 0, Math.PI * 2);
+        targetCtx.fillStyle = '#fff275';
+        targetCtx.fill();
+        targetCtx.stroke();
+      }
+      // Center royal ruby & side sapphires
+      targetCtx.beginPath();
+      targetCtx.arc(cx + radius * 0.18, 0, radius * 0.18, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#ff0054';
+      targetCtx.fill();
+      for (const side of [-1, 1]) {
+        targetCtx.beginPath();
+        targetCtx.arc(cx, side * radius * 0.4, radius * 0.13, 0, Math.PI * 2);
+        targetCtx.fillStyle = '#00f5d4';
+        targetCtx.fill();
+      }
     } else if (hatId === 'headphones') {
       // Neon Gaming Headphones with glowing earcups
       const hxPos = -radius * 0.06;

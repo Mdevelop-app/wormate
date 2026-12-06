@@ -291,7 +291,7 @@ window.LocalGameEngine = class LocalGameEngine {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
-      hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns'].includes(hat) ? hat : 'none',
+      hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns', 'bp_crown'].includes(hat) ? hat : 'none',
       ultType: ['shockwave', 'cloak', 'feast'].includes(ultType) ? ultType : 'shockwave',
       ultCharge: 0,
       team,

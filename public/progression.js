@@ -52,7 +52,31 @@ window.GameProgression = (() => {
     { id: 'cowboy', icon: '🤠', name: 'Kovboja cepure', price: 180, currency: 'coins' },
     { id: 'headphones', icon: '🎧', name: 'Austiņas', price: 240, currency: 'coins' },
     { id: 'tophat', icon: '🎩', name: 'Cilindrs', price: 5, currency: 'rubies' },
-    { id: 'horns', icon: '😈', name: 'Velna radziņi', price: 7, currency: 'rubies' }
+    { id: 'horns', icon: '😈', name: 'Velna radziņi', price: 7, currency: 'rubies' },
+    { id: 'bp_crown', icon: '👑', name: 'Imperatora Kronis', price: 9999, currency: 'rubies', bpExclusive: true }
+  ];
+
+  const BATTLE_PASS_TIERS = [
+    { tier: 1,  xpReq: 60,   icon: '🪙', label: '+80 🪙',          coins: 80,  rubies: 0 },
+    { tier: 2,  xpReq: 150,  icon: '💎', label: '+2 💎',           coins: 0,   rubies: 2 },
+    { tier: 3,  xpReq: 280,  icon: '🪙', label: '+140 🪙',         coins: 140, rubies: 0 },
+    { tier: 4,  xpReq: 450,  icon: '💎', label: '+4 💎',           coins: 0,   rubies: 4 },
+    { tier: 5,  xpReq: 680,  icon: '🎁', label: '+220 🪙 & +3 💎', coins: 220, rubies: 3 },
+    { tier: 6,  xpReq: 950,  icon: '🪙', label: '+300 🪙',         coins: 300, rubies: 0 },
+    { tier: 7,  xpReq: 1280, icon: '💎', label: '+6 💎',           coins: 0,   rubies: 6 },
+    { tier: 8,  xpReq: 1650, icon: '🪙', label: '+400 🪙',         coins: 400, rubies: 0 },
+    { tier: 9,  xpReq: 2050, icon: '💎', label: '+8 💎',           coins: 0,   rubies: 8 },
+    { tier: 10, xpReq: 2500, icon: '👑', label: '👑 Kronis +500🪙 +15💎', coins: 500, rubies: 15, unlockHat: 'bp_crown' }
+  ];
+
+  const DAILY_REWARDS = [
+    { day: 1, icon: '🪙', label: '+60 🪙',           coins: 60,  rubies: 0 },
+    { day: 2, icon: '🪙', label: '+100 🪙',          coins: 100, rubies: 0 },
+    { day: 3, icon: '💎', label: '+3 💎',            coins: 0,   rubies: 3 },
+    { day: 4, icon: '🪙', label: '+160 🪙',          coins: 160, rubies: 0 },
+    { day: 5, icon: '💎', label: '+5 💎',            coins: 0,   rubies: 5 },
+    { day: 6, icon: '🪙', label: '+250 🪙',          coins: 250, rubies: 0 },
+    { day: 7, icon: '👑', label: '+350 🪙 & +10 💎', coins: 350, rubies: 10 }
   ];
 
   const LEAGUES = [
@@ -111,6 +135,10 @@ window.GameProgression = (() => {
         totalScore: 0,
         totalKills: 0,
         bestSurvivalSec: 0,
+        bpXp: 0,
+        bpClaimed: [],
+        dailyStreak: 0,
+        lastDailyClaimDay: '',
         missionDay: today,
         missions: createDailyMissions()
       };
@@ -126,6 +154,10 @@ window.GameProgression = (() => {
     if (typeof data.totalScore !== 'number') data.totalScore = 0;
     if (typeof data.totalKills !== 'number') data.totalKills = 0;
     if (typeof data.bestSurvivalSec !== 'number') data.bestSurvivalSec = 0;
+    if (typeof data.bpXp !== 'number') data.bpXp = 0;
+    if (!Array.isArray(data.bpClaimed)) data.bpClaimed = [];
+    if (typeof data.dailyStreak !== 'number') data.dailyStreak = 0;
+    if (typeof data.lastDailyClaimDay !== 'string') data.lastDailyClaimDay = '';
     if (typeof data.lastFreeSpinDay !== 'string') data.lastFreeSpinDay = '';
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.trophies !== 'number') data.trophies = 0;
@@ -157,7 +189,9 @@ window.GameProgression = (() => {
 
   function addXP(amount) {
     if (!amount || amount <= 0) return false;
-    profile.xp += Math.floor(amount);
+    const pts = Math.floor(amount);
+    profile.xp += pts;
+    profile.bpXp = (profile.bpXp || 0) + pts;
     let leveledUp = false;
     while (profile.xp >= xpForNextLevel(profile.level)) {
       profile.xp -= xpForNextLevel(profile.level);
@@ -310,7 +344,9 @@ window.GameProgression = (() => {
 
   function isHatUnlocked(hatId) {
     const h = HATS_META.find(x => x.id === hatId);
-    if (!h || !h.price) return true;
+    if (!h) return false;
+    if (h.bpExclusive) return profile.unlockedHats.includes(hatId);
+    if (!h.price) return true;
     return profile.unlockedHats.includes(hatId);
   }
 
@@ -322,6 +358,7 @@ window.GameProgression = (() => {
       saveNow();
       return { ok: true, bought: false, hat: h };
     }
+    if (h.bpExclusive) return { ok: false, bpExclusive: true };
     if (h.currency === 'rubies') {
       if (profile.rubies < h.price) return { ok: false, need: h.price, currency: 'rubies' };
       profile.rubies -= h.price;
@@ -375,6 +412,43 @@ window.GameProgression = (() => {
     return { ok: true, idx, prize, wasFree: isFree };
   }
 
+  function claimBattlePassTier(tierNum) {
+    const t = BATTLE_PASS_TIERS.find(x => x.tier === tierNum);
+    if (!t) return { ok: false };
+    if ((profile.bpXp || 0) < t.xpReq) return { ok: false };
+    if (profile.bpClaimed.includes(tierNum)) return { ok: false };
+    profile.bpClaimed.push(tierNum);
+    if (t.coins) profile.coins += t.coins;
+    if (t.rubies) profile.rubies += t.rubies;
+    if (t.unlockHat && !profile.unlockedHats.includes(t.unlockHat)) {
+      profile.unlockedHats.push(t.unlockHat);
+      profile.selectedHat = t.unlockHat;
+    }
+    saveNow();
+    return { ok: true, tier: t };
+  }
+
+  function hasUnclaimedBattlePass() {
+    const xp = profile.bpXp || 0;
+    return BATTLE_PASS_TIERS.some(t => xp >= t.xpReq && !profile.bpClaimed.includes(t.tier));
+  }
+
+  function canClaimDaily() {
+    return profile.lastDailyClaimDay !== getTodayKey();
+  }
+
+  function claimDailyReward() {
+    if (!canClaimDaily()) return { ok: false };
+    const nextDay = ((profile.dailyStreak || 0) % DAILY_REWARDS.length) + 1;
+    const reward = DAILY_REWARDS[nextDay - 1];
+    profile.dailyStreak = nextDay;
+    profile.lastDailyClaimDay = getTodayKey();
+    if (reward.coins) profile.coins += reward.coins;
+    if (reward.rubies) profile.rubies += reward.rubies;
+    saveNow();
+    return { ok: true, reward, day: nextDay };
+  }
+
   function saveCustomSkin(cfg) {
     profile.customSkin = Object.assign(defaultCustomSkin(), cfg || {});
     saveNow();
@@ -387,6 +461,8 @@ window.GameProgression = (() => {
     HATS_META,
     ACHIEVEMENTS_META,
     WHEEL_PRIZES,
+    BATTLE_PASS_TIERS,
+    DAILY_REWARDS,
     LEAGUES,
     MAX_SKILL_LVL,
     getProfile: () => profile,
@@ -394,6 +470,10 @@ window.GameProgression = (() => {
     getLeagueInfo,
     isHatUnlocked,
     buyOrSelectHat,
+    claimBattlePassTier,
+    hasUnclaimedBattlePass,
+    canClaimDaily,
+    claimDailyReward,
     xpForNextLevel,
     getSkillCost,
     upgradeSkill,

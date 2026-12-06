@@ -42,6 +42,19 @@
   const profileStatsGrid = document.getElementById('profileStatsGrid');
   const profileAchList = document.getElementById('profileAchList');
   const closeProfileBtn = document.getElementById('closeProfileBtn');
+  const openBattlePassBtn = document.getElementById('openBattlePassBtn');
+  const bpNotifDot = document.getElementById('bpNotifDot');
+  const battlePassModal = document.getElementById('battlePassModal');
+  const bpProgressHeader = document.getElementById('bpProgressHeader');
+  const bpTiersList = document.getElementById('bpTiersList');
+  const closeBattlePassBtn = document.getElementById('closeBattlePassBtn');
+  const openDailyBtn = document.getElementById('openDailyBtn');
+  const dailyNotifDot = document.getElementById('dailyNotifDot');
+  const dailyModal = document.getElementById('dailyModal');
+  const dailyStreakSub = document.getElementById('dailyStreakSub');
+  const dailyCalendarGrid = document.getElementById('dailyCalendarGrid');
+  const claimDailyBtn = document.getElementById('claimDailyBtn');
+  const closeDailyBtn = document.getElementById('closeDailyBtn');
   const dashHudBtn = document.getElementById('dashHudBtn');
   const ultHudBtn = document.getElementById('ultHudBtn');
   const mobileControls = document.getElementById('mobileControls');
@@ -300,6 +313,12 @@
     }
     coinsBadge.textContent = `🪙 ${p.coins}`;
     rubiesBadge.textContent = `💎 ${p.rubies}`;
+    if (bpNotifDot && Prog.hasUnclaimedBattlePass) {
+      bpNotifDot.classList.toggle('hidden', !Prog.hasUnclaimedBattlePass());
+    }
+    if (dailyNotifDot && Prog.canClaimDaily) {
+      dailyNotifDot.classList.toggle('hidden', !Prog.canClaimDaily());
+    }
     recordsStrip.textContent = `🏆 Rekords: ${p.bestScore} • 📏 ${p.bestLength} • ⚔️ ${p.bestKills}`;
 
     skillsPanel.innerHTML = Prog.SKILLS_META.map(sk => {
@@ -327,8 +346,8 @@
         const unlocked = Prog.isHatUnlocked(h.id);
         const active = (p.selectedHat || 'none') === h.id;
         const currIcon = h.currency === 'rubies' ? '💎' : '🪙';
-        const btnText = active ? '✓ Uzlikta' : unlocked ? 'Uzlikt' : `${h.price} ${currIcon}`;
-        const canAfford = h.currency === 'rubies' ? p.rubies >= h.price : p.coins >= h.price;
+        const btnText = active ? '✓ Uzlikta' : unlocked ? 'Uzlikt' : (h.bpExclusive ? '🎖️ Pass 10' : `${h.price} ${currIcon}`);
+        const canAfford = !h.bpExclusive && (h.currency === 'rubies' ? p.rubies >= h.price : p.coins >= h.price);
         const disabled = !unlocked && !canAfford;
         return `
           <div class="skill-item">
@@ -736,6 +755,126 @@
   if (leagueBadge) leagueBadge.addEventListener('click', openProfileModal);
   if (levelBadge) levelBadge.addEventListener('click', openProfileModal);
   if (closeProfileBtn) closeProfileBtn.addEventListener('click', () => profileModal.classList.add('hidden'));
+
+  // 10-Tier Battle Pass Modal
+  function renderBattlePassModal() {
+    if (!battlePassModal || !Prog.BATTLE_PASS_TIERS) return;
+    const p = Prog.getProfile();
+    const xp = p.bpXp || 0;
+    const maxXp = Prog.BATTLE_PASS_TIERS[Prog.BATTLE_PASS_TIERS.length - 1].xpReq;
+    const pct = Math.min(100, Math.round((xp / maxXp) * 100));
+    if (bpProgressHeader) {
+      bpProgressHeader.innerHTML = `
+        <div class="profile-league-head">
+          <span>🎖️ Sezonas XP Progress</span>
+          <span>${xp} / ${maxXp} XP</span>
+        </div>
+        <div class="mission-bar-bg"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+      `;
+    }
+    if (bpTiersList) {
+      bpTiersList.innerHTML = Prog.BATTLE_PASS_TIERS.map(t => {
+        const claimed = (p.bpClaimed || []).includes(t.tier);
+        const unlocked = xp >= t.xpReq;
+        const cls = `${t.tier === 10 ? 'legendary' : ''} ${claimed ? 'claimed' : unlocked ? 'unlocked' : ''}`;
+        const btnHtml = claimed
+          ? `<button class="skill-buy-btn trail-btn-active" disabled>✓ Saņemts</button>`
+          : unlocked
+          ? `<button class="skill-buy-btn" data-bp-tier="${t.tier}">SAŅEMT!</button>`
+          : `<button class="skill-buy-btn" disabled>🔒 ${t.xpReq} XP</button>`;
+        return `
+          <div class="bp-tier-row ${cls}">
+            <div class="bp-tier-left">
+              <div class="bp-tier-num">${t.tier}</div>
+              <div>
+                <div class="bp-tier-title">${t.icon} ${t.label}</div>
+                <div class="bp-tier-xp">Nepieciešams: ${t.xpReq} XP</div>
+              </div>
+            </div>
+            ${btnHtml}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  if (openBattlePassBtn) {
+    openBattlePassBtn.addEventListener('click', () => {
+      renderBattlePassModal();
+      battlePassModal.classList.remove('hidden');
+    });
+  }
+  if (closeBattlePassBtn) {
+    closeBattlePassBtn.addEventListener('click', () => battlePassModal.classList.add('hidden'));
+  }
+  if (bpTiersList) {
+    bpTiersList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bp-tier]');
+      if (!btn || btn.disabled) return;
+      const res = Prog.claimBattlePassTier(Number(btn.dataset.bpTier));
+      if (res.ok) {
+        Audio.playGoldenCake();
+        showEventBanner(`🎖️ Battle Pass ${res.tier.tier}. līmenis: ${res.tier.label}!`);
+        refreshProfileUI();
+        renderBattlePassModal();
+      }
+    });
+  }
+
+  // 7-Day Daily Login Streak Modal
+  function renderDailyModal() {
+    if (!dailyModal || !Prog.DAILY_REWARDS) return;
+    const p = Prog.getProfile();
+    const canClaim = Prog.canClaimDaily();
+    const streak = p.dailyStreak || 0;
+    const nextDay = (streak % Prog.DAILY_REWARDS.length) + 1;
+    if (dailyStreakSub) {
+      dailyStreakSub.textContent = canClaim
+        ? `Šodienas balva (Diena ${nextDay}/7) ir gatava saņemšanai!`
+        : `Šodienas balva jau saņemta! Atgriezies rīt (Sērija: ${streak} dienas).`;
+    }
+    if (dailyCalendarGrid) {
+      dailyCalendarGrid.innerHTML = Prog.DAILY_REWARDS.map(r => {
+        const isClaimed = canClaim ? (r.day < nextDay) : (r.day <= streak);
+        const isToday = canClaim && r.day === nextDay;
+        const cls = `${r.day === 7 ? 'day-7' : ''} ${isClaimed ? 'claimed' : ''} ${isToday ? 'today' : ''}`;
+        return `
+          <div class="daily-card ${cls}">
+            <div class="daily-day-label">${r.day}. diena</div>
+            <div class="daily-icon">${isClaimed ? '✅' : r.icon}</div>
+            <div>${r.label}</div>
+          </div>
+        `;
+      }).join('');
+    }
+    if (claimDailyBtn) {
+      claimDailyBtn.disabled = !canClaim;
+      claimDailyBtn.style.opacity = canClaim ? '1' : '0.5';
+      claimDailyBtn.textContent = canClaim ? `SAŅEMT ${nextDay}. DIENAS BALVU!` : '✓ ŠODIEN JAU SAŅEMTS';
+    }
+  }
+
+  if (openDailyBtn) {
+    openDailyBtn.addEventListener('click', () => {
+      renderDailyModal();
+      dailyModal.classList.remove('hidden');
+    });
+  }
+  if (closeDailyBtn) {
+    closeDailyBtn.addEventListener('click', () => dailyModal.classList.add('hidden'));
+  }
+  if (claimDailyBtn) {
+    claimDailyBtn.addEventListener('click', () => {
+      Audio.unlock();
+      const res = Prog.claimDailyReward();
+      if (res.ok) {
+        Audio.playGoldenCake();
+        showEventBanner(`🎁 ${res.day}. dienas bonuss saņemts: ${res.reward.label}!`);
+        refreshProfileUI();
+        renderDailyModal();
+      }
+    });
+  }
 
   trailsPanel.addEventListener('click', (e) => {
     const btn = e.target.closest('.skill-buy-btn');

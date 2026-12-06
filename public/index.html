@@ -95,6 +95,8 @@
             <button class="seg-btn active" data-theme="meadow">🏜️ Zeme</button>
             <button class="seg-btn" data-theme="neon">🌃 Neons</button>
             <button class="seg-btn" data-theme="ice">❄️ Ledus</button>
+            <button class="seg-btn" data-theme="volcano">🌋 Vulkāns</button>
+            <button class="seg-btn" data-theme="space">🌌 Kosmoss</button>
           </div>
         </div>
 
@@ -109,7 +111,9 @@
         </div>
 
         <div class="quick-tools-row">
-          <button id="openWheelBtn" class="tool-pill-btn">🎰 Laimes rats</button>
+          <button id="openBattlePassBtn" class="tool-pill-btn">🎖️ Pass <span id="bpNotifDot" class="notif-dot hidden"></span></button>
+          <button id="openDailyBtn" class="tool-pill-btn">🎁 Bonuss <span id="dailyNotifDot" class="notif-dot hidden"></span></button>
+          <button id="openWheelBtn" class="tool-pill-btn">🎰 Rats</button>
           <button id="openCreatorBtn" class="tool-pill-btn">🎨 Darbnīca</button>
           <button id="openProfileBtn" class="tool-pill-btn">📊 Profils</button>
         </div>
@@ -318,6 +322,28 @@
       <div id="profileStatsGrid" class="stats-grid profile-stats-grid"></div>
       <div id="profileAchList" class="profile-ach-list"></div>
       <button id="closeProfileBtn" class="play-btn">AIZVĒRT</button>
+    </div>
+  </div>
+
+  <!-- 10-Tier Battle Pass Modal -->
+  <div id="battlePassModal" class="overlay hidden">
+    <div class="menu-card profile-modal-card">
+      <h2 class="modal-title">🎖️ Battle Pass — 10 Līmeņi</h2>
+      <p class="modal-sub">Krāj XP spēlējot un atbloķē leģendārās balvas!</p>
+      <div id="bpProgressHeader" class="profile-league-box"></div>
+      <div id="bpTiersList" class="bp-tiers-list"></div>
+      <button id="closeBattlePassBtn" class="play-btn">AIZVĒRT</button>
+    </div>
+  </div>
+
+  <!-- 7-Day Daily Login Streak Modal -->
+  <div id="dailyModal" class="overlay hidden">
+    <div class="menu-card profile-modal-card">
+      <h2 class="modal-title">🎁 7 Dienu Ikdienas Bonuss</h2>
+      <p id="dailyStreakSub" class="modal-sub">Atgriezies katru dienu pēc lielākām balvām!</p>
+      <div id="dailyCalendarGrid" class="daily-grid"></div>
+      <button id="claimDailyBtn" class="play-btn">SAŅEMT ŠODIENAS BALVU!</button>
+      <button id="closeDailyBtn" class="secondary-btn">Aizvērt</button>
     </div>
   </div>
 
