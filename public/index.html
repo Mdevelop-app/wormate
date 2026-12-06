@@ -90,7 +90,7 @@
         <button id="playBtn" class="play-btn">SPĒLĒT!</button>
 
         <div class="controls-hint">
-          <span>🖱️ Pele — stūrē • ⚡ Klikšķis / Space — paātrinājums • 1–4 — emocijas</span>
+          <span>🖱️ Pele — stūrē • ⚡ Klikšķis / Space — Turbo • 🚀 Shift / Labais klikšķis — Lēciens</span>
         </div>
 
         <div class="potion-legend">
@@ -106,13 +106,15 @@
         </div>
       </div>
 
-      <!-- Little Big Snake Side Panel: Evolution Upgrades & Daily Missions -->
+      <!-- Little Big Snake Side Panel: Evolution Upgrades, Ruby Trails Shop & Daily Missions -->
       <div class="missions-card">
         <div class="side-tabs">
-          <button id="tabSkillsBtn" class="side-tab active">⚡ Evolūcija</button>
+          <button id="tabSkillsBtn" class="side-tab active">⚡ Prasmes</button>
+          <button id="tabTrailsBtn" class="side-tab">💎 Pēdas</button>
           <button id="tabMissionsBtn" class="side-tab">🎯 Misijas</button>
         </div>
         <div id="skillsPanel" class="skills-list"></div>
+        <div id="trailsPanel" class="skills-list hidden"></div>
         <div id="missionsList" class="missions-list hidden"></div>
       </div>
     </div>
@@ -157,12 +159,24 @@
       <ol id="leaderboardList" class="lb-list"></ol>
     </div>
 
-    <!-- Bottom Center Emotes -->
+    <!-- Bottom Center Emotes & Dash Ability Button -->
     <div class="emotes-bar">
+      <button id="dashHudBtn" class="dash-hud-btn" title="Lēciens (Shift vai labais klikšķis)">🚀 <span>GATAVS</span></button>
       <button class="emote-btn" data-emote="😎" title="Taustiņš 1"><span>1</span>😎</button>
       <button class="emote-btn" data-emote="😂" title="Taustiņš 2"><span>2</span>😂</button>
       <button class="emote-btn" data-emote="🔥" title="Taustiņš 3"><span>3</span>🔥</button>
       <button class="emote-btn" data-emote="💀" title="Taustiņš 4"><span>4</span>💀</button>
+    </div>
+
+    <!-- Mobile Virtual Joystick & Action Buttons (auto-shown on touch screens) -->
+    <div id="mobileControls" class="mobile-controls hidden">
+      <div id="joyBase" class="joy-base">
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+      <div class="mobile-actions">
+        <button id="mobDashBtn" class="mob-btn mob-dash">🚀</button>
+        <button id="mobBoostBtn" class="mob-btn mob-boost">⚡</button>
+      </div>
     </div>
 
     <!-- Bottom Left Score & Powerups -->

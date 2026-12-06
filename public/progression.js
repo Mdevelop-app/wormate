@@ -14,6 +14,15 @@ window.GameProgression = (() => {
   ];
   const MAX_SKILL_LVL = 5;
 
+  const TRAILS_META = [
+    { id: 'default', icon: '✨', name: 'Klasiskās', price: 0, colors: ['#ffbe0b', '#ffe066'] },
+    { id: 'fire', icon: '🔥', name: 'Uguns pēdas', price: 4, colors: ['#ff3c00', '#ff9e00', '#fff275'] },
+    { id: 'lightning', icon: '⚡', name: 'Zibens', price: 6, colors: ['#00f5d4', '#3a86ff', '#ffff99'] },
+    { id: 'rainbow', icon: '🌈', name: 'Zvaigžņu putekļi', price: 8, colors: ['#ff4d6d', '#ffbe0b', '#06d6a0', '#3a86ff', '#c77dff'] },
+    { id: 'frost', icon: '❄️', name: 'Ledus kristāli', price: 10, colors: ['#ffffff', '#90e0ef', '#00b4d8'] },
+    { id: 'diamond', icon: '💎', name: 'Dimanta šļakatas', price: 15, colors: ['#e0fbfc', '#00f5d4', '#ff70a6', '#ffe066'] }
+  ];
+
   function defaultSkills() {
     return { magnet: 1, boost: 1, greed: 1, vision: 1, potion: 1, startmass: 1, startshield: 1, agility: 1 };
   }
@@ -42,6 +51,8 @@ window.GameProgression = (() => {
         xp: 0,
         level: 1,
         unlockedSkins: [],
+        unlockedTrails: ['default'],
+        selectedTrail: 'default',
         skills: defaultSkills(),
         bestScore: 0,
         bestLength: 0,
@@ -51,6 +62,8 @@ window.GameProgression = (() => {
       };
     }
     data.skills = Object.assign(defaultSkills(), data.skills || {});
+    if (!Array.isArray(data.unlockedTrails)) data.unlockedTrails = ['default'];
+    if (!data.selectedTrail) data.selectedTrail = 'default';
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.xp !== 'number') data.xp = 0;
     if (typeof data.level !== 'number') data.level = 1;
@@ -181,13 +194,43 @@ window.GameProgression = (() => {
     return { earned, xpGained, leveledUp };
   }
 
+  function isTrailUnlocked(trailId) {
+    const t = TRAILS_META.find(x => x.id === trailId);
+    if (!t || !t.price) return true;
+    return profile.unlockedTrails.includes(trailId);
+  }
+
+  function buyOrSelectTrail(trailId) {
+    const t = TRAILS_META.find(x => x.id === trailId);
+    if (!t) return { ok: false };
+    if (isTrailUnlocked(trailId)) {
+      profile.selectedTrail = trailId;
+      saveNow();
+      return { ok: true, bought: false, trail: t };
+    }
+    if (profile.rubies < t.price) return { ok: false, need: t.price };
+    profile.rubies -= t.price;
+    profile.unlockedTrails.push(trailId);
+    profile.selectedTrail = trailId;
+    saveNow();
+    return { ok: true, bought: true, trail: t };
+  }
+
+  function getSelectedTrailObj() {
+    return TRAILS_META.find(x => x.id === profile.selectedTrail) || TRAILS_META[0];
+  }
+
   return {
     SKILLS_META,
+    TRAILS_META,
     MAX_SKILL_LVL,
     getProfile: () => profile,
     xpForNextLevel,
     getSkillCost,
     upgradeSkill,
+    isTrailUnlocked,
+    buyOrSelectTrail,
+    getSelectedTrailObj,
     addCoins,
     addRubies,
     addXP,

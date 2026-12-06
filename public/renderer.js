@@ -1053,16 +1053,22 @@ window.GameRenderer = (() => {
       ctx.setLineDash([]);
     }
 
-    // Boost glowing energy aura
-    if (worm.boosting || worm.speed) {
+    // Boost / Dash / Bounty glowing energy aura
+    if (worm.boosting || worm.speed || worm.dashing || worm.bounty) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < count; i += 2) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.strokeStyle = worm.speed ? 'rgba(58, 134, 255, 0.34)' : 'rgba(255, 224, 90, 0.34)';
-      ctx.lineWidth = radius * 2.75;
+      ctx.strokeStyle = worm.dashing
+        ? 'rgba(0, 245, 212, 0.55)'
+        : worm.bounty
+        ? 'rgba(255, 30, 66, 0.42)'
+        : worm.speed
+        ? 'rgba(58, 134, 255, 0.34)'
+        : 'rgba(255, 224, 90, 0.34)';
+      ctx.lineWidth = radius * (worm.dashing ? 3.2 : 2.8);
       ctx.stroke();
       ctx.restore();
     }
@@ -1256,8 +1262,18 @@ window.GameRenderer = (() => {
       ctx.stroke();
     }
 
-    // 7. Royal Crown for #1 leader
+    // 7. Royal Crown for #1 leader & Bounty Target Skull
     if (worm.leader) drawCrown(ctx, pts[0].x, pts[0].y, radius, now);
+    if (worm.bounty) {
+      ctx.font = '700 14px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      const by = pts[0].y - radius - (worm.leader ? 34 : 18);
+      ctx.strokeText('💀 MEKLĒTAIS BOSS', pts[0].x, by);
+      ctx.fillStyle = '#ff3b5c';
+      ctx.fillText('💀 MEKLĒTAIS BOSS', pts[0].x, by);
+    }
 
     // 8. Floating Emote & Crisp Name Tag
     ctx.globalAlpha = 1;
@@ -1352,6 +1368,13 @@ window.GameRenderer = (() => {
       minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 3.8 : 2.2), 0, Math.PI * 2);
       minimapCtx.fillStyle = isMe ? '#70ff4d' : (w.leader ? '#ffbe0b' : '#ff4d6d');
       minimapCtx.fill();
+      if (w.bounty) {
+        minimapCtx.beginPath();
+        minimapCtx.arc(wx, wy, 7.5, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = '#ff1744';
+        minimapCtx.lineWidth = 2;
+        minimapCtx.stroke();
+      }
       if (isMe || w.leader) {
         minimapCtx.lineWidth = 1.4;
         minimapCtx.strokeStyle = '#ffffff';

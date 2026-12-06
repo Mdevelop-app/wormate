@@ -25,9 +25,17 @@
   const killFeed = document.getElementById('killFeed');
   const recordsStrip = document.getElementById('recordsStrip');
   const skillsPanel = document.getElementById('skillsPanel');
+  const trailsPanel = document.getElementById('trailsPanel');
   const missionsList = document.getElementById('missionsList');
   const tabSkillsBtn = document.getElementById('tabSkillsBtn');
+  const tabTrailsBtn = document.getElementById('tabTrailsBtn');
   const tabMissionsBtn = document.getElementById('tabMissionsBtn');
+  const dashHudBtn = document.getElementById('dashHudBtn');
+  const mobileControls = document.getElementById('mobileControls');
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+  const mobBoostBtn = document.getElementById('mobBoostBtn');
+  const mobDashBtn = document.getElementById('mobDashBtn');
   const nicknameInput = document.getElementById('nicknameInput');
   const roomInput = document.getElementById('roomInput');
   const playBtn = document.getElementById('playBtn');
@@ -144,21 +152,20 @@
     syncSelectorUI();
   });
 
-  // Side panel tabs (Evolution Skills vs Daily Missions)
-  tabSkillsBtn.addEventListener('click', () => {
-    tabSkillsBtn.classList.add('active');
-    tabMissionsBtn.classList.remove('active');
-    skillsPanel.classList.remove('hidden');
-    missionsList.classList.add('hidden');
-  });
-  tabMissionsBtn.addEventListener('click', () => {
-    tabMissionsBtn.classList.add('active');
-    tabSkillsBtn.classList.remove('active');
-    missionsList.classList.remove('hidden');
-    skillsPanel.classList.add('hidden');
-  });
+  // Side panel tabs (Skills, Ruby Trails Shop, Daily Missions)
+  function selectSideTab(tab) {
+    tabSkillsBtn.classList.toggle('active', tab === 'skills');
+    tabTrailsBtn.classList.toggle('active', tab === 'trails');
+    tabMissionsBtn.classList.toggle('active', tab === 'missions');
+    skillsPanel.classList.toggle('hidden', tab !== 'skills');
+    trailsPanel.classList.toggle('hidden', tab !== 'trails');
+    missionsList.classList.toggle('hidden', tab !== 'missions');
+  }
+  tabSkillsBtn.addEventListener('click', () => selectSideTab('skills'));
+  tabTrailsBtn.addEventListener('click', () => selectSideTab('trails'));
+  tabMissionsBtn.addEventListener('click', () => selectSideTab('missions'));
 
-  // Profile, Level, Coins, Rubies, Evolution Skills & Missions UI
+  // Profile, Level, Coins, Rubies, Evolution Skills, Ruby Trails & Missions UI
   function refreshProfileUI() {
     const p = Prog.getProfile();
     levelBadge.textContent = `⭐ Lvl ${p.level}`;
@@ -166,7 +173,6 @@
     rubiesBadge.textContent = `💎 ${p.rubies}`;
     recordsStrip.textContent = `🏆 Rekords: ${p.bestScore} • 📏 ${p.bestLength} • ⚔️ ${p.bestKills}`;
 
-    // Render 4 Little Big Snake Evolution Skills
     skillsPanel.innerHTML = Prog.SKILLS_META.map(sk => {
       const lvl = p.skills[sk.id] || 1;
       const cost = Prog.getSkillCost(sk.id);
@@ -182,6 +188,24 @@
           <div class="skill-head"><span>${sk.icon} ${sk.name}</span><span>Lvl ${lvl}</span></div>
           <div class="skill-desc">${sk.desc}</div>
           <div class="skill-foot"><div class="skill-pips">${pips}</div>${btnHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Render Ruby Trails Shop
+    trailsPanel.innerHTML = Prog.TRAILS_META.map(tr => {
+      const unlocked = Prog.isTrailUnlocked(tr.id);
+      const active = p.selectedTrail === tr.id;
+      const dots = tr.colors.map(c => `<span class="trail-dot" style="background:${c}"></span>`).join('');
+      const btnText = active ? '✓ Aktīva' : unlocked ? 'Izvēlēties' : `${tr.price} 💎`;
+      const disabled = !unlocked && p.rubies < tr.price;
+      return `
+        <div class="skill-item">
+          <div class="skill-head"><span>${tr.icon} ${tr.name}</span></div>
+          <div class="skill-foot" style="margin-top:6px">
+            <div class="trail-dots">${dots}</div>
+            <button class="skill-buy-btn ${active ? 'trail-btn-active' : ''}" data-trail="${tr.id}" ${disabled ? 'disabled' : ''}>${btnText}</button>
+          </div>
         </div>
       `;
     }).join('');
@@ -203,6 +227,21 @@
 
     updateSkinLabel();
   }
+
+  trailsPanel.addEventListener('click', (e) => {
+    const btn = e.target.closest('.skill-buy-btn');
+    if (!btn || btn.disabled) return;
+    const res = Prog.buyOrSelectTrail(btn.dataset.trail);
+    if (res.ok) {
+      if (res.bought) {
+        Audio.playGoldenCake();
+        showEventBanner(`💎 Nopirkta aste: ${res.trail.icon} ${res.trail.name}!`);
+      } else {
+        Audio.playEmote();
+      }
+      refreshProfileUI();
+    }
+  });
 
   skillsPanel.addEventListener('click', (e) => {
     const btn = e.target.closest('.skill-buy-btn');
@@ -582,6 +621,18 @@
               Audio.playPowerup();
               showEventBanner('🛡️ Burbuļa vairogs tevi izglāba!');
             }
+          } else if (ev.type === 'bounty_kill') {
+            spawnDeathBurst(ev.x, ev.y);
+            Audio.playGoldenCake();
+            showEventBanner(`💀 ${ev.killer} pieveica Meklēto Bosu ${ev.victim}! (+150 🪙, +5 💎)`);
+            if (ev.killerId === myWormId) {
+              Prog.addCoins(150);
+              Prog.addRubies(5);
+              refreshProfileUI();
+            }
+          } else if (ev.type === 'dash_burst') {
+            spawnParticles(ev.x, ev.y, '#00f5d4', 14, 190);
+            if (ev.byId === myWormId) Audio.playPowerup();
           }
         }
       }
@@ -661,10 +712,78 @@
       type: 'join',
       name: nick,
       skin: skin.id,
+      trail: Prog.getProfile().selectedTrail || 'default',
       room,
       mode: selectedMode,
       skills: Prog.getProfile().skills
     });
+  }
+
+  function triggerDash() {
+    if (!isPlaying || !connected) return;
+    sendMsg({ type: 'dash' });
+  }
+  dashHudBtn.addEventListener('click', triggerDash);
+
+  // Mobile virtual joystick & thumb buttons (auto-detect touch device)
+  const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  if (isTouchDevice && mobileControls) {
+    mobileControls.classList.remove('hidden');
+  }
+
+  let joyTouchId = null;
+  if (joyBase && joyKnob) {
+    const updateJoy = (clientX, clientY) => {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const maxDist = rect.width * 0.38;
+      const clamped = Math.min(dist, maxDist);
+      const ang = Math.atan2(dy, dx);
+      joyKnob.style.transform = `translate(${Math.cos(ang) * clamped}px, ${Math.sin(ang) * clamped}px)`;
+      if (dist > 6) inputAngle = ang;
+    };
+
+    joyBase.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoy(t.clientX, t.clientY);
+      e.preventDefault();
+    }, { passive: false });
+
+    joyBase.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          updateJoy(t.clientX, t.clientY);
+          break;
+        }
+      }
+      e.preventDefault();
+    }, { passive: false });
+
+    const resetJoy = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+          break;
+        }
+      }
+    };
+    joyBase.addEventListener('touchend', resetJoy);
+    joyBase.addEventListener('touchcancel', resetJoy);
+  }
+
+  if (mobBoostBtn) {
+    mobBoostBtn.addEventListener('touchstart', (e) => { mouseBoost = true; e.preventDefault(); }, { passive: false });
+    mobBoostBtn.addEventListener('touchend', () => { mouseBoost = false; });
+    mobBoostBtn.addEventListener('touchcancel', () => { mouseBoost = false; });
+  }
+  if (mobDashBtn) {
+    mobDashBtn.addEventListener('touchstart', (e) => { triggerDash(); e.preventDefault(); }, { passive: false });
   }
 
   playBtn.addEventListener('click', joinGame);
@@ -692,13 +811,21 @@
   window.addEventListener('mousemove', (e) => {
     inputAngle = Math.atan2(e.clientY - height / 2, e.clientX - width / 2);
   });
-  window.addEventListener('mousedown', (e) => { if (e.button === 0 && isPlaying) mouseBoost = true; });
+  window.addEventListener('mousedown', (e) => {
+    if (!isPlaying) return;
+    if (e.button === 0) mouseBoost = true;
+    else if (e.button === 2) triggerDash();
+  });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseBoost = false; });
+  window.addEventListener('contextmenu', (e) => { if (isPlaying) e.preventDefault(); });
 
   window.addEventListener('keydown', (e) => {
     if (!isPlaying) return;
     if (e.code === 'Space') {
       keyBoost = true;
+      e.preventDefault();
+    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      triggerDash();
       e.preventDefault();
     } else if (EMOTE_KEYS[e.code]) {
       triggerEmote(EMOTE_KEYS[e.code]);
@@ -755,6 +882,17 @@
     hudLength.textContent = state.me.length;
     hudRank.textContent = `#${state.me.rank}/${state.me.totalWorms}`;
     hudKills.textContent = state.me.kills;
+
+    if (dashHudBtn) {
+      const cd = state.me.dashCooldown || 0;
+      if (cd > 0) {
+        dashHudBtn.classList.add('cooling');
+        dashHudBtn.innerHTML = `🚀 <span>${Math.ceil(cd)}s</span>`;
+      } else {
+        dashHudBtn.classList.remove('cooling');
+        dashHudBtn.innerHTML = '🚀 <span>GATAVS</span>';
+      }
+    }
 
     lbTitle.textContent = state.mode === 'royale'
       ? `🔥 Dzīvi: ${state.aliveCount || state.me.totalWorms}`
@@ -906,19 +1044,27 @@
           for (const c of currState.creatures) R.drawCreature(ctx, c, now);
         }
 
+        const pickTrailColor = (w) => {
+          const tObj = Prog.TRAILS_META.find(x => x.id === w.trail) || Prog.TRAILS_META[0];
+          return tObj.colors[Math.floor(Math.random() * tObj.colors.length)];
+        };
+
         for (const w of currState.worms) {
           if (w.id === myWormId) continue;
           const pts = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId);
-          if (w.boosting && pts && pts.length > 2 && Math.random() < 0.35) {
+          if ((w.boosting || w.dashing) && pts && pts.length > 2 && Math.random() < (w.dashing ? 0.85 : 0.4)) {
             const tail = pts[pts.length - 1];
-            spawnParticles(tail.x, tail.y, w.speed ? '#3a86ff' : '#ffbe0b', 1, 55);
+            spawnParticles(tail.x, tail.y, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
           }
         }
         if (myWormObj) {
           const pts = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId);
-          if (myWormObj.boosting && pts && pts.length > 2 && Math.random() < 0.5) {
-            const tail = pts[pts.length - 1];
-            spawnParticles(tail.x, tail.y, myWormObj.speed ? '#3a86ff' : '#ffbe0b', 1, 65);
+          if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && pts && pts.length > 2) {
+            const chance = myWormObj.dashing ? 0.95 : myWormObj.boosting ? 0.65 : 0.25;
+            if (Math.random() < chance) {
+              const tail = pts[pts.length - 1];
+              spawnParticles(tail.x, tail.y, myWormObj.dashing ? '#00f5d4' : pickTrailColor(myWormObj), myWormObj.dashing ? 2 : 1, 75);
+            }
           }
         }
 

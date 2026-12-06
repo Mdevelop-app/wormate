@@ -898,6 +898,113 @@ html, body {
   color: #b7c4b2;
 }
 
+.dash-hud-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 13px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1.5px solid #00f5d4;
+  background: linear-gradient(180deg, rgba(0, 180, 216, 0.42), rgba(10, 28, 38, 0.9));
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 245, 212, 0.32);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.dash-hud-btn.cooling {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(18, 22, 26, 0.85);
+  color: #8f9c92;
+  box-shadow: none;
+}
+
+.trail-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.trail-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.trail-btn-active {
+  background: linear-gradient(180deg, #52d94e, #1f8a30) !important;
+  border-color: #9eff78 !important;
+  color: #ffffff !important;
+}
+
+/* Mobile Virtual Joystick & Action Buttons */
+.mobile-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 24;
+}
+
+.joy-base {
+  position: fixed;
+  bottom: 92px;
+  left: 26px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: rgba(14, 18, 22, 0.48);
+  border: 2px solid rgba(255, 214, 112, 0.42);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joy-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  margin-left: -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffdf70, #d48a00);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.mobile-actions {
+  position: fixed;
+  bottom: 138px;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.mob-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  font-size: 26px;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  touch-action: none;
+}
+
+.mob-boost {
+  background: linear-gradient(180deg, #ffbe0b, #e67700);
+}
+
+.mob-dash {
+  background: linear-gradient(180deg, #00f5d4, #0077b6);
+}
+
 /* Minimap */
 .minimap-wrap {
   position: fixed;
