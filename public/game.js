@@ -731,11 +731,16 @@
   }
 
   const GROWTH_TIERS = [
-    { name: 'Mazulis', min: 0, max: 120 },
-    { name: 'Mednieks', min: 120, max: 350 },
-    { name: 'Milzis', min: 350, max: 850 },
-    { name: 'Titāns', min: 850, max: 1800 },
-    { name: '👑 Leģenda', min: 1800, max: 4000 }
+    { name: 'Mazulis', min: 0, max: 250 },
+    { name: 'Iesācējs', min: 250, max: 750 },
+    { name: 'Mednieks', min: 750, max: 2000 },
+    { name: 'Plēsējs', min: 2000, max: 5000 },
+    { name: '🐍 Kobra', min: 5000, max: 12000 },
+    { name: '🔥 Milzis', min: 12000, max: 28000 },
+    { name: '⚔️ Titāns', min: 28000, max: 65000 },
+    { name: '👑 Imperators', min: 65000, max: 150000 },
+    { name: '💎 Leģenda', min: 150000, max: 350000 },
+    { name: '⚡ Saldumu Dievs', min: 350000, max: 1000000 }
   ];
 
   let lastHudUpdate = 0;
@@ -767,7 +772,7 @@
       if (state.me.score >= t.min) tier = t;
     }
     if (tier.name !== lastTierName) {
-      if (state.me.score >= 120) {
+      if (state.me.score >= 250) {
         Audio.playLevelUp();
         showEventBanner(`⬆️ Jauns līmenis: ${tier.name}!`);
       }
@@ -778,6 +783,9 @@
     growthBarFill.style.width = `${pct}%`;
 
     let effHtml = '';
+    if (state.me.activeMult && state.me.activeMult > 1) {
+      effHtml += `<div class="mult-total-badge">💥 KOPĒJAIS REIZINĀTĀJS: x${state.me.activeMult}</div>`;
+    }
     for (const [key, secs] of Object.entries(state.me.effects)) {
       if (secs > 0) {
         const meta = R.EFFECT_META[key];

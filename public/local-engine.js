@@ -208,7 +208,20 @@ window.LocalGameEngine = class LocalGameEngine {
     }
 
     const angle = this.rand(-Math.PI, Math.PI);
-    const startScore = isBot ? this.randInt(25, 240) : 20;
+    const sSkills = {
+      magnet: this.clampSkill(skills && skills.magnet),
+      boost: this.clampSkill(skills && skills.boost),
+      greed: this.clampSkill(skills && skills.greed),
+      vision: this.clampSkill(skills && skills.vision),
+      potion: this.clampSkill(skills && skills.potion),
+      startmass: this.clampSkill(skills && skills.startmass),
+      startshield: this.clampSkill(skills && skills.startshield),
+      agility: this.clampSkill(skills && skills.agility)
+    };
+    const isBossBot = isBot && Math.random() < 0.2;
+    const startScore = isBot
+      ? (isBossBot ? this.randInt(900, 3200) : this.randInt(35, 420))
+      : (20 + (sSkills.startmass - 1) * 60);
     const radius = this.getWormRadius(startScore);
     const segCount = this.getTargetSegments(startScore);
     const spacing = radius * 0.42;
@@ -218,21 +231,18 @@ window.LocalGameEngine = class LocalGameEngine {
       segments.push({ x: spawnPos.x - Math.cos(angle) * spacing * i, y: spawnPos.y - Math.sin(angle) * spacing * i });
     }
 
+    const startShieldSec = !isBot && sSkills.startshield > 1 ? (sSkills.startshield - 1) * 5 : 0;
+
     const worm = {
       id, name: (name || 'Čūska').slice(0, 16),
       skin: this.SKIN_IDS.includes(skin) ? skin : this.SKIN_IDS[0],
       isBot,
-      skills: {
-        magnet: this.clampSkill(skills && skills.magnet),
-        boost: this.clampSkill(skills && skills.boost),
-        greed: this.clampSkill(skills && skills.greed),
-        vision: this.clampSkill(skills && skills.vision)
-      },
+      skills: sSkills,
       x: spawnPos.x, y: spawnPos.y, angle, targetAngle: angle,
       score: startScore, radius, boosting: false, boostDropTimer: 0,
       kills: 0, spawnTime: Date.now(), invulnTimer: 2.5,
       emote: null, emoteTimer: 0, slowed: false,
-      effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: 0 },
+      effects: { magnet: 0, x2: 0, x5: 0, x10: 0, fever: 0, speed: 0, radar: 0, ghost: 0, freeze: 0, shield: startShieldSec },
       segments, aiTimer: 0, aiWanderAngle: angle, aiPersonality: Math.random()
     };
 
@@ -445,7 +455,8 @@ window.LocalGameEngine = class LocalGameEngine {
         this.spawnFood(worm.x + Math.cos(worm.angle) * 140 + this.rand(-90, 90), worm.y + Math.sin(worm.angle) * 140 + this.rand(-90, 90), Math.random() > 0.5 ? 'donut' : 'cake', true);
       }
       const canBoost = worm.boosting && (worm.score > 24 || hasSpeedBuff);
-      const turnSpeed = (canBoost ? 4.4 : 5.2) * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
+      const agilityMult = 1 + (worm.skills.agility - 1) * 0.08;
+      const turnSpeed = (canBoost ? 4.4 : 5.2) * agilityMult * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = this.lerpAngle(worm.angle, worm.targetAngle, turnSpeed * this.DT);
 
       const boostSkillBonus = 1 + (worm.skills.boost - 1) * 0.04;
@@ -496,10 +507,14 @@ window.LocalGameEngine = class LocalGameEngine {
 
     const eaten = [];
     for (const worm of this.worms.values()) {
-      const greedMult = 1 + (worm.skills.greed - 1) * 0.12;
-      const bonusMult = worm.effects.x10 > 0 ? 10 : worm.effects.x5 > 0 ? 5 : (worm.effects.x2 > 0 || worm.effects.fever > 0) ? 2 : 1;
+      const greedMult = 1 + (worm.skills.greed - 1) * 0.15;
+      let bonusMult = 1;
+      if (worm.effects.x2 > 0) bonusMult *= 2;
+      if (worm.effects.x5 > 0) bonusMult *= 5;
+      if (worm.effects.x10 > 0) bonusMult *= 10;
+      if (worm.effects.fever > 0) bonusMult *= 2;
       const totalMult = bonusMult * greedMult;
-      const magMult = 1 + (worm.skills.magnet - 1) * 0.15;
+      const magMult = 1 + (worm.skills.magnet - 1) * 0.18;
       const eatDist = worm.radius + 14;
       const magnetRange = (worm.effects.magnet > 0 ? (250 + worm.radius * 3.5) : (worm.radius + 48)) * magMult;
       const pullStrength = worm.effects.magnet > 0 ? 540 : 210;
@@ -550,11 +565,13 @@ window.LocalGameEngine = class LocalGameEngine {
         }
       }
 
+      const potionDurMult = 1 + (worm.skills.potion - 1) * 0.2;
       for (const [pid, p] of this.powerups) {
         if (Math.hypot(worm.x - p.x, worm.y - p.y) < worm.radius + p.radius + 6) {
-          worm.effects[p.type] = this.POWERUP_DURATIONS[p.type];
+          const dur = Math.round(this.POWERUP_DURATIONS[p.type] * potionDurMult * 10) / 10;
+          worm.effects[p.type] = Math.max(worm.effects[p.type], dur);
           this.powerups.delete(pid);
-          if (worm.id === this.playerWormId) this.onMessage({ type: 'powerup', effect: p.type, duration: this.POWERUP_DURATIONS[p.type] });
+          if (worm.id === this.playerWormId) this.onMessage({ type: 'powerup', effect: p.type, duration: dur });
         }
       }
     }
@@ -674,9 +691,14 @@ window.LocalGameEngine = class LocalGameEngine {
     let me = null;
     if (myWorm) {
       const rank = sortedWorms.findIndex(w => w.id === myWorm.id) + 1;
+      let activeMult = 1;
+      if (myWorm.effects.x2 > 0) activeMult *= 2;
+      if (myWorm.effects.x5 > 0) activeMult *= 5;
+      if (myWorm.effects.x10 > 0) activeMult *= 10;
+      if (myWorm.effects.fever > 0) activeMult *= 2;
       me = {
         id: myWorm.id, score: Math.floor(myWorm.score), length: myWorm.segments.length,
-        kills: myWorm.kills, rank, totalWorms: sortedWorms.length,
+        kills: myWorm.kills, rank, totalWorms: sortedWorms.length, activeMult,
         effects: {
           magnet: Math.round(myWorm.effects.magnet * 10) / 10,
           x2: Math.round(myWorm.effects.x2 * 10) / 10,

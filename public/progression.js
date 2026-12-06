@@ -3,12 +3,20 @@ window.GameProgression = (() => {
   const STORAGE_KEY = 'wormate_lbs_profile_v3';
 
   const SKILLS_META = [
-    { id: 'magnet', icon: '🧲', name: 'Magnēts', desc: '+15% nektāra pievilkšana', baseCost: 60 },
-    { id: 'boost', icon: '⚡', name: 'Turbo', desc: '-12% masas patēriņš', baseCost: 70 },
-    { id: 'greed', icon: '💰', name: 'Alķīmija', desc: '+12% punkti un monētas', baseCost: 80 },
-    { id: 'vision', icon: '🔭', name: 'Redze', desc: '+5% plašāks skats', baseCost: 75 }
+    { id: 'magnet', icon: '🧲', name: 'Magnēts', desc: '+18% saldumu pievilkšana', baseCost: 60 },
+    { id: 'boost', icon: '⚡', name: 'Turbo', desc: '-12% masas patēriņš & ātrums', baseCost: 70 },
+    { id: 'greed', icon: '💰', name: 'Alķīmija', desc: '+15% punkti un monētas', baseCost: 85 },
+    { id: 'vision', icon: '🔭', name: 'Redze', desc: '+5% plašāks skats', baseCost: 75 },
+    { id: 'potion', icon: '⏱️', name: 'Dziru Meistars', desc: '+20% dziru un x2/x5/x10 ilgums', baseCost: 110 },
+    { id: 'startmass', icon: '🚀', name: 'Starta Masa', desc: '+60 starta punkti par līmeni', baseCost: 95 },
+    { id: 'startshield', icon: '🛡️', name: 'Starta Vairogs', desc: 'Sāc spēli ar Burbuļa vairogu', baseCost: 130 },
+    { id: 'agility', icon: '🎯', name: 'Veiklība', desc: '+8% ātrāka pagriešanās', baseCost: 90 }
   ];
   const MAX_SKILL_LVL = 5;
+
+  function defaultSkills() {
+    return { magnet: 1, boost: 1, greed: 1, vision: 1, potion: 1, startmass: 1, startshield: 1, agility: 1 };
+  }
 
   function getTodayKey() {
     const d = new Date();
@@ -34,7 +42,7 @@ window.GameProgression = (() => {
         xp: 0,
         level: 1,
         unlockedSkins: [],
-        skills: { magnet: 1, boost: 1, greed: 1, vision: 1 },
+        skills: defaultSkills(),
         bestScore: 0,
         bestLength: 0,
         bestKills: 0,
@@ -42,7 +50,7 @@ window.GameProgression = (() => {
         missions: createDailyMissions()
       };
     }
-    if (!data.skills) data.skills = { magnet: 1, boost: 1, greed: 1, vision: 1 };
+    data.skills = Object.assign(defaultSkills(), data.skills || {});
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.xp !== 'number') data.xp = 0;
     if (typeof data.level !== 'number') data.level = 1;
