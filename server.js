@@ -306,7 +306,7 @@ class GameRoom {
     };
     const sizeRoll = Math.random();
     const startScore = isBot
-      ? (sizeRoll < 0.60 ? randInt(25, 140) : sizeRoll < 0.88 ? randInt(180, 900) : randInt(1400, 4500))
+      ? (sizeRoll < 0.58 ? randInt(25, 150) : sizeRoll < 0.88 ? randInt(220, 1800) : randInt(18000, 46000))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = getWormRadius(startScore);
     const segCount = getTargetSegments(startScore);

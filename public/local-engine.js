@@ -281,7 +281,7 @@ window.LocalGameEngine = class LocalGameEngine {
     };
     const sizeRoll = Math.random();
     const startScore = isBot
-      ? (sizeRoll < 0.60 ? this.randInt(25, 140) : sizeRoll < 0.88 ? this.randInt(180, 900) : this.randInt(1400, 4500))
+      ? (sizeRoll < 0.58 ? this.randInt(25, 150) : sizeRoll < 0.88 ? this.randInt(220, 1800) : this.randInt(18000, 46000))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = this.getWormRadius(startScore);
     const segCount = this.getTargetSegments(startScore);

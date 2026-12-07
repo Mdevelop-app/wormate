@@ -1218,14 +1218,62 @@ window.GameRenderer = (() => {
 
     // Magnet & Freeze auras
     if (worm.magnet) {
-      const mPulse = 1 + Math.sin(now * 0.01) * 0.07;
+      const magR = 195 + radius * 2.6;
+      const tSec = now * 0.001;
+      const prevA = ctx.globalAlpha;
+
+      // Soft tinted electromagnetic field disc
       ctx.beginPath();
-      ctx.arc(headX, headY, (185 + radius * 2.5) * mPulse, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 77, 109, 0.38)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([12, 10]);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.arc(headX, headY, magR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 42, 109, 0.06)';
+      ctx.fill();
+
+      // 2 imploding suction wave rings pulling inward toward the snake's head!
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        const phase = (tSec * 1.15 + wIdx * 0.5) % 1; // 0 = outer edge, 1 = head center
+        const ringR = magR * (1 - phase * 0.78);
+        const alpha = Math.sin(phase * Math.PI) * 0.55;
+        ctx.beginPath();
+        ctx.arc(headX, headY, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = wIdx === 0 ? `rgba(255, 42, 109, ${alpha.toFixed(2)})` : `rgba(0, 245, 212, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 3.2 - phase * 1.5;
+        ctx.stroke();
+      }
+
+      // Counter-rotating North (Red/Pink) & South (Cyan) electromagnetic field arcs!
+      const rot1 = tSec * 2.2;
+      const rot2 = -tSec * 1.7;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const a0 = rot1 + k * (Math.PI * 2 / 3);
+        ctx.beginPath();
+        ctx.arc(headX, headY, magR, a0, a0 + 0.95);
+        ctx.strokeStyle = 'rgba(255, 42, 109, 0.62)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        const b0 = rot2 + k * (Math.PI * 2 / 3);
+        ctx.beginPath();
+        ctx.arc(headX, headY, magR * 0.84, b0, b0 + 0.85);
+        ctx.strokeStyle = 'rgba(0, 245, 212, 0.55)';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+
+      // 6 glowing magnetic sparks spiraling inward into the snake's head
+      for (let s = 0; s < 6; s++) {
+        const sp = (tSec * 1.35 + s / 6) % 1;
+        const sr = magR * (1 - sp * 0.82);
+        const sa = s * (Math.PI / 3) + sp * 2.4 + tSec * 1.5;
+        const sx = headX + Math.cos(sa) * sr;
+        const sy = headY + Math.sin(sa) * sr;
+        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2 + (1 - sp) * 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = s % 2 === 0 ? '#ff4d8d' : '#00f5d4';
+        ctx.fill();
+      }
+      ctx.globalAlpha = prevA;
     }
     if (worm.freeze) {
       ctx.beginPath();
