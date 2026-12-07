@@ -559,10 +559,10 @@ window.GameRenderer = (() => {
     return c;
   }
 
-  // Ultra-fast single-drawImage Sweet renderer with 8-phase per-frame sin cache!
+  // Ultra-fast single-drawImage Sweet renderer with 8-phase per-frame sin cache + wide-zoom visibility boost!
   const _sweetBob = new Float32Array(8);
   let _lastSweetBobNow = -1;
-  function drawSweet(ctx, f, now) {
+  function drawSweet(ctx, f, now, zoom = 1) {
     if (now !== _lastSweetBobNow) {
       _lastSweetBobNow = now;
       const t = now * 0.0042;
@@ -570,7 +570,8 @@ window.GameRenderer = (() => {
     }
     const bob = _sweetBob[f[0] & 7];
     const sprite = getSweetSprite(f[3], f[5], f[6]);
-    const drawSize = f[4] * 6;
+    const zoomScale = zoom < 0.78 ? Math.min(1.68, Math.pow(0.78 / Math.max(0.28, zoom), 0.55)) : 1;
+    const drawSize = f[4] * 6 * zoomScale;
     const half = drawSize * 0.5;
     ctx.drawImage(sprite, f[1] - half, f[2] + bob - half, drawSize, drawSize);
   }
@@ -1440,19 +1441,20 @@ window.GameRenderer = (() => {
       ctx.fillText('💢 ATRIEBĪBA (+100🪙)', headX, ry);
     }
 
-    // 8. Floating Emote & Crisp Name Tag
+    // 8. Floating Emote & Crisp Zoom-Compensated Name Tag (always readable even at MEGA zoom!)
     ctx.globalAlpha = 1;
+    const nameScale = zoom < 0.92 ? Math.min(2.6, 0.92 / Math.max(0.32, zoom)) : 1;
     if (worm.emote) {
-      ctx.font = '28px sans-serif';
+      ctx.font = `${Math.round(28 * nameScale)}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(worm.emote, headX, headY - radius - 22);
+      ctx.fillText(worm.emote, headX, headY - radius - 22 * nameScale);
     }
 
-    const labelY = headY + radius + 19;
+    const labelY = headY + radius + 18 * nameScale;
     const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
     const nameColor = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
     const np = getNameplateSprite(displayName, nameColor, worm.ct || '', worm.cc || '');
-    ctx.drawImage(np.c, headX - np.hw, labelY - np.hh);
+    ctx.drawImage(np.c, headX - np.hw * nameScale, labelY - np.hh * nameScale, np.c.width * nameScale, np.c.height * nameScale);
 
     ctx.restore();
     return { tailX: _ptsX[count - 1], tailY: _ptsY[count - 1] };

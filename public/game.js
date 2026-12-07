@@ -2023,7 +2023,7 @@
         if (drawState.portals && R.drawPortals) R.drawPortals(ctx, drawState.portals, now);
         for (const f of drawState.foods) {
           if (f[1] < viewBounds.minX || f[1] > viewBounds.maxX || f[2] < viewBounds.minY || f[2] > viewBounds.maxY) continue;
-          R.drawSweet(ctx, f, now);
+          R.drawSweet(ctx, f, now, camZoom);
         }
         if (drawState.chests) {
           for (const ch of drawState.chests) R.drawChest(ctx, ch, now);
@@ -2091,6 +2091,11 @@
         }
         ctx.globalAlpha = 1;
 
+        const ftScale = camZoom < 0.9 ? Math.min(2.4, 0.9 / Math.max(0.32, camZoom)) : 1;
+        ctx.font = `700 ${Math.round(16 * ftScale)}px Fredoka, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3.5 * ftScale;
+        ctx.strokeStyle = '#ffffff';
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
           const ft = floatingTexts[i];
           ft.life -= dt;
@@ -2099,12 +2104,8 @@
             floatingTexts.pop();
             continue;
           }
-          ft.y -= 38 * dt;
+          ft.y -= 38 * ftScale * dt;
           ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
-          ctx.font = '700 16px Fredoka, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 3.5;
-          ctx.strokeStyle = '#ffffff';
           ctx.strokeText(ft.text, ft.x, ft.y);
           ctx.fillStyle = ft.color;
           ctx.fillText(ft.text, ft.x, ft.y);
