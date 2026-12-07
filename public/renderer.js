@@ -22,6 +22,10 @@ window.GameRenderer = (() => {
   const powerupSpriteCache = new Map();
   const _ptsX = new Float32Array(512);
   const _ptsY = new Float32Array(512);
+  const _resX = new Float32Array(420);
+  const _resY = new Float32Array(420);
+  const _resCos = new Float32Array(420);
+  const _resSin = new Float32Array(420);
   let cachedVigW = 0, cachedVigH = 0, cachedVigNormal = null;
 
   function setTheme(themeId) {
@@ -2468,7 +2472,7 @@ window.GameRenderer = (() => {
     ctx.lineWidth = radius * 1.72;
     ctx.stroke();
 
-    // 3. Layered overlapping painted reptilian diamond scales (Direct 2D Matrix — Zero atan2/sin/cos/translate/rotate!)
+    // 3. Uniform Arc-Length Resampled Scales (100% even spacing on turns, boost & giant snakes — Zero bunching/gaps!)
     const boostWavePos = (now * 0.045) % 24;
     const accType = skin.accessory;
     const pad = radius * 2.2;
@@ -2477,35 +2481,69 @@ window.GameRenderer = (() => {
     const minY = viewBounds ? viewBounds.minY - pad : -Infinity;
     const maxY = viewBounds ? viewBounds.maxY + pad : Infinity;
     const zoom = viewBounds ? viewBounds.zoom : 1;
-    let stride = 1;
-    if (count > 220) stride = zoom < 0.78 ? 3 : 2;
-    else if (count > 105 && (zoom < 0.85 || currentQuality !== 'ultra')) stride = 2;
     const baseMatrix = ctx.getTransform();
     const bmA = baseMatrix.a, bmD = baseMatrix.d, bmE = baseMatrix.e, bmF = baseMatrix.f;
     const headCos = Math.cos(angle), headSin = Math.sin(angle);
 
-    for (let i = count - 1; i >= 0; i -= stride) {
-      if (stride > 1 && i < stride && i > 0) i = 0;
-      const px = _ptsX[i];
-      const py = _ptsY[i];
+    // Resample raw spine polyline at exact uniform physical distance = radius * 0.78
+    const stepDist = Math.max(7, radius * 0.78);
+    let resCount = 0;
+    _resX[0] = headX;
+    _resY[0] = headY;
+    _resCos[0] = headCos;
+    _resSin[0] = headSin;
+    resCount = 1;
+
+    let accDist = 0;
+    let prevX = headX;
+    let prevY = headY;
+    for (let k = 1; k < count && resCount < 420; k++) {
+      const nx = _ptsX[k];
+      const ny = _ptsY[k];
+      let dx = nx - prevX;
+      let dy = ny - prevY;
+      let segLen = Math.sqrt(dx * dx + dy * dy);
+      if (segLen < 0.001) continue;
+      const invLen = 1 / segLen;
+      // Tangent points forward toward the head (-dx, -dy)
+      const tCos = -dx * invLen;
+      const tSin = -dy * invLen;
+
+      while (accDist + segLen >= stepDist && resCount < 420) {
+        const need = stepDist - accDist;
+        const frac = need / segLen;
+        prevX += dx * frac;
+        prevY += dy * frac;
+        _resX[resCount] = prevX;
+        _resY[resCount] = prevY;
+        _resCos[resCount] = tCos;
+        _resSin[resCount] = tSin;
+        resCount++;
+        dx = nx - prevX;
+        dy = ny - prevY;
+        segLen -= need;
+        accDist = 0;
+      }
+      accDist += segLen;
+      prevX = nx;
+      prevY = ny;
+    }
+
+    for (let i = resCount - 1; i >= 0; i--) {
+      const px = _resX[i];
+      const py = _resY[i];
       if (px < minX || px > maxX || py < minY || py > maxY) continue;
 
-      const tailFactor = i > count - 7 ? (0.45 + (count - i) * 0.08) : (i === 0 ? 1.06 : 1);
+      const tailFactor = i > resCount - 6 ? (0.48 + (resCount - i) * 0.09) : (i === 0 ? 1.04 : 1);
       const segR = radius * tailFactor;
-      let cos = headCos, sin = headSin;
-      if (i > 0) {
-        const dx = _ptsX[i - 1] - px;
-        const dy = _ptsY[i - 1] - py;
-        const invLen = 1 / (Math.sqrt(dx * dx + dy * dy) || 1);
-        cos = dx * invLen;
-        sin = dy * invLen;
-      }
+      const cos = _resCos[i];
+      const sin = _resSin[i];
       const pal = skin.scalePalette ? skin.scalePalette(i) : { edge: '#14331a', mid: skin.colorAt(i), ridge: '#ffffff' };
 
       ctx.setTransform(bmA * cos, bmA * sin, -bmD * sin, bmD * cos, bmA * px + bmE, bmD * py + bmF);
 
       // Epic side spikes / flame fins / Little Big Snake body details along the body
-      if (i > 1 && i < count - 2) {
+      if (i > 1 && i < resCount - 2) {
         if (i % 3 === 0 && accType === 'dragon') {
           for (const side of [-1, 1]) {
             ctx.beginPath();
