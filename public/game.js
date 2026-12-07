@@ -1822,12 +1822,12 @@
       }
     }
 
-    // Continuous eating growth indicator (smooth early curve -> MEGA Titan!)
-    const curRadius = 11.5 + Math.min(82, Math.max(0, (Math.pow(Math.max(20, state.me.score) + 220, 0.42) - Math.pow(240, 0.42)) * 0.62));
-    const sizeMult = (curRadius / 11.5).toFixed(1);
-    const megaTag = curRadius >= 52 ? '🔥 MEGA TITĀNS' : curRadius >= 34 ? '🐉 MEGA' : '🐍 Izmērs';
+    // Continuous eating growth indicator (gradual early curve -> MEGA Titan!)
+    const curRadius = 11 + Math.min(68, Math.max(0, (Math.pow(Math.max(20, state.me.score) + 450, 0.38) - Math.pow(470, 0.38)) * 0.48));
+    const sizeMult = (curRadius / 11).toFixed(1);
+    const megaTag = curRadius >= 48 ? '🔥 MEGA TITĀNS' : curRadius >= 30 ? '🐉 MEGA' : '🐍 Izmērs';
     hudTier.textContent = `${megaTag} ${sizeMult}x`;
-    const growthPct = Math.min(100, Math.max(4, ((curRadius - 11.5) / 82) * 100));
+    const growthPct = Math.min(100, Math.max(4, ((curRadius - 11) / 68) * 100));
     growthBarFill.style.width = `${growthPct}%`;
 
     let effHtml = '';

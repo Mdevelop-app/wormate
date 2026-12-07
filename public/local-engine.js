@@ -151,8 +151,8 @@ window.LocalGameEngine = class LocalGameEngine {
     } else if (msg.type === 'dash') {
       const worm = this.playerWormId && this.worms.get(this.playerWormId);
       if (!worm || worm.dashCooldown > 0) return;
-      worm.dashTimer = 0.36;
-      worm.dashCooldown = 6.0;
+      worm.dashTimer = 0.75;
+      worm.dashCooldown = 5.0;
       this.tickEvents.push({ type: 'dash_burst', byId: worm.id, x: Math.round(worm.x), y: Math.round(worm.y) });
     } else if (msg.type === 'ultimate') {
       const worm = this.playerWormId && this.worms.get(this.playerWormId);
@@ -229,8 +229,8 @@ window.LocalGameEngine = class LocalGameEngine {
     return ch;
   }
 
-  getWormRadius(score) { return 11.5 + Math.min(82, Math.max(0, (Math.pow(Math.max(20, score) + 220, 0.42) - Math.pow(240, 0.42)) * 0.62)); }
-  getTargetSegments(score) { return Math.min(500, Math.floor(12 + Math.max(0, (Math.pow(Math.max(20, score) + 120, 0.56) - Math.pow(140, 0.56)) * 0.95))); }
+  getWormRadius(score) { return 11 + Math.min(68, Math.max(0, (Math.pow(Math.max(20, score) + 450, 0.38) - Math.pow(470, 0.38)) * 0.48)); }
+  getTargetSegments(score) { return Math.min(420, Math.floor(10 + Math.max(0, (Math.pow(Math.max(20, score) + 280, 0.52) - Math.pow(300, 0.52)) * 0.72))); }
 
   createWorm({ name, skin, trail = 'default', hat = 'none', clanTag = '', clanColor = '#00f5d4', startBoost = 'none', ultType = 'shockwave', isBot = false, skills = null }) {
     const id = this.nextId++;
@@ -267,9 +267,9 @@ window.LocalGameEngine = class LocalGameEngine {
       startshield: this.clampSkill(skills && skills.startshield),
       agility: this.clampSkill(skills && skills.agility)
     };
-    const isBossBot = isBot && Math.random() < 0.22;
+    const sizeRoll = Math.random();
     const startScore = isBot
-      ? (isBossBot ? this.randInt(1600, 9500) : this.randInt(35, 520))
+      ? (sizeRoll < 0.60 ? this.randInt(25, 140) : sizeRoll < 0.88 ? this.randInt(180, 900) : this.randInt(1400, 4500))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = this.getWormRadius(startScore);
     const segCount = this.getTargetSegments(startScore);
@@ -486,8 +486,8 @@ window.LocalGameEngine = class LocalGameEngine {
 
     // Drop 100% of the snake's collected food/score along its entire body!
     const totalMass = Math.max(20, Math.floor(worm.score));
-    const dropCount = Math.min(90, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 12))));
-    const perDropValue = totalMass / dropCount;
+    const dropCount = Math.min(85, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 14))));
+    const perDropValue = Math.min(35, totalMass / dropCount);
 
     for (let k = 0; k < dropCount; k++) {
       const segIdx = Math.min(worm.segments.length - 1, Math.floor((k / dropCount) * worm.segments.length));
@@ -668,7 +668,7 @@ window.LocalGameEngine = class LocalGameEngine {
         this.spawnFood(worm.x + Math.cos(worm.angle) * 140 + this.rand(-90, 90), worm.y + Math.sin(worm.angle) * 140 + this.rand(-90, 90), Math.random() > 0.5 ? 'donut' : 'cake', true);
       }
       const isDashing = worm.dashTimer > 0;
-      const canBoost = worm.boosting && (worm.score > 24 || hasSpeedBuff);
+      const canBoost = worm.boosting && (worm.score > 16 || hasSpeedBuff);
       const agilityMult = 1 + (worm.skills.agility - 1) * 0.08;
       const turnSpeed = (canBoost ? 4.4 : 5.2) * agilityMult * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
       worm.angle = this.lerpAngle(worm.angle, worm.targetAngle, turnSpeed * this.DT);
@@ -708,7 +708,7 @@ window.LocalGameEngine = class LocalGameEngine {
 
       if (canBoost && !hasSpeedBuff) {
         const costMult = Math.max(0.5, 1 - (worm.skills.boost - 1) * 0.12);
-        worm.score = Math.max(20, worm.score - 13 * costMult * this.DT);
+        worm.score = Math.max(15, worm.score - 5.5 * costMult * this.DT);
         worm.boostDropTimer += this.DT;
         if (worm.boostDropTimer >= 0.24) {
           worm.boostDropTimer = 0;
@@ -765,6 +765,7 @@ window.LocalGameEngine = class LocalGameEngine {
       if (worm.effects.x5 > 0) bonusMult *= 5;
       if (worm.effects.x10 > 0) bonusMult *= 10;
       if (worm.effects.fever > 0) bonusMult *= 2;
+      bonusMult = Math.min(15, bonusMult);
       const totalMult = bonusMult * greedMult;
       const magMult = 1 + (worm.skills.magnet - 1) * 0.18;
       const eatDist = worm.radius + 14;
