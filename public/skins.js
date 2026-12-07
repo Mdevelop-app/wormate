@@ -36,6 +36,42 @@ window.WORM_SKINS = [
   },
   // Iconic Little Big Snake Style Skins (with unique body & head details!)
   {
+    id: 'emerald_dragon',
+    label: '🐉 Smaragda Pūķis',
+    accessory: 'emerald_dragon',
+    texStyle: 'scales',
+    aura: '#22c55e',
+    roughness: 0.18, metalness: 0.3,
+    scalePalette(i) {
+      const shimmer = Math.sin(i * 0.45) > 0;
+      return {
+        edge: '#083358',
+        mid: shimmer ? '#15803d' : '#0f766e',
+        ridge: shimmer ? '#a3e635' : '#4ade80'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#15803d' : '#4ade80'; },
+    emissiveAt() { return '#042f1a'; }
+  },
+  {
+    id: 'giraffe',
+    label: '🦒 Žirafe',
+    accessory: 'giraffe',
+    texStyle: 'mosaic',
+    aura: '#f59e0b',
+    roughness: 0.42, metalness: 0.04,
+    scalePalette(i) {
+      const warm = i % 3 === 0;
+      return {
+        edge: '#4a180a',
+        mid: warm ? '#9a3412' : '#7c2d12',
+        ridge: warm ? '#fde68a' : '#f5cb7a'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#853219' : '#f5cb7a'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
     id: 'cactus',
     label: '🌵 Kaktuss',
     accessory: 'cactus',

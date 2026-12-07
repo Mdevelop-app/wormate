@@ -1009,7 +1009,7 @@ window.GameRenderer = (() => {
     ctx.translate(hx, hy);
     ctx.rotate(angle);
 
-    if (type === 'dragon') {
+    if (type === 'dragon' || type === 'emerald_dragon') {
       // Curved golden armored dragon horns sweeping back from temples
       for (const side of [-1, 1]) {
         ctx.beginPath();
@@ -1467,67 +1467,399 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
-  // Pre-baked 5-scale reptilian segment sprite (6x faster than per-segment ellipses!)
-  function getScaleSprite(pal, isBoostLit) {
-    const key = `${pal.edge}|${pal.mid}|${pal.ridge}|${isBoostLit ? 1 : 0}`;
+  // Helper: Draw a single sculpted 3D pointed reptilian scale (Little Big Snake painterly style!)
+  function drawLeafScale(sctx, cx, cy, len, wid, rot, topCol, botCol, isGlossy) {
+    sctx.save();
+    sctx.translate(cx, cy);
+    sctx.rotate(rot);
+
+    // Subtle under-shadow for overlapping depth
+    sctx.beginPath();
+    sctx.moveTo(len * 0.52, 0);
+    sctx.quadraticCurveTo(len * 0.1, -wid * 0.62, -len * 0.66, 0);
+    sctx.quadraticCurveTo(len * 0.1, wid * 0.62, len * 0.52, 0);
+    sctx.closePath();
+    sctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    sctx.fill();
+
+    // Sculpted pointed diamond/leaf scale body
+    sctx.beginPath();
+    sctx.moveTo(len * 0.55, 0);
+    sctx.quadraticCurveTo(len * 0.12, -wid * 0.58, -len * 0.6, 0);
+    sctx.quadraticCurveTo(len * 0.12, wid * 0.58, len * 0.55, 0);
+    sctx.closePath();
+
+    const g = sctx.createLinearGradient(-len * 0.55, 0, len * 0.5, 0);
+    g.addColorStop(0, botCol);
+    g.addColorStop(0.55, topCol);
+    g.addColorStop(1, isGlossy ? '#ffffff' : topCol);
+    sctx.fillStyle = g;
+    sctx.fill();
+
+    sctx.strokeStyle = 'rgba(0, 0, 0, 0.48)';
+    sctx.lineWidth = 1.35;
+    sctx.stroke();
+
+    // Crisp top-edge highlight rim on each individual scale
+    sctx.beginPath();
+    sctx.moveTo(len * 0.36, -wid * 0.08);
+    sctx.quadraticCurveTo(len * 0.05, -wid * 0.32, -len * 0.32, -wid * 0.06);
+    sctx.strokeStyle = isGlossy ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.34)';
+    sctx.lineWidth = 1.15;
+    sctx.lineCap = 'round';
+    sctx.stroke();
+    sctx.restore();
+  }
+
+  // Pre-baked 96x96 Ultra-Realistic 3D Segment Sprite (scales / mosaic / armor) — 1 drawImage() per segment = 240 FPS!
+  function getScaleSprite(pal, isBoostLit, texStyle = 'scales') {
+    const key = `${texStyle}|${pal.edge}|${pal.mid}|${pal.ridge}|${isBoostLit ? 1 : 0}`;
     if (scaleSpriteCache.has(key)) return scaleSpriteCache.get(key);
 
-    const size = 72;
+    const size = 96;
     const mid = size / 2;
-    const segR = 28;
+    const segR = 34;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
     const sctx = c.getContext('2d');
     sctx.translate(mid, mid);
 
-    // Cylindrical shaded base ring
+    // 1. Inter-segment ambient occlusion shadow cast backward onto the segment behind
     sctx.beginPath();
-    sctx.ellipse(0, 0, segR * 0.86, segR * 0.98, 0, 0, Math.PI * 2);
-    sctx.fillStyle = pal.edge;
+    sctx.ellipse(-segR * 0.24, 0, segR * 0.92, segR * 1.02, 0, 0, Math.PI * 2);
+    sctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
     sctx.fill();
 
-    // 2 Side flank scales
-    for (const side of [-1, 1]) {
+    // 2. Cylindrical 3D base tube silhouette
+    sctx.beginPath();
+    sctx.ellipse(0, 0, segR * 0.88, segR * 1.0, 0, 0, Math.PI * 2);
+    const cylG = sctx.createLinearGradient(0, -segR, 0, segR);
+    cylG.addColorStop(0, pal.edge);
+    cylG.addColorStop(0.24, pal.mid);
+    cylG.addColorStop(0.5, isBoostLit ? '#ffffff' : pal.ridge);
+    cylG.addColorStop(0.76, pal.mid);
+    cylG.addColorStop(1, pal.edge);
+    sctx.fillStyle = cylG;
+    sctx.fill();
+
+    if (texStyle === 'mosaic') {
+      // Giraffe / Cracked Mosaic Leather Tiles (Little Big Snake "Francis" style!)
+      sctx.save();
       sctx.beginPath();
-      sctx.ellipse(-segR * 0.08, side * segR * 0.56, segR * 0.58, segR * 0.35, side * 0.16, 0, Math.PI * 2);
-      sctx.fillStyle = pal.mid;
+      sctx.ellipse(0, 0, segR * 0.86, segR * 0.98, 0, 0, Math.PI * 2);
+      sctx.clip();
+
+      // Warm golden-cream grout network underneath
+      sctx.fillStyle = isBoostLit ? '#fff9db' : pal.ridge;
+      sctx.fillRect(-segR, -segR, segR * 2, segR * 2);
+
+      // 7 organic polygonal patches separated by thin bright seams
+      const patches = [
+        [[-22, -32], [4, -33], [12, -16], [-12, -14], [-26, -22]],
+        [[-22, 32], [4, 33], [12, 16], [-12, 14], [-26, 22]],
+        [[8, -30], [28, -22], [26, -6], [10, -10]],
+        [[8, 30], [28, 22], [26, 6], [10, 10]],
+        [[-26, -12], [-4, -12], [2, 0], [-4, 12], [-26, 12]],
+        [[2, -12], [24, -8], [28, 0], [24, 8], [2, 12], [-2, 0]],
+        [[-10, -14], [8, -14], [12, 0], [8, 14], [-10, 14], [-14, 0]]
+      ];
+      for (let p = 0; p < patches.length; p++) {
+        const poly = patches[p];
+        sctx.beginPath();
+        sctx.moveTo(poly[0][0], poly[0][1]);
+        for (let k = 1; k < poly.length; k++) sctx.lineTo(poly[k][0], poly[k][1]);
+        sctx.closePath();
+        const pg = sctx.createRadialGradient(poly[0][0] * 0.3, poly[0][1] * 0.3, 2, 0, 0, segR);
+        pg.addColorStop(0, p >= 5 ? pal.mid : pal.mid);
+        pg.addColorStop(1, pal.edge);
+        sctx.fillStyle = pg;
+        sctx.fill();
+        sctx.strokeStyle = isBoostLit ? '#ffffff' : pal.ridge;
+        sctx.lineWidth = 2.4;
+        sctx.lineJoin = 'round';
+        sctx.stroke();
+      }
+      sctx.restore();
+    } else if (texStyle === 'armor') {
+      // Sculpted Beveled Metallic / Tactical Armor Plates (Tank / Formula / Police / Cyber)
+      for (const side of [-1, 1]) {
+        sctx.beginPath();
+        sctx.moveTo(segR * 0.35, side * segR * 0.32);
+        sctx.lineTo(-segR * 0.5, side * segR * 0.42);
+        sctx.lineTo(-segR * 0.62, side * segR * 0.92);
+        sctx.lineTo(segR * 0.28, side * segR * 0.88);
+        sctx.closePath();
+        sctx.fillStyle = pal.mid;
+        sctx.fill();
+        sctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        sctx.lineWidth = 1.6;
+        sctx.stroke();
+
+        // Metallic rivet dot
+        sctx.beginPath();
+        sctx.arc(-segR * 0.14, side * segR * 0.66, 2.2, 0, Math.PI * 2);
+        sctx.fillStyle = pal.ridge;
+        sctx.fill();
+      }
+      // Central beveled spine armor plate
+      sctx.beginPath();
+      sctx.moveTo(segR * 0.62, 0);
+      sctx.lineTo(segR * 0.22, -segR * 0.42);
+      sctx.lineTo(-segR * 0.56, -segR * 0.34);
+      sctx.lineTo(-segR * 0.68, 0);
+      sctx.lineTo(-segR * 0.56, segR * 0.34);
+      sctx.lineTo(segR * 0.22, segR * 0.42);
+      sctx.closePath();
+      const ag = sctx.createLinearGradient(-segR * 0.6, 0, segR * 0.6, 0);
+      ag.addColorStop(0, pal.mid);
+      ag.addColorStop(0.65, isBoostLit ? '#ffffff' : pal.ridge);
+      ag.addColorStop(1, '#ffffff');
+      sctx.fillStyle = ag;
       sctx.fill();
-      sctx.strokeStyle = 'rgba(0,0,0,0.38)';
-      sctx.lineWidth = 1.6;
+      sctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      sctx.lineWidth = 1.5;
       sctx.stroke();
+    } else {
+      // Sculpted 7-Scale Overlapping Reptilian Armor (Little Big Snake Emerald Dragon style!)
+      // Outer flank scales
+      for (const side of [-1, 1]) {
+        drawLeafScale(sctx, -segR * 0.1, side * segR * 0.68, segR * 0.85, segR * 0.48, side * 0.24, pal.mid, pal.edge, false);
+      }
+      // Upper flank overlapping scales
+      for (const side of [-1, 1]) {
+        drawLeafScale(sctx, segR * 0.08, side * segR * 0.38, segR * 0.92, segR * 0.52, side * 0.14, pal.ridge, pal.mid, false);
+      }
+      // Rear dorsal interlocking scale
+      drawLeafScale(sctx, -segR * 0.22, 0, segR * 0.88, segR * 0.52, 0, pal.mid, pal.edge, false);
+      // Primary central glossy dorsal diamond scale
+      drawLeafScale(sctx, segR * 0.22, 0, segR * 0.98, segR * 0.54, 0, isBoostLit ? '#ffffff' : pal.ridge, pal.mid, true);
     }
 
-    // 2 Upper-mid glossy scales
-    for (const side of [-1, 1]) {
-      sctx.beginPath();
-      sctx.ellipse(segR * 0.14, side * segR * 0.28, segR * 0.54, segR * 0.31, side * 0.08, 0, Math.PI * 2);
-      sctx.fillStyle = pal.mid;
-      sctx.fill();
-      sctx.strokeStyle = 'rgba(0,0,0,0.3)';
-      sctx.lineWidth = 1.4;
-      sctx.stroke();
-    }
-
-    // Bright glossy central dorsal diamond scale
+    // 3. Cylindrical 3D Top-Down Lighting & Edge Vignette Overlay (gives round sculpted volume!)
+    sctx.save();
     sctx.beginPath();
-    sctx.ellipse(segR * 0.18, 0, segR * 0.56, segR * 0.3, 0, 0, Math.PI * 2);
-    sctx.fillStyle = isBoostLit ? '#ffffff' : pal.ridge;
-    sctx.fill();
-    sctx.strokeStyle = 'rgba(0,0,0,0.28)';
-    sctx.lineWidth = 1.2;
-    sctx.stroke();
-
-    // Glossy 3D specular glint on ridge
-    sctx.beginPath();
-    sctx.ellipse(segR * 0.26, -segR * 0.06, segR * 0.24, segR * 0.1, 0, 0, Math.PI * 2);
-    sctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
-    sctx.fill();
+    sctx.ellipse(0, 0, segR * 0.88, segR * 1.0, 0, 0, Math.PI * 2);
+    sctx.clip();
+    const shadeG = sctx.createLinearGradient(0, -segR, 0, segR);
+    shadeG.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
+    shadeG.addColorStop(0.22, 'rgba(0, 0, 0, 0.06)');
+    shadeG.addColorStop(0.46, 'rgba(255, 255, 255, 0.22)');
+    shadeG.addColorStop(0.56, 'rgba(255, 255, 255, 0.06)');
+    shadeG.addColorStop(0.8, 'rgba(0, 0, 0, 0.12)');
+    shadeG.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+    sctx.fillStyle = shadeG;
+    sctx.fillRect(-segR, -segR, segR * 2, segR * 2);
+    sctx.restore();
 
     // Cap cache size cleanly for rainbow/custom skins
-    if (scaleSpriteCache.size > 400) scaleSpriteCache.clear();
+    if (scaleSpriteCache.size > 480) scaleSpriteCache.clear();
     scaleSpriteCache.set(key, c);
     return c;
+  }
+
+  // Sculpted 3D Head (tapered snout, brow ridges, nostrils, Giraffe & Emerald Dragon custom heads!)
+  function drawSculptedHead(ctx, hx, hy, angle, radius, skin, pal) {
+    const acc = skin.accessory;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(angle);
+
+    if (acc === 'giraffe') {
+      // Cute Little Big Snake "Francis" Giraffe head: furry ears, ossicones, warm cream muzzle & nostrils!
+      for (const side of [-1, 1]) {
+        // Floppy giraffe ears
+        ctx.beginPath();
+        ctx.ellipse(-radius * 0.22, side * radius * 1.12, radius * 0.38, radius * 0.22, side * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = '#7c2d12';
+        ctx.fill();
+        ctx.strokeStyle = '#3b1206';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-radius * 0.18, side * radius * 1.08, radius * 0.22, radius * 0.11, side * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = '#f5ebe0';
+        ctx.fill();
+
+        // Giraffe ossicones (little horns)
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.35, side * radius * 0.45);
+        ctx.lineTo(-radius * 0.78, side * radius * 0.65);
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = Math.max(3, radius * 0.2);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-radius * 0.82, side * radius * 0.68, radius * 0.15, 0, Math.PI * 2);
+        ctx.fillStyle = '#3b1206';
+        ctx.fill();
+      }
+
+      // Main warm chestnut head shape
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.18, 0, radius * 1.18, radius * 0.96, 0, 0, Math.PI * 2);
+      const hg = ctx.createRadialGradient(radius * 0.25, -radius * 0.15, radius * 0.1, 0, 0, radius * 1.2);
+      hg.addColorStop(0, '#b55635');
+      hg.addColorStop(0.65, '#853219');
+      hg.addColorStop(1, '#4a180a');
+      ctx.fillStyle = hg;
+      ctx.fill();
+      ctx.strokeStyle = '#3b1206';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Cream/white muzzle nose
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.92, 0, radius * 0.46, radius * 0.52, 0, 0, Math.PI * 2);
+      const mg = ctx.createRadialGradient(radius * 1.0, -radius * 0.1, 2, radius * 0.9, 0, radius * 0.55);
+      mg.addColorStop(0, '#ffffff');
+      mg.addColorStop(0.7, '#f0e2d0');
+      mg.addColorStop(1, '#cbb39a');
+      ctx.fillStyle = mg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(59,18,6,0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Two cute dark nostrils
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(radius * 1.04, side * radius * 0.18, radius * 0.08, radius * 0.11, side * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = '#2d1208';
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // General sculpted 3D tapered reptile snout + brow ridges
+    ctx.beginPath();
+    ctx.moveTo(radius * 1.28, 0);
+    ctx.quadraticCurveTo(radius * 1.12, -radius * 0.72, radius * 0.2, -radius * 0.96);
+    ctx.quadraticCurveTo(-radius * 0.55, -radius * 0.95, -radius * 0.78, 0);
+    ctx.quadraticCurveTo(-radius * 0.55, radius * 0.95, radius * 0.2, radius * 0.96);
+    ctx.quadraticCurveTo(radius * 1.12, radius * 0.72, radius * 1.28, 0);
+    ctx.closePath();
+
+    const hg = ctx.createLinearGradient(0, -radius, 0, radius);
+    hg.addColorStop(0, pal.edge);
+    hg.addColorStop(0.25, pal.mid);
+    hg.addColorStop(0.5, pal.ridge);
+    hg.addColorStop(0.75, pal.mid);
+    hg.addColorStop(1, pal.edge);
+    ctx.fillStyle = hg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.52)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Sculpted central forehead crest scale
+    ctx.beginPath();
+    ctx.moveTo(radius * 0.96, 0);
+    ctx.quadraticCurveTo(radius * 0.45, -radius * 0.3, -radius * 0.22, 0);
+    ctx.quadraticCurveTo(radius * 0.45, radius * 0.3, radius * 0.96, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fill();
+
+    // Two realistic nostrils near snout tip
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.94, side * radius * 0.22, radius * 0.08, radius * 0.05, side * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fill();
+    }
+
+    // Emerald Dragon golden snout crest & cheek spikes!
+    if (acc === 'emerald_dragon') {
+      ctx.beginPath();
+      ctx.moveTo(radius * 1.24, 0);
+      ctx.lineTo(radius * 0.75, -radius * 0.22);
+      ctx.lineTo(radius * 0.55, 0);
+      ctx.lineTo(radius * 0.75, radius * 0.22);
+      ctx.closePath();
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+      ctx.strokeStyle = '#4a2b00';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Trailing Pirate Jolly Roger Banner behind Pirate snake's head (Little Big Snake style!)
+  function drawPirateBanner(ctx, ptsX, ptsY, count, radius, now) {
+    if (count < 5) return;
+    const idx1 = Math.min(2, count - 1);
+    const idx2 = Math.min(6, count - 1);
+    const x1 = ptsX[idx1], y1 = ptsY[idx1];
+    const x2 = ptsX[idx2], y2 = ptsY[idx2];
+    const ang = Math.atan2(y1 - y2, x1 - x2);
+    const sway = Math.sin(now * 0.008) * 0.08;
+
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(ang + sway);
+
+    // Golden mounting ropes connecting banner to neck
+    ctx.strokeStyle = '#e6c98a';
+    ctx.lineWidth = Math.max(1.4, radius * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(radius * 0.85, 0);
+    ctx.lineTo(-radius * 0.05, -radius * 0.62);
+    ctx.moveTo(radius * 0.85, 0);
+    ctx.lineTo(-radius * 0.05, radius * 0.62);
+    ctx.stroke();
+
+    // Black tattered cloth banner trailing backward
+    const bLen = radius * 2.55;
+    const bW = radius * 0.76;
+    ctx.beginPath();
+    ctx.moveTo(0, -bW);
+    ctx.lineTo(-bLen, -bW * 0.92);
+    ctx.lineTo(-bLen * 0.78, 0);
+    ctx.lineTo(-bLen, bW * 0.92);
+    ctx.lineTo(0, bW);
+    ctx.closePath();
+    ctx.fillStyle = '#12151a';
+    ctx.fill();
+    ctx.strokeStyle = '#363d47';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Golden eyelets on front edge
+    for (const ey of [-bW * 0.72, 0, bW * 0.72]) {
+      ctx.beginPath();
+      ctx.arc(-radius * 0.14, ey, radius * 0.1, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+    }
+
+    // Crisp white Skull & Crossbones centered on the banner
+    const sx = -bLen * 0.44;
+    const sc = radius * 0.42;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = Math.max(2, sc * 0.22);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx - sc * 0.75, -sc * 0.75);
+    ctx.lineTo(sx + sc * 0.75, sc * 0.75);
+    ctx.moveTo(sx - sc * 0.75, sc * 0.75);
+    ctx.lineTo(sx + sc * 0.75, -sc * 0.75);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(sx + sc * 0.08, 0, sc * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.fillStyle = '#12151a';
+    ctx.beginPath();
+    ctx.arc(sx + sc * 0.14, -sc * 0.2, sc * 0.15, 0, Math.PI * 2);
+    ctx.arc(sx + sc * 0.14, sc * 0.2, sc * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   // Draw Realistic Continuous Scaled Snake (Zero-GC Float32Array + Sprite Atlas + Fast Transform + LOD!)
@@ -1666,18 +1998,26 @@ window.GameRenderer = (() => {
       ctx.stroke();
     }
 
-    // 1. Soft dark ground shadow under the whole snake (deeper & grander for MEGA snakes!)
+    // 1. Soft multi-layered ground shadow under the whole snake (lifts snake off the hex floor in 3D!)
     const isMega = radius >= 34;
     const isTitan = radius >= 52;
-    const shOffX = isMega ? 9 : 5;
-    const shOffY = isMega ? 15 : 9;
+    const shOffX = isMega ? 10 : 6;
+    const shOffY = isMega ? 17 : 11;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // Outer soft penumbra shadow
+    ctx.beginPath();
+    ctx.moveTo(headX + shOffX * 1.2, headY + shOffY * 1.2);
+    for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + shOffX * 1.2, _ptsY[i] + shOffY * 1.2);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.lineWidth = radius * (isMega ? 2.55 : 2.38);
+    ctx.stroke();
+    // Crisp core contact shadow
     ctx.beginPath();
     ctx.moveTo(headX + shOffX, headY + shOffY);
     for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + shOffX, _ptsY[i] + shOffY);
-    ctx.strokeStyle = isMega ? 'rgba(0, 0, 0, 0.54)' : 'rgba(0, 0, 0, 0.42)';
-    ctx.lineWidth = radius * (isMega ? 2.24 : 2.12);
+    ctx.strokeStyle = isMega ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = radius * (isMega ? 2.22 : 2.1);
     ctx.stroke();
 
     // 1b. Epic Skin Bioluminescent Underglow Aura (intensifies dramatically for MEGA & Titan snakes!)
@@ -1796,8 +2136,13 @@ window.GameRenderer = (() => {
       }
 
       const isBoostLit = (worm.boosting || worm.speed) && Math.abs((i % 24) - boostWavePos) < 2.6;
-      const sprite = getScaleSprite(pal, isBoostLit);
-      const drawSize = (segR / 28) * 72;
+      const texStyle = skin.texStyle || (
+        (accType === 'giraffe') ? 'mosaic' :
+        (accType === 'tank' || accType === 'formula' || accType === 'police' || accType === 'cyber_medic' || accType === 'dune_worm') ? 'armor' :
+        'scales'
+      );
+      const sprite = getScaleSprite(pal, isBoostLit, texStyle);
+      const drawSize = (segR / 34) * 96;
       const half = drawSize * 0.5;
       ctx.drawImage(sprite, -half, -half, drawSize, drawSize);
 
@@ -1846,6 +2191,13 @@ window.GameRenderer = (() => {
       ctx.stroke();
       ctx.setTransform(baseMatrix);
     }
+
+    // 4b. Sculpted 3D Head + Trailing Pirate Banner!
+    const headPal = skin.scalePalette ? skin.scalePalette(0) : basePal;
+    if (accType === 'pirate') {
+      drawPirateBanner(ctx, _ptsX, _ptsY, count, radius, now);
+    }
+    drawSculptedHead(ctx, headX, headY, angle, radius, skin, headPal);
 
     // 5. Realistic forward-angled reptilian eyes + Epic 2.5D Headgear!
     const blinkCycle = (now + worm.id * 973) % 4200;
@@ -2490,6 +2842,8 @@ window.GameRenderer = (() => {
     drawPortals,
     drawGoldenCake,
     drawWormEyes,
+    drawSculptedHead,
+    getScaleSprite,
     drawEpicHeadgear,
     drawHat,
     drawWorm,

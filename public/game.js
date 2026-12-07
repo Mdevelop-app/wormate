@@ -1741,33 +1741,32 @@
         }
       }
 
-      pctx.beginPath();
-      pctx.ellipse(0, 0, segR * 0.88, segR * 0.98, 0, 0, Math.PI * 2);
-      pctx.fillStyle = pal.edge;
-      pctx.fill();
-      for (const side of [-1, 1]) {
+      const texStyle = skin.texStyle || (
+        (skin.accessory === 'giraffe') ? 'mosaic' :
+        (skin.accessory === 'tank' || skin.accessory === 'formula' || skin.accessory === 'police' || skin.accessory === 'cyber_medic' || skin.accessory === 'dune_worm') ? 'armor' :
+        'scales'
+      );
+      if (R.getScaleSprite) {
+        const sprite = R.getScaleSprite(pal, false, texStyle);
+        const drawSize = (segR / 34) * 96;
+        pctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+      } else {
         pctx.beginPath();
-        pctx.ellipse(0, side * segR * 0.45, segR * 0.56, segR * 0.34, 0, 0, Math.PI * 2);
-        pctx.fillStyle = pal.mid;
+        pctx.ellipse(0, 0, segR * 0.88, segR * 0.98, 0, 0, Math.PI * 2);
+        pctx.fillStyle = pal.edge;
         pctx.fill();
       }
-      pctx.beginPath();
-      pctx.ellipse(segR * 0.14, 0, segR * 0.54, segR * 0.3, 0, 0, Math.PI * 2);
-      pctx.fillStyle = pal.ridge;
-      pctx.fill();
       if (skin.accessory === 'cyber_medic' && i % 2 === 0 && i > 0) {
         const cs = segR * 0.36;
         pctx.fillStyle = '#0077b6';
         pctx.fillRect(-cs * 0.32, -cs, cs * 0.64, cs * 2);
         pctx.fillRect(-cs, -cs * 0.32, cs * 2, cs * 0.64);
       }
-      pctx.beginPath();
-      pctx.ellipse(segR * 0.24, -segR * 0.05, segR * 0.22, segR * 0.09, 0, 0, Math.PI * 2);
-      pctx.fillStyle = 'rgba(255,255,255,0.45)';
-      pctx.fill();
       pctx.restore();
     }
 
+    const headPal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
+    if (R.drawSculptedHead) R.drawSculptedHead(pctx, pts[0].x, pts[0].y, 0, radius, skin, headPal);
     R.drawWormEyes(pctx, pts[0].x, pts[0].y, 0, radius, false, false);
     if (R.drawEpicHeadgear) R.drawEpicHeadgear(pctx, pts[0].x, pts[0].y, 0, radius, skin, t);
     const previewHat = overrideHat !== null ? overrideHat : Prog.getProfile().selectedHat;
