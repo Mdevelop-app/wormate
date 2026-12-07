@@ -2230,3 +2230,120 @@ html, body {
 .quick-tools-6 {
   grid-template-columns: repeat(6, 1fr) !important;
 }
+
+/* Clean Minimalist Lobby Controls */
+.skin-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -2px;
+}
+
+.mini-creator-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 112, 0.45);
+  background: rgba(255, 214, 112, 0.14);
+  color: #ffe07d;
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.mini-creator-btn:hover {
+  transform: scale(1.06);
+  background: rgba(255, 214, 112, 0.28);
+}
+
+.clean-select-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.clean-select-box {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.clean-select-box label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(205, 218, 235, 0.62);
+  margin: 0 0 4px 4px;
+}
+
+.pro-select {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 214, 112, 0.3);
+  background: rgba(6, 9, 16, 0.72);
+  color: #f4f7ec;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.pro-select:focus,
+.pro-select:hover {
+  border-color: #ffbe0b;
+}
+
+.pro-select option {
+  background: #101522;
+  color: #f4f7ec;
+}
+
+.loadout-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6eee0;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.loadout-toggle-btn:hover {
+  border-color: rgba(255, 214, 112, 0.55);
+  background: rgba(255, 214, 112, 0.1);
+}
+
+.loadout-arrow {
+  font-size: 14px;
+  color: #ffdf70;
+  transition: transform 0.2s ease;
+}
+
+.loadout-toggle-btn.open .loadout-arrow {
+  transform: rotate(180deg);
+}
+
+.loadout-drawer {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(6, 9, 16, 0.52);
+  border: 1px solid rgba(255, 214, 112, 0.22);
+}
+
+.quick-tools-4 {
+  grid-template-columns: repeat(4, 1fr) !important;
+  margin: 10px 0 6px !important;
+}

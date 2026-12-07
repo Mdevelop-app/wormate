@@ -49,12 +49,15 @@
           <div id="recordsStrip" class="records-strip">🏆 Rekords: 0 • 📏 0 • ⚔️ 0</div>
         </div>
 
-        <!-- Skin Selector + Shop Unlock -->
+        <!-- Skin Selector + Creator shortcut -->
         <div class="skin-preview-box">
           <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">◀</button>
           <div class="skin-canvas-wrap">
             <canvas id="skinPreviewCanvas" width="220" height="76"></canvas>
-            <div id="skinNameLabel" class="skin-name">🦄 Vienradzis</div>
+            <div class="skin-label-row">
+              <span id="skinNameLabel" class="skin-name">🦄 Vienradzis</span>
+              <button id="openCreatorBtn" class="mini-creator-btn" title="Atvērt Pro Čūskas Darbnīcu">🎨 Darbnīca</button>
+            </div>
           </div>
           <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">▶</button>
         </div>
@@ -87,62 +90,69 @@
           </div>
         </div>
 
-        <!-- Mode, Biome & Ultimate selectors -->
-        <div class="selector-row">
-          <div class="selector-label">SPĒLES REŽĪMS</div>
-          <div class="seg-group" id="modeSelector">
-            <button class="seg-btn active" data-mode="classic">🍬 Klasiskais</button>
-            <button class="seg-btn" data-mode="team">⚔️ Komandas</button>
-            <button class="seg-btn" data-mode="royale">🔥 Royale</button>
+        <!-- Clean 2-Column Dropdown Row: Mode & Arena Biome -->
+        <div class="clean-select-row">
+          <div class="clean-select-box">
+            <label for="modeSelect">REŽĪMS</label>
+            <select id="modeSelect" class="pro-select">
+              <option value="classic">🍬 Klasiskais</option>
+              <option value="team">⚔️ Komandas</option>
+              <option value="royale">🔥 Royale</option>
+            </select>
+          </div>
+          <div class="clean-select-box">
+            <label for="themeSelect">ARĒNA</label>
+            <select id="themeSelect" class="pro-select">
+              <option value="meadow">🏜️ Zeme</option>
+              <option value="neon">🌃 Neons</option>
+              <option value="ice">❄️ Ledus</option>
+              <option value="volcano">🌋 Vulkāns</option>
+              <option value="space">🌌 Kosmoss</option>
+            </select>
           </div>
         </div>
 
-        <div class="selector-row">
-          <div class="selector-label">ARĒNAS TĒMA</div>
-          <div class="seg-group" id="themeSelector">
-            <button class="seg-btn active" data-theme="meadow">🏜️ Zeme</button>
-            <button class="seg-btn" data-theme="neon">🌃 Neons</button>
-            <button class="seg-btn" data-theme="ice">❄️ Ledus</button>
-            <button class="seg-btn" data-theme="volcano">🌋 Vulkāns</button>
-            <button class="seg-btn" data-theme="space">🌌 Kosmoss</button>
+        <!-- Collapsible Loadout Drawer: Super-Ability & Start Boost -->
+        <button id="loadoutToggleBtn" class="loadout-toggle-btn" type="button">
+          <span id="loadoutSummary">⚡ 💣 Šoka vilnis • 🧪 Bez bonusa</span>
+          <span id="loadoutArrow" class="loadout-arrow">▾</span>
+        </button>
+
+        <div id="loadoutDrawer" class="loadout-drawer hidden">
+          <div class="selector-row">
+            <div class="selector-label">SUPER-SPĒJA (TAUSTIŅŠ E)</div>
+            <div class="seg-group" id="ultSelector" title="Super-Spēja (aktivizē ar taustiņu E, kad sasniedz 100%)">
+              <button class="seg-btn active" data-ult="shockwave" title="Atgrūž tuvākos pretiniekus + 5s Magnēts">💣 Šoka vilnis</button>
+              <button class="seg-btn" data-ult="cloak" title="4.5s caurspīdīgums (nevar ietriekties) + Turbo">👻 Ēnu režīms</button>
+              <button class="seg-btn" data-ult="feast" title="5s Turbo + priekšā parādās 12 mega kūkas">🔥 Eksplozija</button>
+            </div>
+            <div id="ultDescBox" class="ult-desc-box">💣 Atgrūž tuvākos pretiniekus un uz 5s ieslēdz Magnētu!</div>
+          </div>
+
+          <div class="selector-row" style="margin-bottom:0">
+            <div class="selector-label">🧪 STARTA BONUSS (20s)</div>
+            <div class="start-boost-grid" id="startBoostSelector">
+              <button class="boost-chip active" data-boost="none"><span>🚫</span><small>Nav</small></button>
+              <button class="boost-chip" data-boost="magnet" title="20s Magnēts spēles sākumā"><span>🧲</span><small>35 🪙</small></button>
+              <button class="boost-chip" data-boost="x2" title="20s x2 Punkti spēles sākumā"><span>⭐</span><small>45 🪙</small></button>
+              <button class="boost-chip" data-boost="speed" title="20s Turbo spēles sākumā"><span>⚡</span><small>35 🪙</small></button>
+              <button class="boost-chip" data-boost="shield" title="20s Burbuļa vairogs spēles sākumā"><span>🛡️</span><small>50 🪙</small></button>
+            </div>
           </div>
         </div>
 
-        <div class="selector-row">
-          <div class="selector-label">SUPER-SPĒJA (TAUSTIŅŠ E)</div>
-          <div class="seg-group" id="ultSelector" title="Super-Spēja (aktivizē ar taustiņu E, kad sasniedz 100%)">
-            <button class="seg-btn active" data-ult="shockwave" title="Atgrūž tuvākos pretiniekus + 5s Magnēts">💣 Šoka vilnis</button>
-            <button class="seg-btn" data-ult="cloak" title="4.5s caurspīdīgums (nevar ietriekties) + Turbo">👻 Ēnu režīms</button>
-            <button class="seg-btn" data-ult="feast" title="5s Turbo + priekšā parādās 12 mega kūkas">🔥 Eksplozija</button>
-          </div>
-          <div id="ultDescBox" class="ult-desc-box">💣 Atgrūž tuvākos pretiniekus un uz 5s ieslēdz Magnētu!</div>
-        </div>
+        <button id="playBtn" class="play-btn" style="margin-top:10px">SPĒLĒT!</button>
 
-        <!-- Pre-Game 20s Start Boost Selector -->
-        <div class="selector-row">
-          <div class="selector-label">🧪 STARTA BONUSS (20s)</div>
-          <div class="start-boost-grid" id="startBoostSelector">
-            <button class="boost-chip active" data-boost="none"><span>🚫</span><small>Nav</small></button>
-            <button class="boost-chip" data-boost="magnet" title="20s Magnēts spēles sākumā"><span>🧲</span><small>35 🪙</small></button>
-            <button class="boost-chip" data-boost="x2" title="20s x2 Punkti spēles sākumā"><span>⭐</span><small>45 🪙</small></button>
-            <button class="boost-chip" data-boost="speed" title="20s Turbo spēles sākumā"><span>⚡</span><small>35 🪙</small></button>
-            <button class="boost-chip" data-boost="shield" title="20s Burbuļa vairogs spēles sākumā"><span>🛡️</span><small>50 🪙</small></button>
-          </div>
-        </div>
-
-        <div class="quick-tools-row quick-tools-compact quick-tools-6">
+        <!-- Minimal 4-Button Utility Bar -->
+        <div class="quick-tools-row quick-tools-compact quick-tools-4">
           <button id="openBattlePassBtn" class="tool-pill-btn"><span>🎖️</span><small>Pass</small><span id="bpNotifDot" class="notif-dot hidden"></span></button>
           <button id="openDailyBtn" class="tool-pill-btn"><span>🎁</span><small>Bonuss</small><span id="dailyNotifDot" class="notif-dot hidden"></span></button>
-          <button id="openHofBtn" class="tool-pill-btn"><span>🏆</span><small>Top 10</small></button>
           <button id="openWheelBtn" class="tool-pill-btn"><span>🎰</span><small>Rats</small></button>
-          <button id="openCreatorBtn" class="tool-pill-btn"><span>🎨</span><small>Darbnīca</small></button>
-          <button id="openProfileBtn" class="tool-pill-btn"><span>📊</span><small>Profils</small></button>
+          <button id="openHofBtn" class="tool-pill-btn"><span>🏆</span><small>Top 10</small></button>
         </div>
 
-        <button id="playBtn" class="play-btn">SPĒLĒT!</button>
-
         <div class="controls-hint">
-          <span>🖱️ Stūrē • ⚡ Space/Klikšķis Turbo • 🚀 Shift Lēciens • 💥 E Spēja</span>
+          <span>🖱️ Stūrē • ⚡ Space Turbo • 🚀 Shift Lēciens • 💥 E Spēja</span>
         </div>
       </div>
 

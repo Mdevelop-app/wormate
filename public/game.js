@@ -121,6 +121,11 @@
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
+  const modeSelect = document.getElementById('modeSelect');
+  const themeSelect = document.getElementById('themeSelect');
+  const loadoutToggleBtn = document.getElementById('loadoutToggleBtn');
+  const loadoutDrawer = document.getElementById('loadoutDrawer');
+  const loadoutSummary = document.getElementById('loadoutSummary');
   const ultSelector = document.getElementById('ultSelector');
   const ultDescBox = document.getElementById('ultDescBox');
 
@@ -262,6 +267,23 @@
       localStorage.setItem('wormate_clan_col', clanColorInput.value);
     });
   }
+  const ULT_SHORT = { shockwave: '💣 Šoka vilnis', cloak: '👻 Ēnu režīms', feast: '🔥 Eksplozija' };
+  const BOOST_SHORT = { none: '🧪 Bez bonusa', magnet: '🧲 Magnēts 20s', x2: '⭐ x2 20s', speed: '⚡ Turbo 20s', shield: '🛡️ Vairogs 20s' };
+
+  function updateLoadoutSummary() {
+    if (loadoutSummary) {
+      loadoutSummary.textContent = `${ULT_SHORT[selectedUlt] || '💣 Šoka vilnis'}  •  ${BOOST_SHORT[selectedStartBoost] || '🧪 Bez bonusa'}`;
+    }
+  }
+
+  if (loadoutToggleBtn && loadoutDrawer) {
+    loadoutToggleBtn.addEventListener('click', () => {
+      const opening = loadoutDrawer.classList.contains('hidden');
+      loadoutDrawer.classList.toggle('hidden', !opening);
+      loadoutToggleBtn.classList.toggle('open', opening);
+    });
+  }
+
   if (startBoostSelector) {
     startBoostSelector.addEventListener('click', (e) => {
       const btn = e.target.closest('.boost-chip');
@@ -270,6 +292,7 @@
       startBoostSelector.querySelectorAll('.boost-chip').forEach(b => {
         b.classList.toggle('active', b.dataset.boost === selectedStartBoost);
       });
+      updateLoadoutSummary();
       Audio.playEmote();
     });
   }
@@ -317,14 +340,20 @@
     feast: '🔥 Eksplozija: uz 5s ieslēdz Turbo ātrumu un priekšā izmet 12 mega kūkas & virtuļus.'
   };
 
-  // Sync mode, theme & ultimate selector buttons
+  // Sync mode, theme & ultimate selector controls
   function syncSelectorUI() {
-    modeSelector.querySelectorAll('.seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.mode === selectedMode);
-    });
-    themeSelector.querySelectorAll('.seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.theme === selectedTheme);
-    });
+    if (modeSelector) {
+      modeSelector.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === selectedMode);
+      });
+    }
+    if (themeSelector) {
+      themeSelector.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.theme === selectedTheme);
+      });
+    }
+    if (modeSelect) modeSelect.value = selectedMode;
+    if (themeSelect) themeSelect.value = selectedTheme;
     if (ultSelector) {
       ultSelector.querySelectorAll('.seg-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.ult === selectedUlt);
@@ -333,26 +362,47 @@
     if (ultDescBox) {
       ultDescBox.textContent = ULT_DESCRIPTIONS[selectedUlt] || ULT_DESCRIPTIONS.shockwave;
     }
+    updateLoadoutSummary();
     R.setTheme(selectedTheme);
     if (renderer3d) renderer3d.setTheme(selectedTheme);
   }
   syncSelectorUI();
 
-  modeSelector.addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn) return;
-    selectedMode = btn.dataset.mode;
-    localStorage.setItem('wormate_mode', selectedMode);
-    syncSelectorUI();
-  });
+  if (modeSelect) {
+    modeSelect.addEventListener('change', () => {
+      selectedMode = modeSelect.value;
+      localStorage.setItem('wormate_mode', selectedMode);
+      syncSelectorUI();
+    });
+  }
 
-  themeSelector.addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn) return;
-    selectedTheme = btn.dataset.theme;
-    localStorage.setItem('wormate_theme', selectedTheme);
-    syncSelectorUI();
-  });
+  if (themeSelect) {
+    themeSelect.addEventListener('change', () => {
+      selectedTheme = themeSelect.value;
+      localStorage.setItem('wormate_theme', selectedTheme);
+      syncSelectorUI();
+    });
+  }
+
+  if (modeSelector) {
+    modeSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      selectedMode = btn.dataset.mode;
+      localStorage.setItem('wormate_mode', selectedMode);
+      syncSelectorUI();
+    });
+  }
+
+  if (themeSelector) {
+    themeSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      selectedTheme = btn.dataset.theme;
+      localStorage.setItem('wormate_theme', selectedTheme);
+      syncSelectorUI();
+    });
+  }
 
   if (ultSelector) {
     ultSelector.addEventListener('click', (e) => {
