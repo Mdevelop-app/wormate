@@ -120,8 +120,8 @@ function pickFoodType(highValueOnly = false) {
 }
 
 function getWormRadius(score) {
-  // Gradual, balanced growth: nimble early on, scaling smoothly up to 79px MEGA Titan!
-  return 11 + Math.min(68, Math.max(0, (Math.pow(Math.max(20, score) + 450, 0.38) - Math.pow(470, 0.38)) * 0.48));
+  // Gradual, balanced growth: nimble early on, scaling up to truly massive 94px MEGA Titan!
+  return 11 + Math.min(83, Math.max(0, (Math.pow(Math.max(20, score) + 450, 0.39) - Math.pow(470, 0.39)) * 0.52));
 }
 
 function getTargetSegments(score) {
@@ -306,7 +306,7 @@ class GameRoom {
     };
     const sizeRoll = Math.random();
     const startScore = isBot
-      ? (sizeRoll < 0.58 ? randInt(25, 150) : sizeRoll < 0.88 ? randInt(220, 1800) : randInt(18000, 46000))
+      ? (sizeRoll < 0.58 ? randInt(25, 150) : sizeRoll < 0.88 ? randInt(220, 1800) : randInt(42000, 115000))
       : (20 + (sSkills.startmass - 1) * 60);
     const radius = getWormRadius(startScore);
     const segCount = getTargetSegments(startScore);
@@ -384,6 +384,7 @@ class GameRoom {
       },
       segments,
       aiTimer: 0,
+      aiReactTimer: 0,
       aiWanderAngle: angle,
       aiPersonality: Math.random()
     };
@@ -441,6 +442,7 @@ class GameRoom {
 
   updateBotAI(worm) {
     worm.aiTimer -= DT;
+    worm.aiReactTimer = (worm.aiReactTimer || 0) - DT;
 
     if (Math.hypot(worm.x, worm.y) > this.worldRadius - 300) {
       worm.targetAngle = Math.atan2(-worm.y, -worm.x);
@@ -448,9 +450,10 @@ class GameRoom {
       return;
     }
 
-    if (worm.effects.ghost <= 0) {
+    if (worm.effects.ghost <= 0 && worm.aiReactTimer <= 0) {
+      worm.aiReactTimer = rand(0.15, 0.28);
       let avoidX = 0, avoidY = 0, dangerLevel = 0;
-      const lookAhead = 255 + worm.radius * 3.6;
+      const lookAhead = 125 + worm.radius * 1.7;
 
       for (const other of this.worms.values()) {
         if (other.id === worm.id || other.effects.ghost > 0) continue;
@@ -810,6 +813,7 @@ class GameRoom {
       else if (canBoost) speed = 380 * boostSkillBonus;
       else if (hasSpeedBuff) speed = 335;
       if (worm.slowed && !isDashing) speed *= 0.55;
+      if (worm.isBot && !isDashing) speed *= 0.89;
 
       worm.prevX = worm.x;
       worm.prevY = worm.y;
