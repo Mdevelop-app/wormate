@@ -56,6 +56,12 @@
   const dailyCalendarGrid = document.getElementById('dailyCalendarGrid');
   const claimDailyBtn = document.getElementById('claimDailyBtn');
   const closeDailyBtn = document.getElementById('closeDailyBtn');
+  const openHofBtn = document.getElementById('openHofBtn');
+  const hofModal = document.getElementById('hofModal');
+  const hofSub = document.getElementById('hofSub');
+  const hofList = document.getElementById('hofList');
+  const closeHofBtn = document.getElementById('closeHofBtn');
+  const inviteRoomBtn = document.getElementById('inviteRoomBtn');
   const dashHudBtn = document.getElementById('dashHudBtn');
   const ultHudBtn = document.getElementById('ultHudBtn');
   const mobileControls = document.getElementById('mobileControls');
@@ -268,6 +274,42 @@
     });
   }
   roomInput.value = localStorage.getItem('wormate_room') || '';
+
+  // Auto-join friend's room & mode from URL invite link (?room=KODS&mode=classic)
+  const urlParams = new URLSearchParams(location.search);
+  const urlRoom = urlParams.get('room');
+  const urlMode = urlParams.get('mode');
+  if (urlRoom) {
+    const cleanR = urlRoom.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
+    if (cleanR) {
+      roomInput.value = cleanR;
+      setTimeout(() => showEventBanner(`🔗 Drauga istaba ielādēta: ${cleanR}! Spied SPĒLĒT!`), 450);
+    }
+  }
+  if (urlMode && ['classic', 'team', 'royale'].includes(urlMode)) {
+    selectedMode = urlMode;
+  }
+
+  if (inviteRoomBtn) {
+    inviteRoomBtn.addEventListener('click', () => {
+      let code = roomInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
+      if (!code || code === 'PUBLIC') {
+        code = 'LV' + Math.floor(100 + Math.random() * 900);
+        roomInput.value = code;
+      }
+      const inviteUrl = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&mode=${encodeURIComponent(selectedMode)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).then(() => {
+          showEventBanner(`🔗 Uzaicinājuma saite istabai "${code}" nokopēta! Nosūti draugam!`);
+        }).catch(() => {
+          showEventBanner(`🔗 Istabas kods: ${code}`);
+        });
+      } else {
+        showEventBanner(`🔗 Istabas kods: ${code}`);
+      }
+      Audio.playEmote();
+    });
+  }
 
   const ULT_DESCRIPTIONS = {
     shockwave: '💣 Šoka vilnis: atgrūž tuvākos pretiniekus un ieslēdz 5s Magnētu saldumu savākšanai.',
@@ -898,6 +940,58 @@
   if (closeDailyBtn) {
     closeDailyBtn.addEventListener('click', () => dailyModal.classList.add('hidden'));
   }
+  // All-Time Hall of Fame Top-10 (Server-synced + Local fallback)
+  let serverHofList = null;
+  function getLocalHof() {
+    try { return JSON.parse(localStorage.getItem('wormate_local_hof') || '[]'); } catch { return []; }
+  }
+  function recordLocalHof(entry) {
+    if (!entry || entry.score < 50) return;
+    const list = getLocalHof();
+    list.push(entry);
+    list.sort((a, b) => b.score - a.score);
+    try { localStorage.setItem('wormate_local_hof', JSON.stringify(list.slice(0, 10))); } catch {}
+  }
+  function renderHofModal() {
+    if (!hofList) return;
+    const list = (serverHofList && serverHofList.length > 0) ? serverHofList : getLocalHof();
+    if (hofSub) {
+      hofSub.textContent = serverHofList
+        ? '🏆 Visu laiku labākie spēlētāji šajā serverī!'
+        : '🏆 Tavi visu laiku labākie rezultāti!';
+    }
+    if (!list || list.length === 0) {
+      hofList.innerHTML = `<div class="bp-tier-row"><div class="bp-tier-title" style="color:#a8b5a0">Vēl nav neviena rekorda — uzspēlē pirmo spēli!</div></div>`;
+      return;
+    }
+    hofList.innerHTML = list.map((row, idx) => {
+      const rank = idx + 1;
+      const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}.`;
+      const clanHtml = row.ct ? `<span class="lb-clan" style="color:${escapeHtml(row.cc || '#00f5d4')}">[${escapeHtml(row.ct)}]</span>` : '';
+      return `
+        <div class="bp-tier-row ${rank === 1 ? 'legendary' : rank <= 3 ? 'unlocked' : ''}">
+          <div class="bp-tier-left">
+            <div class="bp-tier-num">${medal}</div>
+            <div>
+              <div class="bp-tier-title">${clanHtml}${escapeHtml(row.name)}</div>
+              <div class="bp-tier-xp">⚔️ ${row.kills || 0} eliminēti • ${escapeHtml(row.date || '')}</div>
+            </div>
+          </div>
+          <div class="lb-score" style="font-size:16px">${row.score}</div>
+        </div>
+      `;
+    }).join('');
+  }
+  if (openHofBtn) {
+    openHofBtn.addEventListener('click', () => {
+      renderHofModal();
+      if (hofModal) hofModal.classList.remove('hidden');
+    });
+  }
+  if (closeHofBtn && hofModal) {
+    closeHofBtn.addEventListener('click', () => hofModal.classList.add('hidden'));
+  }
+
   if (claimDailyBtn) {
     claimDailyBtn.addEventListener('click', () => {
       Audio.unlock();
@@ -1247,6 +1341,11 @@
   function handleMessage(msg) {
     if (msg.type === 'welcome') {
       worldRadius = msg.worldRadius || 2600;
+    } else if (msg.type === 'hof') {
+      if (Array.isArray(msg.list)) {
+        serverHofList = msg.list;
+        if (hofModal && !hofModal.classList.contains('hidden')) renderHofModal();
+      }
     } else if (msg.type === 'joined') {
       myWormId = msg.wormId;
       isPlaying = true;
@@ -1285,6 +1384,14 @@
       hud.classList.add('hidden');
 
       const res = Prog.recordRunFinish({ score: msg.score, length: msg.length, kills: msg.kills, survivalSec: msg.survivalSec || 0 });
+      recordLocalHof({
+        name: (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16),
+        ct: clanTagInput ? clanTagInput.value.trim().toUpperCase().slice(0, 4) : '',
+        cc: clanColorInput ? clanColorInput.value : '#00f5d4',
+        score: msg.score,
+        kills: msg.kills,
+        date: new Date().toLocaleDateString('lv-LV')
+      });
       refreshProfileUI();
       if (res.leveledUp) {
         Audio.playLevelUp();
@@ -2056,6 +2163,13 @@
         for (const p of drawState.powerups) R.drawPowerup(ctx, p, now, camZoom);
         if (drawState.creatures) {
           for (const c of drawState.creatures) R.drawCreature(ctx, c, now);
+        }
+
+        // Live electromagnetic tractor beams pulling nearby sweets into magnetized snakes!
+        if (R.drawMagnetPullBeams) {
+          for (const w of drawState.worms) {
+            if (w.magnet) R.drawMagnetPullBeams(ctx, w, prevMap.get(w.id), interpT, drawState.foods, now);
+          }
         }
 
         const pickTrailColor = (w) => {

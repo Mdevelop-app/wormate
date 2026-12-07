@@ -1,8 +1,40 @@
 const express = require('express');
+const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+
+const HOF_FILE = path.join(__dirname, 'hall-of-fame.json');
+let hallOfFame = [];
+try {
+  if (fs.existsSync(HOF_FILE)) {
+    const parsed = JSON.parse(fs.readFileSync(HOF_FILE, 'utf8'));
+    if (Array.isArray(parsed)) hallOfFame = parsed.slice(0, 10);
+  }
+} catch {}
+
+function recordHallOfFame(worm) {
+  if (!worm || worm.isBot) return false;
+  const score = Math.floor(worm.score || 0);
+  if (score < 50) return false;
+  hallOfFame.push({
+    name: worm.name,
+    ct: worm.clanTag || '',
+    cc: worm.clanColor || '#00f5d4',
+    score,
+    kills: worm.kills || 0,
+    date: new Date().toLocaleDateString('lv-LV')
+  });
+  hallOfFame.sort((a, b) => b.score - a.score);
+  hallOfFame = hallOfFame.slice(0, 10);
+  try { fs.writeFileSync(HOF_FILE, JSON.stringify(hallOfFame, null, 2)); } catch {}
+  const payload = JSON.stringify({ type: 'hof', list: hallOfFame });
+  for (const ws of clients.keys()) {
+    if (ws.readyState === 1) ws.send(payload);
+  }
+  return true;
+}
 
 const PORT = process.env.PORT || 3000;
 const BASE_WORLD_RADIUS = 6400;
@@ -653,6 +685,8 @@ class GameRoom {
       this.tickEvents.push({ type: 'burst', x: Math.round(worm.x), y: Math.round(worm.y) });
     }
 
+    if (!worm.isBot) recordHallOfFame(worm);
+
     if (worm.ws && worm.ws.readyState === 1) {
       const survivalSec = Math.floor((Date.now() - worm.spawnTime) / 1000);
       worm.ws.send(JSON.stringify({
@@ -1021,7 +1055,9 @@ class GameRoom {
           const dur = Math.round(POWERUP_DURATIONS[p.type] * potionDurMult * 10) / 10;
           worm.effects[p.type] = Math.max(worm.effects[p.type], dur);
           this.powerups.delete(pid);
-          if (worm.ws && worm.ws.readyState === 1) {
+          if (!worm.isBot) recordHallOfFame(worm);
+
+    if (worm.ws && worm.ws.readyState === 1) {
             worm.ws.send(JSON.stringify({ type: 'powerup', effect: p.type, duration: dur }));
           }
         }
@@ -1333,6 +1369,7 @@ wss.on('connection', (ws) => {
   room.clients.add(ws);
 
   ws.send(JSON.stringify({ type: 'welcome', worldRadius: BASE_WORLD_RADIUS, skins: SKIN_IDS }));
+  ws.send(JSON.stringify({ type: 'hof', list: hallOfFame }));
 
   ws.on('message', (raw) => {
     let msg;

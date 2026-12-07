@@ -74,14 +74,17 @@
             placeholder="Tavs vārds..."
             autocomplete="off"
           />
-          <input
-            id="roomInput"
-            type="text"
-            maxlength="10"
-            placeholder="Istaba"
-            title="Ievadi vienādu kodu ar draugiem privātai istabai"
-            autocomplete="off"
-          />
+          <div class="room-invite-wrap">
+            <input
+              id="roomInput"
+              type="text"
+              maxlength="10"
+              placeholder="Istaba"
+              title="Ievadi vienādu kodu ar draugiem privātai istabai"
+              autocomplete="off"
+            />
+            <button id="inviteRoomBtn" class="invite-icon-btn" title="Kopēt uzaicinājuma saiti draugam">🔗</button>
+          </div>
         </div>
 
         <!-- Mode, Biome & Ultimate selectors -->
@@ -127,9 +130,10 @@
           </div>
         </div>
 
-        <div class="quick-tools-row quick-tools-compact">
+        <div class="quick-tools-row quick-tools-compact quick-tools-6">
           <button id="openBattlePassBtn" class="tool-pill-btn"><span>🎖️</span><small>Pass</small><span id="bpNotifDot" class="notif-dot hidden"></span></button>
           <button id="openDailyBtn" class="tool-pill-btn"><span>🎁</span><small>Bonuss</small><span id="dailyNotifDot" class="notif-dot hidden"></span></button>
+          <button id="openHofBtn" class="tool-pill-btn"><span>🏆</span><small>Top 10</small></button>
           <button id="openWheelBtn" class="tool-pill-btn"><span>🎰</span><small>Rats</small></button>
           <button id="openCreatorBtn" class="tool-pill-btn"><span>🎨</span><small>Darbnīca</small></button>
           <button id="openProfileBtn" class="tool-pill-btn"><span>📊</span><small>Profils</small></button>
@@ -350,6 +354,16 @@
       <div id="dailyCalendarGrid" class="daily-grid"></div>
       <button id="claimDailyBtn" class="play-btn">SAŅEMT ŠODIENAS BALVU!</button>
       <button id="closeDailyBtn" class="secondary-btn">Aizvērt</button>
+    </div>
+  </div>
+
+  <!-- Server All-Time Hall of Fame Top-10 Modal -->
+  <div id="hofModal" class="overlay hidden">
+    <div class="menu-card profile-modal-card">
+      <h2 class="modal-title">🏆 Visu Laiku Top 10</h2>
+      <p id="hofSub" class="modal-sub">Labākie spēlētāju rekordi šajā serverī!</p>
+      <div id="hofList" class="bp-tiers-list"></div>
+      <button id="closeHofBtn" class="play-btn">AIZVĒRT</button>
     </div>
   </div>
 

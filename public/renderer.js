@@ -2013,6 +2013,74 @@ window.GameRenderer = (() => {
     targetCtx.restore();
   }
 
+  function drawMagnetPullBeams(ctx, worm, prevWorm, interpT, foods, now) {
+    if (!worm || !worm.magnet || !worm.segs || worm.segs.length < 2 || !foods) return;
+    let hx = worm.segs[0];
+    let hy = worm.segs[1];
+    if (prevWorm && prevWorm.segs && prevWorm.segs.length >= 2) {
+      hx = prevWorm.segs[0] + (hx - prevWorm.segs[0]) * interpT;
+      hy = prevWorm.segs[1] + (hy - prevWorm.segs[1]) * interpT;
+    }
+    const magR = 260 + worm.radius * 3.6;
+    const magRSq = magR * magR;
+    const tSec = now * 0.001;
+    let drawn = 0;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < foods.length; i++) {
+      const f = foods[i];
+      const fx = f[1], fy = f[2];
+      const dx = hx - fx, dy = hy - fy;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > magRSq || dSq < 100) continue;
+
+      const d = Math.sqrt(dSq);
+      const strength = 1 - d / magR; // stronger as sweet gets closer!
+      const nx = -dy / d, ny = dx / d;
+      const wobble = Math.sin(tSec * 14 + f[0]) * (12 * strength + 4);
+      const mx = (fx + hx) * 0.5 + nx * wobble;
+      const my = (fy + hy) * 0.5 + ny * wobble;
+      const isPink = (f[0] & 1) === 0;
+
+      // Outer glowing magnetic tractor beam
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(mx, my, hx, hy);
+      ctx.strokeStyle = isPink ? `rgba(255, 42, 109, ${(0.22 + strength * 0.45).toFixed(2)})` : `rgba(0, 245, 212, ${(0.22 + strength * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 2.5 + strength * 3.5;
+      ctx.stroke();
+
+      // Crisp white inner energy filament
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(mx, my, hx, hy);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + strength * 0.5).toFixed(2)})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Traveling energy pulse zipping from sweet into mouth!
+      const pt = (tSec * 3.2 + (f[0] % 7) * 0.14) % 1;
+      const omt = 1 - pt;
+      const px = omt * omt * fx + 2 * omt * pt * mx + pt * pt * hx;
+      const py = omt * omt * fy + 2 * omt * pt * my + pt * pt * hy;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.8 + strength * 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Magnetic lock-on ring around pulled sweet
+      ctx.beginPath();
+      ctx.arc(fx, fy, f[4] + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = isPink ? 'rgba(255, 77, 141, 0.72)' : 'rgba(0, 245, 212, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      if (++drawn >= 18) break;
+    }
+    ctx.restore();
+  }
+
   return {
     EFFECT_META,
     setTheme,
@@ -2030,6 +2098,7 @@ window.GameRenderer = (() => {
     drawHat,
     drawWorm,
     drawMinimap,
-    drawDirectionalArrows
+    drawDirectionalArrows,
+    drawMagnetPullBeams
   };
 })();

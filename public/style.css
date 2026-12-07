@@ -2198,3 +2198,35 @@ html, body {
 .effect-bar-bg {
   height: 9px !important;
 }
+
+.room-invite-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.room-invite-wrap input {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-icon-btn {
+  width: 36px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  border: 1.5px solid rgba(0, 245, 212, 0.45);
+  background: rgba(0, 245, 212, 0.14);
+  color: #ffffff;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.invite-icon-btn:hover {
+  transform: scale(1.06);
+  background: rgba(0, 245, 212, 0.28);
+}
+
+.quick-tools-6 {
+  grid-template-columns: repeat(6, 1fr) !important;
+}
