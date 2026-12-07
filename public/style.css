@@ -3469,3 +3469,20 @@ html, body {
     min-height: 150px !important;
   }
 }
+
+/* Pro Workshop Modal (Skins + Hats + Trails all in one!) */
+.creator-pro-card {
+  width: min(560px, 95vw) !important;
+  max-width: 560px !important;
+}
+
+.workshop-tabs {
+  margin-bottom: 12px !important;
+}
+
+.workshop-scroll-list {
+  max-height: 245px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  padding-right: 4px;
+}

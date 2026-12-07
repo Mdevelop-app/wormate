@@ -187,17 +187,13 @@
         </div>
       </div>
 
-      <!-- Little Big Snake Side Panel: Evolution Upgrades, Hats & Glasses, Ruby Trails Shop & Daily Missions -->
+      <!-- Clean 2-Tab Side Panel: Evolution Upgrades & Daily Missions -->
       <div class="missions-card">
         <div class="side-tabs">
           <button id="tabSkillsBtn" class="side-tab active">⚡ Prasmes</button>
-          <button id="tabHatsBtn" class="side-tab">🎩 Cepures</button>
-          <button id="tabTrailsBtn" class="side-tab">💎 Pēdas</button>
           <button id="tabMissionsBtn" class="side-tab">🎯 Misijas</button>
         </div>
         <div id="skillsPanel" class="skills-list"></div>
-        <div id="hatsPanel" class="skills-list hidden"></div>
-        <div id="trailsPanel" class="skills-list hidden"></div>
         <div id="missionsList" class="missions-list hidden"></div>
       </div>
     </div>
@@ -272,59 +268,75 @@
         <canvas id="creatorPreviewCanvas" width="340" height="96"></canvas>
       </div>
 
-      <!-- Quick Pro Color Presets -->
-      <div class="selector-label">ĀTRĀS PALETES</div>
-      <div id="creatorPresets" class="creator-presets">
-        <button class="preset-chip" data-preset="cyber" title="Neona Kiborgs">🌌 Neons</button>
-        <button class="preset-chip" data-preset="magma" title="Vulkāna Magma">🔥 Magma</button>
-        <button class="preset-chip" data-preset="frost" title="Ledus Pūķis">❄️ Ledus</button>
-        <button class="preset-chip" data-preset="royal" title="Karaliskais Zelts">👑 Zelts</button>
-        <button class="preset-chip" data-preset="toxic" title="Toksiskā Kobra">☠️ Toksisks</button>
-        <button class="preset-chip" data-preset="candy" title="Saldumu Sapnis">🍬 Saldumi</button>
+      <!-- Workshop 3-Tab Switcher: Skins, Hats & Glasses, Ruby Trails -->
+      <div class="side-tabs workshop-tabs">
+        <button id="tabCreatorSkinBtn" class="side-tab active" type="button">🎨 Skins</button>
+        <button id="tabHatsBtn" class="side-tab" type="button">🎩 Cepures</button>
+        <button id="tabTrailsBtn" class="side-tab" type="button">💎 Pēdas</button>
       </div>
 
-      <!-- Body Pattern -->
-      <div class="selector-label">ĶERMEŅA RAKSTS</div>
-      <div class="seg-group" id="creatorPatternGroup" style="margin-bottom:10px">
-        <button class="seg-btn active" data-pat="solid">✨ Klasisks</button>
-        <button class="seg-btn" data-pat="striped">🦓 Svītrains</button>
-        <button class="seg-btn" data-pat="rainbow">🌈 Varavīksne</button>
-        <button class="seg-btn" data-pat="pulse">⚡ Pulss</button>
+      <!-- Tab 1: Custom Skin Studio -->
+      <div id="creatorSkinPane">
+        <!-- Quick Pro Color Presets -->
+        <div class="selector-label">ĀTRĀS PALETES</div>
+        <div id="creatorPresets" class="creator-presets">
+          <button class="preset-chip" data-preset="cyber" title="Neona Kiborgs">🌌 Neons</button>
+          <button class="preset-chip" data-preset="magma" title="Vulkāna Magma">🔥 Magma</button>
+          <button class="preset-chip" data-preset="frost" title="Ledus Pūķis">❄️ Ledus</button>
+          <button class="preset-chip" data-preset="royal" title="Karaliskais Zelts">👑 Zelts</button>
+          <button class="preset-chip" data-preset="toxic" title="Toksiskā Kobra">☠️ Toksisks</button>
+          <button class="preset-chip" data-preset="candy" title="Saldumu Sapnis">🍬 Saldumi</button>
+        </div>
+
+        <!-- Body Pattern -->
+        <div class="selector-label">ĶERMEŅA RAKSTS</div>
+        <div class="seg-group" id="creatorPatternGroup" style="margin-bottom:10px">
+          <button class="seg-btn active" data-pat="solid">✨ Klasisks</button>
+          <button class="seg-btn" data-pat="striped">🦓 Svītrains</button>
+          <button class="seg-btn" data-pat="rainbow">🌈 Varavīksne</button>
+          <button class="seg-btn" data-pat="pulse">⚡ Pulss</button>
+        </div>
+
+        <!-- 4 Color Pickers in a sleek 4-col bar -->
+        <div class="creator-grid creator-grid-4">
+          <label>Mala <input type="color" id="custEdge" value="#1a0b38" /></label>
+          <label>Zvīņas <input type="color" id="custMid" value="#7b2cbf" /></label>
+          <label>Spīdums <input type="color" id="custRidge" value="#00f5d4" /></label>
+          <label>Aura <input type="color" id="custAura" value="#ff007f" /></label>
+        </div>
+
+        <!-- Headgear / Horns -->
+        <div class="creator-acc-row">
+          <label>Galvas efekts:
+            <select id="custAcc">
+              <option value="dragon">🐉 Pūķa ragi & spuras</option>
+              <option value="cowboy_pro">🤠 Kovboja cepure & šalle</option>
+              <option value="bandit">🦹 Bandīta maska</option>
+              <option value="formula">🏎️ Formula F1 spārns & ķivere</option>
+              <option value="pirate">🏴‍☠️ Pirāta cepure & pārsējs</option>
+              <option value="ninja">🥷 Nindzjas lentes</option>
+              <option value="police">👮 Policijas bākugunis</option>
+              <option value="magma">🔥 Liesmu sekste</option>
+              <option value="cyber">🤖 Kiborga vizieris</option>
+              <option value="unicorn">🦄 Vienradža rags</option>
+              <option value="galaxy">🪐 Saturna gredzens</option>
+              <option value="bee">🐝 Spārni</option>
+              <option value="latvia">⭐ Zelta zvaigznes</option>
+              <option value="none">🚫 Bez efekta</option>
+            </select>
+          </label>
+        </div>
       </div>
 
-      <!-- 4 Color Pickers in a sleek 4-col bar -->
-      <div class="creator-grid creator-grid-4">
-        <label>Mala <input type="color" id="custEdge" value="#1a0b38" /></label>
-        <label>Zvīņas <input type="color" id="custMid" value="#7b2cbf" /></label>
-        <label>Spīdums <input type="color" id="custRidge" value="#00f5d4" /></label>
-        <label>Aura <input type="color" id="custAura" value="#ff007f" /></label>
+      <!-- Tab 2: Hats & Glasses Shop + Live Try-On -->
+      <div id="creatorHatsPane" class="hidden">
+        <div class="selector-label">🕶️ PIELAIKO DZĪVAJĀ</div>
+        <div id="creatorHatsGrid" class="creator-hats-grid"></div>
+        <div id="hatsPanel" class="skills-list workshop-scroll-list"></div>
       </div>
 
-      <!-- Headgear / Horns -->
-      <div class="creator-acc-row">
-        <label>Galvas efekts:
-          <select id="custAcc">
-            <option value="dragon">🐉 Pūķa ragi & spuras</option>
-            <option value="cowboy_pro">🤠 Kovboja cepure & šalle</option>
-            <option value="bandit">🦹 Bandīta maska</option>
-            <option value="formula">🏎️ Formula F1 spārns & ķivere</option>
-            <option value="pirate">🏴‍☠️ Pirāta cepure & pārsējs</option>
-            <option value="ninja">🥷 Nindzjas lentes</option>
-            <option value="police">👮 Policijas bākugunis</option>
-            <option value="magma">🔥 Liesmu sekste</option>
-            <option value="cyber">🤖 Kiborga vizieris</option>
-            <option value="unicorn">🦄 Vienradža rags</option>
-            <option value="galaxy">🪐 Saturna gredzens</option>
-            <option value="bee">🐝 Spārni</option>
-            <option value="latvia">⭐ Zelta zvaigznes</option>
-            <option value="none">🚫 Bez efekta</option>
-          </select>
-        </label>
-      </div>
-
-      <!-- All Glasses & Hats Live Picker Grid -->
-      <div class="selector-label">🕶️ BRILLES UN CEPURES (PIELAIKO DZĪVAJĀ)</div>
-      <div id="creatorHatsGrid" class="creator-hats-grid"></div>
+      <!-- Tab 3: Ruby Trails Shop -->
+      <div id="trailsPanel" class="skills-list workshop-scroll-list hidden"></div>
 
       <div class="creator-footer-btns">
         <button id="saveCreatorBtn" class="play-btn" style="flex:1">SAGLABĀT UN IZVĒLĒTIES</button>

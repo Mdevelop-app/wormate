@@ -417,21 +417,31 @@
     });
   }
 
-  // Side panel tabs (Skills, Hats & Glasses, Ruby Trails Shop, Daily Missions)
+  // Side panel tabs (Clean 2-tab: Skills & Daily Missions)
   function selectSideTab(tab) {
     tabSkillsBtn.classList.toggle('active', tab === 'skills');
-    if (tabHatsBtn) tabHatsBtn.classList.toggle('active', tab === 'hats');
-    tabTrailsBtn.classList.toggle('active', tab === 'trails');
     tabMissionsBtn.classList.toggle('active', tab === 'missions');
     skillsPanel.classList.toggle('hidden', tab !== 'skills');
-    if (hatsPanel) hatsPanel.classList.toggle('hidden', tab !== 'hats');
-    trailsPanel.classList.toggle('hidden', tab !== 'trails');
     missionsList.classList.toggle('hidden', tab !== 'missions');
   }
   tabSkillsBtn.addEventListener('click', () => selectSideTab('skills'));
-  if (tabHatsBtn) tabHatsBtn.addEventListener('click', () => selectSideTab('hats'));
-  tabTrailsBtn.addEventListener('click', () => selectSideTab('trails'));
   tabMissionsBtn.addEventListener('click', () => selectSideTab('missions'));
+
+  // Workshop modal 3-tab switcher (Skins, Hats & Glasses, Ruby Trails)
+  const tabCreatorSkinBtn = document.getElementById('tabCreatorSkinBtn');
+  const creatorSkinPane = document.getElementById('creatorSkinPane');
+  const creatorHatsPane = document.getElementById('creatorHatsPane');
+  function selectWorkshopTab(tab) {
+    if (tabCreatorSkinBtn) tabCreatorSkinBtn.classList.toggle('active', tab === 'skin');
+    if (tabHatsBtn) tabHatsBtn.classList.toggle('active', tab === 'hats');
+    if (tabTrailsBtn) tabTrailsBtn.classList.toggle('active', tab === 'trails');
+    if (creatorSkinPane) creatorSkinPane.classList.toggle('hidden', tab !== 'skin');
+    if (creatorHatsPane) creatorHatsPane.classList.toggle('hidden', tab !== 'hats');
+    if (trailsPanel) trailsPanel.classList.toggle('hidden', tab !== 'trails');
+  }
+  if (tabCreatorSkinBtn) tabCreatorSkinBtn.addEventListener('click', () => selectWorkshopTab('skin'));
+  if (tabHatsBtn) tabHatsBtn.addEventListener('click', () => selectWorkshopTab('hats'));
+  if (tabTrailsBtn) tabTrailsBtn.addEventListener('click', () => selectWorkshopTab('trails'));
 
   // Profile, Level, Coins, Rubies, Evolution Skills, Ruby Trails & Missions UI
   function refreshProfileUI() {
@@ -777,6 +787,7 @@
       creatorHat = p.selectedHat || 'none';
       syncCreatorPatternUI();
       renderCreatorHatsGrid();
+      selectWorkshopTab('skin');
       creatorModal.classList.remove('hidden');
     });
   }
