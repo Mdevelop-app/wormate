@@ -378,9 +378,23 @@ window.GameRenderer = (() => {
     sctx.translate(mid, mid);
 
     if (isLoot || type === 'donut' || type === 'cake' || type === 'cupcake') {
-      const glow = getGlowSprite(isLoot ? '#ffe066' : color);
-      const gr = radius * (isLoot ? 2.6 : 1.95);
-      sctx.drawImage(glow, -gr, -gr, gr * 2, gr * 2);
+      // Natural, silky low-alpha warm sheen (never stacks into a harsh yellow blob!)
+      const gr = radius * (isLoot ? 2.15 : 1.75);
+      const sg = sctx.createRadialGradient(0, -radius * 0.1, radius * 0.15, 0, 0, gr);
+      if (isLoot) {
+        sg.addColorStop(0, 'rgba(255, 246, 205, 0.38)');
+        sg.addColorStop(0.38, 'rgba(255, 218, 120, 0.17)');
+        sg.addColorStop(0.72, 'rgba(255, 196, 85, 0.05)');
+        sg.addColorStop(1, 'rgba(255, 190, 60, 0)');
+      } else {
+        sg.addColorStop(0, 'rgba(255, 250, 230, 0.26)');
+        sg.addColorStop(0.45, 'rgba(255, 232, 175, 0.1)');
+        sg.addColorStop(1, 'rgba(255, 220, 140, 0)');
+      }
+      sctx.fillStyle = sg;
+      sctx.beginPath();
+      sctx.arc(0, 0, gr, 0, Math.PI * 2);
+      sctx.fill();
     }
 
     sctx.beginPath();
@@ -573,7 +587,30 @@ window.GameRenderer = (() => {
     const zoomScale = zoom < 0.78 ? Math.min(1.68, Math.pow(0.78 / Math.max(0.28, zoom), 0.55)) : 1;
     const drawSize = f[4] * 6 * zoomScale;
     const half = drawSize * 0.5;
-    ctx.drawImage(sprite, f[1] - half, f[2] + bob - half, drawSize, drawSize);
+    const sy = f[2] + bob;
+    ctx.drawImage(sprite, f[1] - half, sy - half, drawSize, drawSize);
+
+    // Subtle, natural breathing starlight glint on cakes & loot sweets!
+    if (f[3] === 'cake' || f[6]) {
+      const tw = Math.sin(now * 0.0055 + f[0] * 1.7);
+      if (tw > 0.25) {
+        const a = (tw - 0.25) * 1.1;
+        const r = (2.2 + a * 3.2) * zoomScale;
+        const gx = f[1] + f[4] * 0.38 * zoomScale;
+        const gy = sy - f[4] * 0.48 * zoomScale;
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, a);
+        ctx.fillStyle = '#fffdf0';
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - r);
+        ctx.quadraticCurveTo(gx, gy, gx + r, gy);
+        ctx.quadraticCurveTo(gx, gy, gx, gy + r);
+        ctx.quadraticCurveTo(gx, gy, gx - r, gy);
+        ctx.quadraticCurveTo(gx, gy, gx, gy - r);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
   }
 
   // Living Firefly Ladybugs (Juja) & Scurrying Purple Mice from the screenshot!
