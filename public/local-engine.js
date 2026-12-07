@@ -194,7 +194,7 @@ window.LocalGameEngine = class LocalGameEngine {
     if (dist > maxR) { const s = maxR / dist; pos.x *= s; pos.y *= s; }
     const ft = forcedType ? this.FOOD_TYPES.find(f => f.type === forcedType) || this.pickFoodType() : this.pickFoodType(isLoot);
     const val = forcedValue !== null ? Math.max(2, Math.round(forcedValue)) : (isLoot ? Math.round(ft.value * 1.4) : ft.value);
-    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(8, Math.floor((forcedValue - 18) * 0.22)) : 0;
+    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(11, Math.floor(Math.sqrt(forcedValue - 18) * 1.15)) : 0;
     const id = this.nextId++;
     const food = {
       id, x: pos.x, y: pos.y, type: ft.type,
@@ -503,14 +503,15 @@ window.LocalGameEngine = class LocalGameEngine {
 
     // Drop 100% of the snake's collected food/score along its entire body!
     const totalMass = Math.max(20, Math.floor(worm.score));
-    const dropCount = Math.min(85, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 14))));
-    const perDropValue = Math.min(35, totalMass / dropCount);
+    const dropMass = Math.max(18, Math.floor(totalMass * 0.85));
+    const dropCount = Math.min(180, Math.max(10, Math.min(worm.segments.length, Math.ceil(dropMass / 14))));
+    const perDropValue = Math.min(450, dropMass / dropCount);
 
     for (let k = 0; k < dropCount; k++) {
       const segIdx = Math.min(worm.segments.length - 1, Math.floor((k / dropCount) * worm.segments.length));
       const seg = worm.segments[segIdx];
-      const jitter = worm.radius * 0.78;
-      const forcedType = perDropValue >= 22 ? 'cake' : perDropValue >= 14 ? 'donut' : null;
+      const jitter = worm.radius * 0.85;
+      const forcedType = perDropValue >= 28 ? 'cake' : perDropValue >= 14 ? 'donut' : perDropValue >= 8 ? 'cupcake' : null;
       this.spawnFood(seg.x + this.rand(-jitter, jitter), seg.y + this.rand(-jitter, jitter), forcedType, true, perDropValue);
     }
     if (killer && this.worms.has(killer.id)) {
@@ -839,7 +840,8 @@ window.LocalGameEngine = class LocalGameEngine {
             if (distSq >= maxR * maxR) continue;
             const eatR = eatDist + f.radius * 0.7;
             if (distSq < eatR * eatR) {
-              const gained = Math.round(f.value * totalMult);
+              const effMult = f.loot ? (Math.min(2, bonusMult) * greedMult) : totalMult;
+              const gained = Math.round(f.value * effMult);
               worm.score += gained;
               worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
               this.foods.delete(f.id);

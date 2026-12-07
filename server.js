@@ -242,7 +242,7 @@ class GameRoom {
       : pickFoodType(isLoot);
 
     const val = forcedValue !== null ? Math.max(2, Math.round(forcedValue)) : (isLoot ? Math.round(ft.value * 1.4) : ft.value);
-    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(8, Math.floor((forcedValue - 18) * 0.22)) : 0;
+    const radiusBoost = forcedValue !== null && forcedValue > 18 ? Math.min(11, Math.floor(Math.sqrt(forcedValue - 18) * 1.15)) : 0;
 
     const id = nextId++;
     const food = {
@@ -647,16 +647,17 @@ class GameRoom {
     if (!this.worms.has(worm.id)) return;
     this.worms.delete(worm.id);
 
-    // Drop rich sweets along the dead snake's body (capped per-sweet to prevent runaway 300k+ inflation!)
+    // Drop ~85% of the dead snake's real eaten mass as a rich, rewarding candy trail along its full body!
     const totalMass = Math.max(20, Math.floor(worm.score));
-    const dropCount = Math.min(85, Math.max(8, Math.min(worm.segments.length, Math.ceil(totalMass / 14))));
-    const perDropValue = Math.min(35, totalMass / dropCount);
+    const dropMass = Math.max(18, Math.floor(totalMass * 0.85));
+    const dropCount = Math.min(180, Math.max(10, Math.min(worm.segments.length, Math.ceil(dropMass / 14))));
+    const perDropValue = Math.min(450, dropMass / dropCount);
 
     for (let k = 0; k < dropCount; k++) {
       const segIdx = Math.min(worm.segments.length - 1, Math.floor((k / dropCount) * worm.segments.length));
       const seg = worm.segments[segIdx];
-      const jitter = worm.radius * 0.78;
-      const forcedType = perDropValue >= 22 ? 'cake' : perDropValue >= 14 ? 'donut' : null;
+      const jitter = worm.radius * 0.85;
+      const forcedType = perDropValue >= 28 ? 'cake' : perDropValue >= 14 ? 'donut' : perDropValue >= 8 ? 'cupcake' : null;
       this.spawnFood(seg.x + rand(-jitter, jitter), seg.y + rand(-jitter, jitter), forcedType, true, perDropValue);
     }
 
@@ -1030,7 +1031,8 @@ class GameRoom {
             const eatR = eatDist + f.radius * 0.7;
 
             if (distSq < eatR * eatR) {
-              const gained = Math.round(f.value * totalMult);
+              const effMult = f.loot ? (Math.min(2, bonusMult) * greedMult) : totalMult;
+              const gained = Math.round(f.value * effMult);
               worm.score += gained;
               worm.ultCharge = Math.min(100, (worm.ultCharge || 0) + Math.min(10, Math.max(0.8, f.value * 0.35)));
               this.foods.delete(f.id);
