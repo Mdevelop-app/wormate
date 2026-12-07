@@ -49,7 +49,8 @@ const TARGET_CHEST_COUNT = 20;
 const MIN_TOTAL_WORMS = 26;
 
 const SKIN_IDS = [
-  'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
+  'custom', 'cowboy_pro', 'bandit', 'formula', 'pirate', 'ninja', 'police',
+  'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
   'dragon', 'cyber', 'latvia', 'bumblebee', 'magma',
   'galaxy', 'watermelon', 'candycane', 'berry',
   'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss',
@@ -62,6 +63,7 @@ const CLASSIC_BOT_SKINS = [
   'watermelon', 'candycane', 'berry', 'rainbow', 'bumblebee'
 ];
 const EPIC_BOT_SKINS = [
+  'cowboy_pro', 'bandit', 'formula', 'pirate', 'ninja', 'police',
   'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'dragon', 'cyber',
   'latvia', 'magma', 'galaxy', 'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
 ];

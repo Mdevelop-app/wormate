@@ -1100,6 +1100,243 @@ window.GameRenderer = (() => {
         ctx.fillStyle = '#ffdf4d';
         ctx.fill();
       }
+    } else if (type === 'cowboy_pro') {
+      // Realistic Wild West Cowboy: Red Neck Bandana + Wide-Brimmed Leather Hat + Golden Sheriff Star!
+      // Red bandana scarf behind head
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.55, -radius * 0.85);
+      ctx.quadraticCurveTo(-radius * 1.15, 0, -radius * 0.55, radius * 0.85);
+      ctx.lineTo(-radius * 0.25, radius * 0.55);
+      ctx.lineTo(-radius * 0.25, -radius * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = '#d62828';
+      ctx.fill();
+      ctx.strokeStyle = '#6a040f';
+      ctx.lineWidth = Math.max(1.4, radius * 0.07);
+      ctx.stroke();
+
+      // Wide leather Stetson hat brim with 3D shading
+      const cx = -radius * 0.14;
+      const brimGrad = ctx.createRadialGradient(cx, -radius * 0.2, radius * 0.1, cx, 0, radius * 1.25);
+      brimGrad.addColorStop(0, '#c68642');
+      brimGrad.addColorStop(0.65, '#8d5524');
+      brimGrad.addColorStop(1, '#4a2508');
+      ctx.beginPath();
+      ctx.ellipse(cx, 0, radius * 0.86, radius * 1.22, 0, 0, Math.PI * 2);
+      ctx.fillStyle = brimGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#331704';
+      ctx.lineWidth = Math.max(1.8, radius * 0.09);
+      ctx.stroke();
+
+      // Gold leather hatband
+      ctx.beginPath();
+      ctx.ellipse(cx, 0, radius * 0.54, radius * 0.68, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+
+      // Sculpted crown pinch
+      ctx.beginPath();
+      ctx.ellipse(cx - radius * 0.03, 0, radius * 0.44, radius * 0.56, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#a66832';
+      ctx.fill();
+      ctx.strokeStyle = '#5c3210';
+      ctx.lineWidth = Math.max(1.6, radius * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(cx - radius * 0.24, 0);
+      ctx.lineTo(cx + radius * 0.22, 0);
+      ctx.stroke();
+
+      // Gleaming Golden Sheriff Star on the front brim!
+      const sx = cx + radius * 0.62;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const sr = i % 2 === 0 ? radius * 0.22 : radius * 0.1;
+        const sa = (i * Math.PI) / 5;
+        const px = sx + Math.cos(sa) * sr;
+        const py = Math.sin(sa) * sr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#fff275';
+      ctx.fill();
+      ctx.strokeStyle = '#8a5a00';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else if (type === 'bandit') {
+      // Realistic Outlaw Bandit: Black Domino Eye Mask + Crimson Knotted Bandana!
+      const mx = radius * 0.42;
+      ctx.fillStyle = '#11131a';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(1.5, radius * 0.08);
+      ctx.beginPath();
+      ctx.roundRect(mx - radius * 0.26, -radius * 0.92, radius * 0.52, radius * 1.84, radius * 0.22);
+      ctx.fill();
+      ctx.stroke();
+      // Cutout menacing bright eyes through the bandit mask
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(mx + radius * 0.04, side * radius * 0.42, radius * 0.14, radius * 0.2, side * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mx + radius * 0.08, side * radius * 0.42, radius * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = '#111111';
+        ctx.fill();
+      }
+      // Dark outlaw cap / beanie on back of head with crimson bandit stripe
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.25, 0, radius * 0.58, radius * 0.78, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1e28';
+      ctx.fill();
+      ctx.strokeStyle = '#ff1744';
+      ctx.lineWidth = Math.max(2.2, radius * 0.12);
+      ctx.stroke();
+    } else if (type === 'formula') {
+      // Realistic Formula 1 Race Car Snake: Carbon Front Aero Wing + Racing Helmet Visor + Side Mirrors!
+      // Carbon-fiber F1 Front Spoiler Wing in front of nose!
+      const wx = radius * 1.08;
+      ctx.fillStyle = '#161820';
+      ctx.strokeStyle = '#e10600';
+      ctx.lineWidth = Math.max(1.8, radius * 0.09);
+      ctx.beginPath();
+      ctx.roundRect(wx - radius * 0.22, -radius * 1.18, radius * 0.42, radius * 2.36, radius * 0.12);
+      ctx.fill();
+      ctx.stroke();
+      // White racing endplates on wing tips
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(wx - radius * 0.25, -radius * 1.22, radius * 0.48, radius * 0.16);
+      ctx.fillRect(wx - radius * 0.25, radius * 1.06, radius * 0.48, radius * 0.16);
+      // Aerodynamic nose cone connecting wing to head
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.45, -radius * 0.34);
+      ctx.lineTo(wx, -radius * 0.16);
+      ctx.lineTo(wx, radius * 0.16);
+      ctx.lineTo(radius * 0.45, radius * 0.34);
+      ctx.closePath();
+      ctx.fillStyle = '#e10600';
+      ctx.fill();
+
+      // Glossy F1 Driver Racing Helmet & Reflective Gold/Black Visor
+      ctx.beginPath();
+      ctx.arc(-radius * 0.05, 0, radius * 0.76, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#e10600';
+      ctx.lineWidth = Math.max(2.2, radius * 0.12);
+      ctx.stroke();
+      // Curved mirrored racing visor
+      ctx.beginPath();
+      ctx.arc(radius * 0.05, 0, radius * 0.62, -0.95, 0.95);
+      ctx.strokeStyle = '#0d1321';
+      ctx.lineWidth = Math.max(4, radius * 0.26);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(radius * 0.08, 0, radius * 0.62, -0.65, 0.25);
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.75)';
+      ctx.lineWidth = Math.max(1.8, radius * 0.09);
+      ctx.stroke();
+    } else if (type === 'pirate') {
+      // Realistic Pirate Captain: Black Eyepatch + Gold-Trimmed Tricorn Hat + Skull Emblem!
+      // Eyepatch strap & patch over right eye
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = Math.max(1.8, radius * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.5, -radius * 0.7);
+      ctx.lineTo(radius * 0.5, radius * 0.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.42, radius * 0.42, radius * 0.32, radius * 0.26, 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#111111';
+      ctx.fill();
+
+      // Captain Tricorn Hat
+      const cx = -radius * 0.15;
+      ctx.beginPath();
+      ctx.moveTo(cx + radius * 0.8, 0);
+      ctx.quadraticCurveTo(cx + radius * 0.1, -radius * 1.25, cx - radius * 0.75, -radius * 0.85);
+      ctx.quadraticCurveTo(cx - radius * 0.5, 0, cx - radius * 0.75, radius * 0.85);
+      ctx.quadraticCurveTo(cx + radius * 0.1, radius * 1.25, cx + radius * 0.8, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#14151c';
+      ctx.fill();
+      ctx.strokeStyle = '#ffbe0b';
+      ctx.lineWidth = Math.max(2, radius * 0.1);
+      ctx.stroke();
+      // White skull mark on hat
+      ctx.beginPath();
+      ctx.arc(cx + radius * 0.1, 0, radius * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8f9fa';
+      ctx.fill();
+    } else if (type === 'ninja') {
+      // Realistic Shadow Ninja: Metallic Headband + Fluttering Crimson Ribbons!
+      const wave = Math.sin(now * 0.018) * radius * 0.24;
+      // 2 flowing crimson headband tails streaming behind the head
+      ctx.strokeStyle = '#e63946';
+      ctx.lineWidth = Math.max(3, radius * 0.18);
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.45, side * radius * 0.25);
+        ctx.quadraticCurveTo(-radius * 1.15, side * radius * 0.55 + wave, -radius * 1.75, side * radius * 0.35 - wave);
+        ctx.stroke();
+      }
+      // Red ninja headband & brushed steel forehead plate
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.05, 0, radius * 0.84, radius * 0.94, 0, Math.PI * 0.55, Math.PI * 1.45);
+      ctx.strokeStyle = '#e63946';
+      ctx.lineWidth = Math.max(3.5, radius * 0.22);
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(radius * 0.02, -radius * 0.48, radius * 0.34, radius * 0.96, 4);
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'police') {
+      // Realistic Police Officer: Navy Peaked Cap + Gold Shield Badge + FLASHING RED & BLUE SIREN LIGHTS!
+      const cx = -radius * 0.12;
+      // Glossy black visor peak
+      ctx.beginPath();
+      ctx.ellipse(cx + radius * 0.52, 0, radius * 0.36, radius * 0.68, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fillStyle = '#0b0d14';
+      ctx.fill();
+      // Navy officer cap crown
+      ctx.beginPath();
+      ctx.ellipse(cx, 0, radius * 0.72, radius * 0.88, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#122c5c';
+      ctx.fill();
+      ctx.strokeStyle = '#07142b';
+      ctx.lineWidth = Math.max(1.8, radius * 0.09);
+      ctx.stroke();
+      // Gold officer badge at front of cap
+      ctx.beginPath();
+      ctx.arc(cx + radius * 0.46, 0, radius * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+
+      // Flashing Red & Blue Police Lightbar on top!
+      const flashRed = Math.floor(now / 170) % 2 === 0;
+      for (const side of [-1, 1]) {
+        const isLit = side === -1 ? flashRed : !flashRed;
+        const col = side === -1 ? '#ff1744' : '#00b4ff';
+        const ly = side * radius * 0.4;
+        if (isLit) {
+          ctx.beginPath();
+          ctx.arc(cx - radius * 0.05, ly, radius * 0.55, 0, Math.PI * 2);
+          ctx.fillStyle = side === -1 ? 'rgba(255, 23, 68, 0.42)' : 'rgba(0, 180, 255, 0.42)';
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.roundRect(cx - radius * 0.18, ly - radius * 0.22, radius * 0.26, radius * 0.44, 4);
+        ctx.fillStyle = isLit ? '#ffffff' : col;
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

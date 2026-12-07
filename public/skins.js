@@ -34,6 +34,112 @@ window.WORM_SKINS = [
     },
     emissiveAt() { return '#000000'; }
   },
+  // Realistic Character Skins: Cowboy, Bandit, Formula F1, Pirate, Ninja, Police!
+  {
+    id: 'cowboy_pro',
+    label: '🤠 Kovbojs',
+    accessory: 'cowboy_pro',
+    aura: '#ffaa2b',
+    roughness: 0.35, metalness: 0.12,
+    scalePalette(i) {
+      const leather = i % 3 === 0;
+      return {
+        edge: '#3d210b',
+        mid: leather ? '#a66229' : '#7d4418',
+        ridge: leather ? '#ffcf56' : '#c98a4b'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#a66229' : '#7d4418'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'bandit',
+    label: '🦹 Bandīts',
+    accessory: 'bandit',
+    aura: '#ff1744',
+    roughness: 0.3, metalness: 0.18,
+    scalePalette(i) {
+      const stripe = (i % 4) < 2;
+      return {
+        edge: '#0a0b0e',
+        mid: stripe ? '#e8ecf2' : '#1b1f29',
+        ridge: stripe ? '#ffffff' : '#3a4252'
+      };
+    },
+    colorAt(i) { return (i % 4) < 2 ? '#e8ecf2' : '#1b1f29'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'formula',
+    label: '🏎️ Formula F1',
+    accessory: 'formula',
+    aura: '#ff1e00',
+    roughness: 0.1, metalness: 0.65,
+    scalePalette(i) {
+      const check = i % 4 === 0;
+      return {
+        edge: '#16181f',
+        mid: check ? '#ffffff' : '#e10600',
+        ridge: check ? '#111318' : '#ff4d4d'
+      };
+    },
+    colorAt(i) { return i % 4 === 0 ? '#ffffff' : '#e10600'; },
+    emissiveAt(i) { return i % 4 === 0 ? '#222222' : '#4a0000'; }
+  },
+  {
+    id: 'pirate',
+    label: '🏴‍☠️ Pirāts',
+    accessory: 'pirate',
+    price: 120,
+    aura: '#ffbe0b',
+    roughness: 0.28, metalness: 0.25,
+    scalePalette(i) {
+      const gold = i % 4 === 0;
+      return {
+        edge: '#1a0a0d',
+        mid: gold ? '#d49a00' : '#8c1428',
+        ridge: gold ? '#fff08a' : '#d62839'
+      };
+    },
+    colorAt(i) { return i % 4 === 0 ? '#ffbe0b' : '#8c1428'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'ninja',
+    label: '🥷 Nindzja',
+    accessory: 'ninja',
+    price: 160,
+    aura: '#ff2a55',
+    roughness: 0.2, metalness: 0.45,
+    scalePalette(i) {
+      const trim = i % 5 === 0;
+      return {
+        edge: '#080a10',
+        mid: trim ? '#c9184a' : '#1c2230',
+        ridge: trim ? '#ff4d6d' : '#48566e'
+      };
+    },
+    colorAt(i) { return i % 5 === 0 ? '#ff2a55' : '#1c2230'; },
+    emissiveAt(i) { return i % 5 === 0 ? '#590016' : '#000000'; }
+  },
+  {
+    id: 'police',
+    label: '👮 Policists',
+    accessory: 'police',
+    price: 200,
+    aura: '#3a86ff',
+    roughness: 0.18, metalness: 0.48,
+    scalePalette(i) {
+      const badge = i % 4 === 0;
+      return {
+        edge: '#07142b',
+        mid: badge ? '#e2e8f0' : '#143b7a',
+        ridge: badge ? '#ffbe0b' : '#3a86ff'
+      };
+    },
+    colorAt(i) { return i % 4 === 0 ? '#e2e8f0' : '#143b7a'; },
+    emissiveAt(i) { return i % 4 === 0 ? '#112244' : '#000c24'; }
+  },
   {
     id: 'cobra',
     label: '🐍 Smaragda Kobra',
