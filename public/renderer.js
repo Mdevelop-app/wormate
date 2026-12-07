@@ -1337,6 +1337,132 @@ window.GameRenderer = (() => {
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
+    } else if (type === 'cactus') {
+      // Iconic Cactus Snake: Bright Crimson-Pink 8-Petal Cactus Blossom behind head + cream face!
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.25, 0, radius * 0.65, radius * 0.72, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#f4f0b8';
+      ctx.fill();
+      // 8-petal vibrant cactus flower on neck
+      const fx = -radius * 0.35;
+      for (let p = 0; p < 8; p++) {
+        const a = (p / 8) * Math.PI * 2 + now * 0.0008;
+        ctx.beginPath();
+        ctx.ellipse(fx + Math.cos(a) * radius * 0.36, Math.sin(a) * radius * 0.36, radius * 0.28, radius * 0.14, a, 0, Math.PI * 2);
+        ctx.fillStyle = p % 2 === 0 ? '#e6194b' : '#ff4d8d';
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(fx, 0, radius * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe047';
+      ctx.fill();
+    } else if (type === 'leviathan') {
+      // Deep-Sea Leviathan: Glowing Amber Sea-Monster Eyes + Golden-Bone Fin Horns!
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.1, side * radius * 0.6);
+        ctx.quadraticCurveTo(-radius * 0.6, side * radius * 1.35, -radius * 1.15, side * radius * 1.05);
+        ctx.quadraticCurveTo(-radius * 0.55, side * radius * 0.95, -radius * 0.3, side * radius * 0.45);
+        ctx.closePath();
+        ctx.fillStyle = '#f4d38c';
+        ctx.fill();
+        ctx.strokeStyle = '#6b4c14';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        // Glowing golden-amber abyss eyes
+        ctx.beginPath();
+        ctx.ellipse(radius * 0.42, side * radius * 0.45, radius * 0.26, radius * 0.18, side * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff9f1c';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(radius * 0.48, side * radius * 0.45, radius * 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff3b0';
+        ctx.fill();
+      }
+    } else if (type === 'tank') {
+      // Forest Camo Tank Snake: Armored Helmet Hatch + Lush Green Camo Leaves on Top!
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.08, 0, radius * 0.72, radius * 0.84, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#3b4d23';
+      ctx.fill();
+      ctx.strokeStyle = '#1b240f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Sprouting camo leaves
+      for (const [lx, ly, rot] of [[-0.2, -0.5, -0.6], [-0.4, -0.25, -1.1], [-0.15, -0.78, 0.2]]) {
+        ctx.save();
+        ctx.translate(lx * radius, ly * radius);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 0.34, radius * 0.16, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#84cc16';
+        ctx.fill();
+        ctx.strokeStyle = '#2d4a08';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (type === 'cyber_medic') {
+      // Futuristic Cyber Medic Helmet: Sleek Metallic Dome + Glowing Cyan Visor + Medical Cross!
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+      ctx.fillStyle = '#d8f3ff';
+      ctx.fill();
+      ctx.strokeStyle = '#133a54';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Glowing cyan robot visor
+      ctx.beginPath();
+      ctx.arc(radius * 0.12, 0, radius * 0.66, -0.9, 0.9);
+      ctx.strokeStyle = '#00b4d8';
+      ctx.lineWidth = Math.max(4, radius * 0.28);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      // Crisp blue "+" cross on helmet
+      const cs = radius * 0.28;
+      ctx.fillStyle = '#0077b6';
+      ctx.fillRect(-radius * 0.24 - cs * 0.3, -cs, cs * 0.6, cs * 2);
+      ctx.fillRect(-radius * 0.24 - cs, -cs * 0.3, cs * 2, cs * 0.6);
+    } else if (type === 'cthulhu') {
+      // Cthulhu Swamp Monster: 6 Writhing Purple Tentacles Around Mouth!
+      for (let t = -2.5; t <= 2.5; t += 1) {
+        const baseA = t * 0.34;
+        const wiggle = Math.sin(now * 0.012 + t * 1.4) * 0.22;
+        const tx = Math.cos(baseA) * radius * 0.85;
+        const ty = Math.sin(baseA) * radius * 0.85;
+        const ex = Math.cos(baseA + wiggle) * radius * 1.55;
+        const ey = Math.sin(baseA + wiggle) * radius * 1.55;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo((tx + ex) * 0.5, (ty + ey) * 0.5 + Math.sin(now * 0.015 + t) * 5, ex, ey);
+        ctx.strokeStyle = '#9b2272';
+        ctx.lineWidth = Math.max(3, radius * 0.22);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.strokeStyle = '#e066c4';
+        ctx.lineWidth = Math.max(1.2, radius * 0.09);
+        ctx.stroke();
+      }
+    } else if (type === 'dune_worm') {
+      // Iconic Dune Sandworm: Circular Ringed Toothed Maw on Nose + Golden Brow Spikes!
+      const mx = radius * 0.72;
+      ctx.beginPath();
+      ctx.ellipse(mx, 0, radius * 0.36, radius * 0.54, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#0d0914';
+      ctx.fill();
+      ctx.strokeStyle = '#ffbe0b';
+      ctx.lineWidth = Math.max(2, radius * 0.12);
+      ctx.stroke();
+      // White sharp inward teeth around circular mouth
+      ctx.fillStyle = '#fff8dc';
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const ox = mx + Math.cos(a) * radius * 0.33;
+        const oy = Math.sin(a) * radius * 0.49;
+        ctx.beginPath();
+        ctx.arc(ox, oy, Math.max(1.4, radius * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -1616,9 +1742,9 @@ window.GameRenderer = (() => {
 
       ctx.setTransform(bmA * cos, bmA * sin, -bmD * sin, bmD * cos, bmA * px + bmE, bmD * py + bmF);
 
-      // Epic side spikes / flame fins along the body
-      if (i > 1 && i < count - 3 && i % 3 === 0) {
-        if (accType === 'dragon') {
+      // Epic side spikes / flame fins / Little Big Snake body details along the body
+      if (i > 1 && i < count - 2) {
+        if (i % 3 === 0 && accType === 'dragon') {
           for (const side of [-1, 1]) {
             ctx.beginPath();
             ctx.moveTo(segR * 0.25, side * segR * 0.78);
@@ -1628,7 +1754,7 @@ window.GameRenderer = (() => {
             ctx.fillStyle = pal.ridge;
             ctx.fill();
           }
-        } else if (accType === 'magma') {
+        } else if (i % 3 === 0 && accType === 'magma') {
           const flick = Math.sin(now * 0.02 + i) * 0.22;
           for (const side of [-1, 1]) {
             ctx.beginPath();
@@ -1637,6 +1763,33 @@ window.GameRenderer = (() => {
             ctx.lineTo(-segR * 0.35, side * segR * 0.6);
             ctx.closePath();
             ctx.fillStyle = '#ff7b00';
+            ctx.fill();
+          }
+        } else if (i % 2 === 0 && accType === 'cactus') {
+          // Sharp yellow-cream cactus needles poking out both sides!
+          ctx.strokeStyle = '#fff3b0';
+          ctx.lineWidth = Math.max(1.5, segR * 0.1);
+          ctx.beginPath();
+          ctx.moveTo(0, -segR * 0.85); ctx.lineTo(-segR * 0.15, -segR * 1.32);
+          ctx.moveTo(0, segR * 0.85);  ctx.lineTo(-segR * 0.15, segR * 1.32);
+          ctx.stroke();
+        } else if (i % 2 === 0 && accType === 'leviathan') {
+          // Bony golden-cream deep-sea ribs sweeping back!
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(segR * 0.15, side * segR * 0.72);
+            ctx.lineTo(-segR * 0.65, side * segR * 1.35);
+            ctx.lineTo(-segR * 0.35, side * segR * 0.65);
+            ctx.closePath();
+            ctx.fillStyle = '#f4d38c';
+            ctx.fill();
+          }
+        } else if (i % 2 === 0 && accType === 'dune_worm') {
+          // Golden armored side spikes!
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.arc(0, side * segR * 0.98, segR * 0.18, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffbe0b';
             ctx.fill();
           }
         }
@@ -1648,7 +1801,13 @@ window.GameRenderer = (() => {
       const half = drawSize * 0.5;
       ctx.drawImage(sprite, -half, -half, drawSize, drawSize);
 
-      if (accType === 'cyber' && i % 3 === 0) {
+      if (accType === 'cyber_medic' && i % 2 === 0 && i > 0) {
+        // Crisp blue "+" medical cross on every 2nd segment!
+        const cs = segR * 0.36;
+        ctx.fillStyle = '#0077b6';
+        ctx.fillRect(-cs * 0.32, -cs, cs * 0.64, cs * 2);
+        ctx.fillRect(-cs, -cs * 0.32, cs * 2, cs * 0.64);
+      } else if (accType === 'cyber' && i % 3 === 0) {
         ctx.strokeStyle = '#00f5d4';
         ctx.lineWidth = 1.8;
         ctx.beginPath();

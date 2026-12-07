@@ -34,6 +34,92 @@ window.WORM_SKINS = [
     },
     emissiveAt() { return '#000000'; }
   },
+  // Iconic Little Big Snake Style Skins (with unique body & head details!)
+  {
+    id: 'cactus',
+    label: '🌵 Kaktuss',
+    accessory: 'cactus',
+    aura: '#84cc16',
+    roughness: 0.35, metalness: 0.05,
+    scalePalette(i) {
+      const rib = i % 2 === 0;
+      return { edge: '#1e380d', mid: rib ? '#4d7c1e' : '#3a6114', ridge: rib ? '#a3d944' : '#7cb52a' };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#4d7c1e' : '#7cb52a'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'leviathan',
+    label: '🌊 Dziļjūras Leviatāns',
+    accessory: 'leviathan',
+    aura: '#38bdf8',
+    roughness: 0.16, metalness: 0.35,
+    scalePalette(i) {
+      const band = i % 2 === 0;
+      return { edge: '#0b2545', mid: band ? '#1d6fa5' : '#145382', ridge: band ? '#90e0ef' : '#48cae4' };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#1d6fa5' : '#48cae4'; },
+    emissiveAt() { return '#001d3d'; }
+  },
+  {
+    id: 'tank',
+    label: '🪖 Meža Tanks',
+    accessory: 'tank',
+    aura: '#65a30d',
+    roughness: 0.4, metalness: 0.3,
+    scalePalette(i) {
+      const camo = i % 3;
+      return {
+        edge: '#1c2614',
+        mid: camo === 0 ? '#3f5928' : camo === 1 ? '#5c6b32' : '#2d401c',
+        ridge: camo === 0 ? '#788f44' : '#4f632d'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#3f5928' : '#5c6b32'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'cyber_medic',
+    label: '🤖 Kiber Mediķis',
+    accessory: 'cyber_medic',
+    price: 90,
+    aura: '#00f5d4',
+    roughness: 0.1, metalness: 0.72,
+    scalePalette(i) {
+      const plate = i % 2 === 0;
+      return { edge: '#133a54', mid: plate ? '#bfefff' : '#8fd3eb', ridge: '#ffffff' };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#bfefff' : '#ffffff'; },
+    emissiveAt() { return '#002b36'; }
+  },
+  {
+    id: 'cthulhu',
+    label: '🐙 Ktulhu Briesmonis',
+    accessory: 'cthulhu',
+    price: 130,
+    aura: '#c77dff',
+    roughness: 0.25, metalness: 0.2,
+    scalePalette(i) {
+      const glow = i % 2 === 0;
+      return { edge: '#0f3021', mid: glow ? '#2b8a5c' : '#1e6945', ridge: glow ? '#80ed99' : '#57cc99' };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#2b8a5c' : '#57cc99'; },
+    emissiveAt() { return '#072216'; }
+  },
+  {
+    id: 'dune_worm',
+    label: '🪱 Kāpu Tārps',
+    accessory: 'dune_worm',
+    price: 180,
+    aura: '#ffbe0b',
+    roughness: 0.2, metalness: 0.4,
+    scalePalette(i) {
+      const ring = i % 2 === 0;
+      return { edge: '#062c43', mid: ring ? '#006d9c' : '#005178', ridge: ring ? '#38d9a9' : '#12b886' };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#006d9c' : '#12b886'; },
+    emissiveAt() { return '#001a2c'; }
+  },
   // Realistic Character Skins: Cowboy, Bandit, Formula F1, Pirate, Ninja, Police!
   {
     id: 'cowboy_pro',

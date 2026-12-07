@@ -1298,15 +1298,41 @@
       pctx.translate(p.x, p.y);
       pctx.rotate(segAngle);
 
-      if (i > 1 && i < segCount - 2 && i % 3 === 0 && (skin.accessory === 'dragon' || skin.accessory === 'magma')) {
-        for (const side of [-1, 1]) {
+      if (i > 1 && i < segCount - 2) {
+        if (i % 3 === 0 && (skin.accessory === 'dragon' || skin.accessory === 'magma')) {
+          for (const side of [-1, 1]) {
+            pctx.beginPath();
+            pctx.moveTo(segR * 0.2, side * segR * 0.78);
+            pctx.lineTo(-segR * 0.55, side * segR * 1.35);
+            pctx.lineTo(-segR * 0.4, side * segR * 0.65);
+            pctx.closePath();
+            pctx.fillStyle = skin.accessory === 'magma' ? '#ff7b00' : pal.ridge;
+            pctx.fill();
+          }
+        } else if (i % 2 === 0 && skin.accessory === 'cactus') {
+          pctx.strokeStyle = '#fff3b0';
+          pctx.lineWidth = 1.6;
           pctx.beginPath();
-          pctx.moveTo(segR * 0.2, side * segR * 0.78);
-          pctx.lineTo(-segR * 0.55, side * segR * 1.35);
-          pctx.lineTo(-segR * 0.4, side * segR * 0.65);
-          pctx.closePath();
-          pctx.fillStyle = skin.accessory === 'magma' ? '#ff7b00' : pal.ridge;
-          pctx.fill();
+          pctx.moveTo(0, -segR * 0.85); pctx.lineTo(-segR * 0.15, -segR * 1.3);
+          pctx.moveTo(0, segR * 0.85);  pctx.lineTo(-segR * 0.15, segR * 1.3);
+          pctx.stroke();
+        } else if (i % 2 === 0 && skin.accessory === 'leviathan') {
+          for (const side of [-1, 1]) {
+            pctx.beginPath();
+            pctx.moveTo(segR * 0.15, side * segR * 0.72);
+            pctx.lineTo(-segR * 0.62, side * segR * 1.32);
+            pctx.lineTo(-segR * 0.35, side * segR * 0.65);
+            pctx.closePath();
+            pctx.fillStyle = '#f4d38c';
+            pctx.fill();
+          }
+        } else if (i % 2 === 0 && skin.accessory === 'dune_worm') {
+          for (const side of [-1, 1]) {
+            pctx.beginPath();
+            pctx.arc(0, side * segR * 0.96, segR * 0.18, 0, Math.PI * 2);
+            pctx.fillStyle = '#ffbe0b';
+            pctx.fill();
+          }
         }
       }
 
@@ -1324,6 +1350,12 @@
       pctx.ellipse(segR * 0.14, 0, segR * 0.54, segR * 0.3, 0, 0, Math.PI * 2);
       pctx.fillStyle = pal.ridge;
       pctx.fill();
+      if (skin.accessory === 'cyber_medic' && i % 2 === 0 && i > 0) {
+        const cs = segR * 0.36;
+        pctx.fillStyle = '#0077b6';
+        pctx.fillRect(-cs * 0.32, -cs, cs * 0.64, cs * 2);
+        pctx.fillRect(-cs, -cs * 0.32, cs * 2, cs * 0.64);
+      }
       pctx.beginPath();
       pctx.ellipse(segR * 0.24, -segR * 0.05, segR * 0.22, segR * 0.09, 0, 0, Math.PI * 2);
       pctx.fillStyle = 'rgba(255,255,255,0.45)';

@@ -352,7 +352,7 @@ window.LocalGameEngine = class LocalGameEngine {
     const available = this.BOT_NAMES.filter(n => !usedNames.has(n));
     const name = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Bots #${this.randInt(10, 99)}`;
     const classicPool = ['classic_green', 'classic_blue', 'classic_red', 'classic_yellow', 'classic_purple', 'classic_orange', 'classic_pink', 'classic_coral', 'watermelon', 'candycane', 'berry', 'rainbow', 'bumblebee'];
-    const epicPool = ['cowboy_pro', 'bandit', 'formula', 'pirate', 'ninja', 'police', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'dragon', 'cyber', 'latvia', 'magma', 'galaxy', 'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'];
+    const epicPool = ['cactus', 'leviathan', 'tank', 'cyber_medic', 'cthulhu', 'dune_worm', 'cowboy_pro', 'bandit', 'formula', 'pirate', 'ninja', 'police', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'dragon', 'cyber', 'latvia', 'magma', 'galaxy', 'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'];
     const pool = Math.random() < 0.65 ? classicPool : epicPool;
     const skin = pool[Math.floor(Math.random() * pool.length)];
     const botHats = ['shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
