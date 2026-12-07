@@ -436,7 +436,15 @@
   // Profile, Level, Coins, Rubies, Evolution Skills, Ruby Trails & Missions UI
   function refreshProfileUI() {
     const p = Prog.getProfile();
-    levelBadge.textContent = `⭐ Lvl ${p.level}`;
+    const lvlNumEl = document.getElementById('levelNumText');
+    const lvlXpEl = document.getElementById('levelXpText');
+    const lvlFillEl = document.getElementById('levelXpFill');
+    const needXp = Prog.xpForNextLevel ? Prog.xpForNextLevel(p.level) : 100;
+    const curXp = Math.max(0, Math.floor(p.xp || 0));
+    const xpPct = Math.min(100, Math.round((curXp / Math.max(1, needXp)) * 100));
+    if (lvlNumEl) lvlNumEl.textContent = p.level;
+    if (lvlXpEl) lvlXpEl.textContent = `${curXp}/${needXp}`;
+    if (lvlFillEl) lvlFillEl.style.width = `${xpPct}%`;
     if (leagueBadge && Prog.getLeague) {
       const lg = Prog.getLeague(p.trophies || 0);
       leagueBadge.textContent = `${lg.icon} ${lg.name} • ${p.trophies || 0} 🏆`;
