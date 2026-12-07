@@ -66,54 +66,48 @@
       <div class="menu-card">
         <div class="logo-wrap">
           <h1 class="logo">
-            <span class="l1">W</span><span class="l2">O</span><span class="l3">R</span><span class="l4">M</span><span class="l5">A</span><span class="l6">T</span><span class="l7">E</span><span class="l8"> 3D</span>
+            <span class="l1">W</span><span class="l2">O</span><span class="l3">R</span><span class="l4">M</span><span class="l5">A</span><span class="l6">T</span><span class="l7">E</span><span class="l8-pro">PRO</span>
           </h1>
           <div id="recordsStrip" class="records-strip">🏆 Rekords: 0 • 📏 0 • ⚔️ 0</div>
         </div>
 
-        <!-- Skin Selector + Creator shortcut -->
+        <!-- Hero Skin Showcase Stage -->
         <div class="skin-preview-box">
-          <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">◀</button>
+          <button id="prevSkinBtn" class="skin-nav-btn" aria-label="Iepriekšējais skins">‹</button>
           <div class="skin-canvas-wrap">
-            <canvas id="skinPreviewCanvas" width="220" height="76"></canvas>
+            <canvas id="skinPreviewCanvas" width="220" height="78"></canvas>
             <div class="skin-label-row">
               <span id="skinNameLabel" class="skin-name">🦄 Vienradzis</span>
+              <button id="unlockSkinBtn" class="unlock-btn-inline hidden">🔒 150 🪙</button>
               <button id="openCreatorBtn" class="mini-creator-btn" title="Atvērt Pro Čūskas Darbnīcu">🎨 Darbnīca</button>
             </div>
           </div>
-          <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">▶</button>
+          <button id="nextSkinBtn" class="skin-nav-btn" aria-label="Nākamais skins">›</button>
         </div>
 
-        <button id="unlockSkinBtn" class="unlock-btn hidden">🔒 Atbloķēt par 150 🪙</button>
-
-        <!-- Clan Tag + Color + Nickname & Private Room Code -->
-        <div class="input-row input-row-pro">
-          <div class="clan-input-wrap" title="Klana birka (2-4 burti) un neona krāsa">
-            <input id="clanTagInput" type="text" maxlength="4" placeholder="LV" autocomplete="off" />
-            <input id="clanColorInput" type="color" value="#00f5d4" title="Klana krāsa" />
-          </div>
-          <input
-            id="nicknameInput"
-            type="text"
-            maxlength="16"
-            placeholder="Tavs vārds..."
-            autocomplete="off"
-          />
-          <div class="room-invite-wrap">
+        <!-- Row 1: Player Name & Clan Tag -->
+        <div class="identity-row">
+          <div class="field-group field-name">
+            <label for="nicknameInput">SPĒLĒTĀJA VĀRDS</label>
             <input
-              id="roomInput"
+              id="nicknameInput"
               type="text"
-              maxlength="10"
-              placeholder="Istaba"
-              title="Ievadi vienādu kodu ar draugiem privātai istabai"
+              maxlength="16"
+              placeholder="Ievadi savu vārdu..."
               autocomplete="off"
             />
-            <button id="inviteRoomBtn" class="invite-icon-btn" title="Kopēt uzaicinājuma saiti draugam">🔗</button>
+          </div>
+          <div class="field-group field-clan">
+            <label for="clanTagInput">KLANS</label>
+            <div class="clan-input-wrap" title="Klana birka (2-4 burti) un neona krāsa">
+              <input id="clanTagInput" type="text" maxlength="4" placeholder="LV" autocomplete="off" />
+              <input id="clanColorInput" type="color" value="#00f5d4" title="Klana krāsa" />
+            </div>
           </div>
         </div>
 
-        <!-- Clean 2-Column Dropdown Row: Mode & Arena Biome -->
-        <div class="clean-select-row">
+        <!-- Row 2: Mode, Arena & Private Room -->
+        <div class="clean-select-row clean-select-3">
           <div class="clean-select-box">
             <label for="modeSelect">REŽĪMS</label>
             <select id="modeSelect" class="pro-select">
@@ -131,6 +125,20 @@
               <option value="volcano">🌋 Vulkāns</option>
               <option value="space">🌌 Kosmoss</option>
             </select>
+          </div>
+          <div class="clean-select-box">
+            <label for="roomInput">ISTABA</label>
+            <div class="room-invite-wrap">
+              <input
+                id="roomInput"
+                type="text"
+                maxlength="10"
+                placeholder="Publiska"
+                title="Ievadi vienādu kodu ar draugiem privātai istabai"
+                autocomplete="off"
+              />
+              <button id="inviteRoomBtn" class="invite-icon-btn" title="Kopēt uzaicinājuma saiti draugam">🔗</button>
+            </div>
           </div>
         </div>
 

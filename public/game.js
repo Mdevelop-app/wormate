@@ -1490,12 +1490,14 @@
     if (unlocked) {
       unlockSkinBtn.classList.add('hidden');
       playBtn.disabled = false;
+      playBtn.textContent = 'SPĒLĒT!';
       playBtn.style.opacity = '1';
     } else {
       unlockSkinBtn.classList.remove('hidden');
-      unlockSkinBtn.textContent = `🔓 Atbloķēt par ${skin.price} 🪙`;
+      unlockSkinBtn.textContent = `🔓 ${skin.price} 🪙`;
       playBtn.disabled = true;
-      playBtn.style.opacity = '0.55';
+      playBtn.textContent = '🔒 ATBLOĶĒ SKINU';
+      playBtn.style.opacity = '0.72';
     }
   }
 
