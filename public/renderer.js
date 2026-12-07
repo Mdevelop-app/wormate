@@ -573,9 +573,27 @@ window.GameRenderer = (() => {
     return c;
   }
 
-  // Ultra-fast single-drawImage Sweet renderer with 8-phase per-frame sin cache + wide-zoom visibility boost!
+  // Ultra-fast single-drawImage Sweet renderer with 8-phase per-frame sin cache + live twinkling cakes!
   const _sweetBob = new Float32Array(8);
   let _lastSweetBobNow = -1;
+  let _cakeShimmerOrb = null;
+  function getCakeShimmerOrb() {
+    if (_cakeShimmerOrb) return _cakeShimmerOrb;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const gctx = c.getContext('2d');
+    const g = gctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255, 252, 224, 0.92)');
+    g.addColorStop(0.32, 'rgba(255, 224, 110, 0.48)');
+    g.addColorStop(0.68, 'rgba(255, 196, 65, 0.14)');
+    g.addColorStop(1, 'rgba(255, 190, 50, 0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, 64, 64);
+    _cakeShimmerOrb = c;
+    return c;
+  }
+
   function drawSweet(ctx, f, now, zoom = 1) {
     if (now !== _lastSweetBobNow) {
       _lastSweetBobNow = now;
@@ -585,31 +603,69 @@ window.GameRenderer = (() => {
     const bob = _sweetBob[f[0] & 7];
     const sprite = getSweetSprite(f[3], f[5], f[6]);
     const zoomScale = zoom < 0.78 ? Math.min(1.68, Math.pow(0.78 / Math.max(0.28, zoom), 0.55)) : 1;
-    const drawSize = f[4] * 6 * zoomScale;
-    const half = drawSize * 0.5;
+    const isSparkly = (f[3] === 'cake' || f[6]);
     const sy = f[2] + bob;
+
+    if (!isSparkly) {
+      const drawSize = f[4] * 6 * zoomScale;
+      const half = drawSize * 0.5;
+      ctx.drawImage(sprite, f[1] - half, sy - half, drawSize, drawSize);
+      return;
+    }
+
+    // Real organic breathing glow & asynchronous twinkle for every cake/loot!
+    const phase = f[0] * 1.618;
+    const wave = 0.5 + 0.5 * Math.sin(now * 0.0072 + phase);
+    const pulseScale = 1 + (wave - 0.5) * 0.09;
+    const drawSize = f[4] * 6 * zoomScale * pulseScale;
+    const half = drawSize * 0.5;
+
+    // 1. Live pulsing warm shimmer halo (breathes from dim to bright asynchronously!)
+    const prevA = ctx.globalAlpha;
+    const orbR = f[4] * (2.2 + wave * 0.95) * zoomScale;
+    ctx.globalAlpha = prevA * (0.08 + wave * wave * 0.52);
+    ctx.drawImage(getCakeShimmerOrb(), f[1] - orbR, sy - orbR, orbR * 2, orbR * 2);
+    ctx.globalAlpha = prevA;
+
+    // 2. Crisp cake sprite
     ctx.drawImage(sprite, f[1] - half, sy - half, drawSize, drawSize);
 
-    // Subtle, natural breathing starlight glint on cakes & loot sweets!
-    if (f[3] === 'cake' || f[6]) {
-      const tw = Math.sin(now * 0.0055 + f[0] * 1.7);
-      if (tw > 0.25) {
-        const a = (tw - 0.25) * 1.1;
-        const r = (2.2 + a * 3.2) * zoomScale;
-        const gx = f[1] + f[4] * 0.38 * zoomScale;
-        const gy = sy - f[4] * 0.48 * zoomScale;
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.85, a);
-        ctx.fillStyle = '#fffdf0';
-        ctx.beginPath();
-        ctx.moveTo(gx, gy - r);
-        ctx.quadraticCurveTo(gx, gy, gx + r, gy);
-        ctx.quadraticCurveTo(gx, gy, gx, gy + r);
-        ctx.quadraticCurveTo(gx, gy, gx - r, gy);
-        ctx.quadraticCurveTo(gx, gy, gx, gy - r);
-        ctx.fill();
-        ctx.restore();
-      }
+    // 3. Crisp 4-point diamond starlight twinkle on frosting/cherry!
+    const tw1 = Math.sin(now * 0.0095 + phase * 1.9);
+    if (tw1 > 0.15) {
+      const strength = (tw1 - 0.15) / 0.85;
+      const r = (3.4 + strength * 5.8) * zoomScale;
+      const gx = f[1] + f[4] * 0.34 * zoomScale;
+      const gy = sy - f[4] * 0.56 * zoomScale;
+      ctx.globalAlpha = prevA * (0.35 + strength * 0.65);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - r);
+      ctx.quadraticCurveTo(gx, gy, gx + r, gy);
+      ctx.quadraticCurveTo(gx, gy, gx, gy + r);
+      ctx.quadraticCurveTo(gx, gy, gx - r, gy);
+      ctx.quadraticCurveTo(gx, gy, gx, gy - r);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+    }
+
+    // 4. Secondary staggered tiny sparkle on opposite side of cake
+    const tw2 = Math.sin(now * 0.0115 + phase * 3.1 + 2.1);
+    if (tw2 > 0.45) {
+      const s2 = (tw2 - 0.45) / 0.55;
+      const r2 = (2.2 + s2 * 3.8) * zoomScale;
+      const gx2 = f[1] - f[4] * 0.48 * zoomScale;
+      const gy2 = sy + f[4] * 0.12 * zoomScale;
+      ctx.globalAlpha = prevA * (0.3 + s2 * 0.65);
+      ctx.fillStyle = '#fff5b8';
+      ctx.beginPath();
+      ctx.moveTo(gx2, gy2 - r2);
+      ctx.quadraticCurveTo(gx2, gy2, gx2 + r2, gy2);
+      ctx.quadraticCurveTo(gx2, gy2, gx2, gy2 + r2);
+      ctx.quadraticCurveTo(gx2, gy2, gx2 - r2, gy2);
+      ctx.quadraticCurveTo(gx2, gy2, gx2, gy2 - r2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
     }
   }
 
