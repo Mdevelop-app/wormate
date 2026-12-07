@@ -1732,52 +1732,45 @@ window.GameRenderer = (() => {
       return;
     }
 
-    // General sculpted 3D tapered reptile snout + brow ridges
+    // General sculpted 3D rounded snake head (broad smooth snout, never pointy!)
     ctx.beginPath();
-    ctx.moveTo(radius * 1.28, 0);
-    ctx.quadraticCurveTo(radius * 1.12, -radius * 0.72, radius * 0.2, -radius * 0.96);
-    ctx.quadraticCurveTo(-radius * 0.55, -radius * 0.95, -radius * 0.78, 0);
-    ctx.quadraticCurveTo(-radius * 0.55, radius * 0.95, radius * 0.2, radius * 0.96);
-    ctx.quadraticCurveTo(radius * 1.12, radius * 0.72, radius * 1.28, 0);
+    ctx.moveTo(radius * 1.08, 0);
+    ctx.bezierCurveTo(radius * 1.08, -radius * 0.56, radius * 0.62, -radius * 0.98, 0, -radius * 0.98);
+    ctx.bezierCurveTo(-radius * 0.58, -radius * 0.98, -radius * 0.86, -radius * 0.52, -radius * 0.86, 0);
+    ctx.bezierCurveTo(-radius * 0.86, radius * 0.52, -radius * 0.58, radius * 0.98, 0, radius * 0.98);
+    ctx.bezierCurveTo(radius * 0.62, radius * 0.98, radius * 1.08, radius * 0.56, radius * 1.08, 0);
     ctx.closePath();
 
     const hg = ctx.createLinearGradient(0, -radius, 0, radius);
     hg.addColorStop(0, pal.edge);
-    hg.addColorStop(0.25, pal.mid);
+    hg.addColorStop(0.24, pal.mid);
     hg.addColorStop(0.5, pal.ridge);
-    hg.addColorStop(0.75, pal.mid);
+    hg.addColorStop(0.76, pal.mid);
     hg.addColorStop(1, pal.edge);
     ctx.fillStyle = hg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.52)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(0,0,0,0.48)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Sculpted central forehead crest scale
+    // Soft rounded forehead specular highlight
     ctx.beginPath();
-    ctx.moveTo(radius * 0.96, 0);
-    ctx.quadraticCurveTo(radius * 0.45, -radius * 0.3, -radius * 0.22, 0);
-    ctx.quadraticCurveTo(radius * 0.45, radius * 0.3, radius * 0.96, 0);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.ellipse(radius * 0.28, 0, radius * 0.52, radius * 0.28, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.fill();
 
-    // Two realistic nostrils near snout tip
+    // Two subtle nostrils on the rounded snout
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(radius * 0.94, side * radius * 0.22, radius * 0.08, radius * 0.05, side * 0.35, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.ellipse(radius * 0.82, side * radius * 0.22, radius * 0.065, radius * 0.045, side * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
       ctx.fill();
     }
 
-    // Emerald Dragon golden snout crest & cheek spikes!
+    // Emerald Dragon rounded golden brow/nose plate
     if (acc === 'emerald_dragon') {
       ctx.beginPath();
-      ctx.moveTo(radius * 1.24, 0);
-      ctx.lineTo(radius * 0.75, -radius * 0.22);
-      ctx.lineTo(radius * 0.55, 0);
-      ctx.lineTo(radius * 0.75, radius * 0.22);
-      ctx.closePath();
+      ctx.ellipse(radius * 0.72, 0, radius * 0.26, radius * 0.16, 0, 0, Math.PI * 2);
       ctx.fillStyle = '#ffbe0b';
       ctx.fill();
       ctx.strokeStyle = '#4a2b00';
