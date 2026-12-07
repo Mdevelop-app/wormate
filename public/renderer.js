@@ -1580,7 +1580,91 @@ window.GameRenderer = (() => {
     sctx.fillStyle = cylG;
     sctx.fill();
 
-    if (texStyle === 'mosaic') {
+    if (texStyle === 'berry') {
+      // Plump 3D Scalloped Berry/Mushroom Lobes + Green Leafy Sepals + Creamy Spots (Little Big Snake "fred" style!)
+      // Green leafy calyxes peeking out both outer flanks
+      for (const side of [-1, 1]) {
+        sctx.beginPath();
+        sctx.moveTo(segR * 0.12, side * segR * 0.72);
+        sctx.quadraticCurveTo(-segR * 0.25, side * segR * 1.24, -segR * 0.62, side * segR * 0.94);
+        sctx.quadraticCurveTo(-segR * 0.3, side * segR * 0.68, segR * 0.12, side * segR * 0.72);
+        sctx.closePath();
+        const lg = sctx.createLinearGradient(0, side * segR * 0.7, -segR * 0.4, side * segR * 1.15);
+        lg.addColorStop(0, '#15803d');
+        lg.addColorStop(0.65, '#4ade80');
+        lg.addColorStop(1, '#14532d');
+        sctx.fillStyle = lg;
+        sctx.fill();
+        sctx.strokeStyle = 'rgba(10, 22, 8, 0.72)';
+        sctx.lineWidth = 1.5;
+        sctx.stroke();
+      }
+
+      // 5 plump bulging 3D berry lobes across the ring
+      const lobes = [
+        [-segR * 0.08, -segR * 0.72, segR * 0.44, segR * 0.36],
+        [-segR * 0.08, segR * 0.72, segR * 0.44, segR * 0.36],
+        [segR * 0.06, -segR * 0.38, segR * 0.5, segR * 0.4],
+        [segR * 0.06, segR * 0.38, segR * 0.5, segR * 0.4],
+        [segR * 0.14, 0, segR * 0.54, segR * 0.42]
+      ];
+      for (let k = 0; k < lobes.length; k++) {
+        const [lx, ly, rx, ry] = lobes[k];
+        sctx.beginPath();
+        sctx.ellipse(lx, ly, rx, ry, 0, 0, Math.PI * 2);
+        const bg = sctx.createRadialGradient(lx + rx * 0.22, ly - ry * 0.18, 2, lx, ly, Math.max(rx, ry) * 1.05);
+        bg.addColorStop(0, isBoostLit ? '#ffffff' : pal.ridge);
+        bg.addColorStop(0.45, pal.mid);
+        bg.addColorStop(1, pal.edge);
+        sctx.fillStyle = bg;
+        sctx.fill();
+        sctx.strokeStyle = 'rgba(28, 6, 4, 0.78)';
+        sctx.lineWidth = 1.8;
+        sctx.stroke();
+
+        // Creamy organic berry spot/wart + specular dot
+        sctx.beginPath();
+        sctx.ellipse(lx + rx * 0.12, ly, rx * 0.28, ry * 0.26, 0, 0, Math.PI * 2);
+        sctx.fillStyle = isBoostLit ? '#ffffff' : '#fff5c2';
+        sctx.fill();
+        sctx.beginPath();
+        sctx.arc(lx + rx * 0.24, ly - ry * 0.22, 2.2, 0, Math.PI * 2);
+        sctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        sctx.fill();
+      }
+    } else if (texStyle === 'grass') {
+      // Crisp 5-Row Interlocking Square-Hex Block Scales (Little Big Snake Grass Snake style!)
+      const rows = [
+        { y: -segR * 0.76, h: segR * 0.34, top: pal.mid, bot: pal.edge },
+        { y: segR * 0.76, h: segR * 0.34, top: pal.mid, bot: pal.edge },
+        { y: -segR * 0.4, h: segR * 0.38, top: pal.mid, bot: pal.edge },
+        { y: segR * 0.4, h: segR * 0.38, top: pal.mid, bot: pal.edge },
+        { y: 0, h: segR * 0.42, top: isBoostLit ? '#ffffff' : pal.ridge, bot: pal.mid }
+      ];
+      for (const r of rows) {
+        const w = segR * 0.96;
+        const h = r.h;
+        const x0 = -w * 0.46;
+        const y0 = r.y - h * 0.5;
+        sctx.beginPath();
+        sctx.roundRect(x0, y0, w, h, 5);
+        const rg = sctx.createLinearGradient(x0, y0, x0 + w, y0);
+        rg.addColorStop(0, r.bot);
+        rg.addColorStop(0.6, r.top);
+        rg.addColorStop(1, r.bot);
+        sctx.fillStyle = rg;
+        sctx.fill();
+        sctx.strokeStyle = 'rgba(8, 28, 10, 0.78)';
+        sctx.lineWidth = 1.6;
+        sctx.stroke();
+
+        // Crisp glossy highlight pill on each block
+        sctx.beginPath();
+        sctx.ellipse(x0 + w * 0.58, r.y - h * 0.12, w * 0.22, h * 0.18, 0, 0, Math.PI * 2);
+        sctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        sctx.fill();
+      }
+    } else if (texStyle === 'mosaic') {
       // Giraffe / Cracked Mosaic Leather Tiles (Little Big Snake "Francis" style!)
       sctx.save();
       sctx.beginPath();
@@ -1769,6 +1853,62 @@ window.GameRenderer = (() => {
       return;
     }
 
+    // Berry Beast ("fred") custom sculpted head: creamy snout, spiky red berry helmet & lush green leaf!
+    if (acc === 'berry_beast') {
+      // Creamy rounded snout peeking forward
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.52, 0, radius * 0.68, radius * 0.78, 0, 0, Math.PI * 2);
+      const sg = ctx.createRadialGradient(radius * 0.65, -radius * 0.15, 2, radius * 0.5, 0, radius * 0.8);
+      sg.addColorStop(0, '#fff7dc');
+      sg.addColorStop(0.65, '#e6b87d');
+      sg.addColorStop(1, '#8c4b1e');
+      ctx.fillStyle = sg;
+      ctx.fill();
+      ctx.strokeStyle = '#3b1508';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Glossy red berry cap/helmet behind snout
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.1, 0, radius * 0.84, radius * 0.96, 0, 0, Math.PI * 2);
+      const cg = ctx.createRadialGradient(radius * 0.1, -radius * 0.2, 3, -radius * 0.1, 0, radius * 1.0);
+      cg.addColorStop(0, '#ff6b35');
+      cg.addColorStop(0.55, '#d62828');
+      cg.addColorStop(1, '#5e0b0b');
+      ctx.fillStyle = cg;
+      ctx.fill();
+      ctx.strokeStyle = '#380505';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Dark berry thorns/spikes on helmet
+      for (const [tx, ty] of [[-radius * 0.15, -radius * 0.45], [-radius * 0.15, radius * 0.45], [-radius * 0.48, 0], [radius * 0.12, -radius * 0.22]]) {
+        ctx.beginPath();
+        ctx.arc(tx, ty, radius * 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = '#2d0a0a';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(tx + 1.5, ty - 1.5, radius * 0.045, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffba8a';
+        ctx.fill();
+      }
+
+      // Lush green leaf draping from side of berry cap!
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.05, radius * 0.12);
+      ctx.quadraticCurveTo(radius * 0.25, radius * 0.95, -radius * 0.45, radius * 1.15);
+      ctx.quadraticCurveTo(-radius * 0.42, radius * 0.45, radius * 0.05, radius * 0.12);
+      ctx.closePath();
+      ctx.fillStyle = '#65a30d';
+      ctx.fill();
+      ctx.strokeStyle = '#1a2e05';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.restore();
+      return;
+    }
+
     // General sculpted 3D rounded snake head (broad smooth snout, never pointy!)
     ctx.beginPath();
     ctx.moveTo(radius * 1.08, 0);
@@ -1813,8 +1953,56 @@ window.GameRenderer = (() => {
       ctx.strokeStyle = '#4a2b00';
       ctx.lineWidth = 1.2;
       ctx.stroke();
+    } else if (acc === 'pharaoh') {
+      // Pharaoh Cobra royal blue-gold forehead cobra emblem!
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.55, 0, radius * 0.34, radius * 0.22, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  // Ancient Egyptian Weathered Bandage Collar behind Pharaoh Cobra head (Little Big Snake "bigboss" style!)
+  function drawPharaohCollar(ctx, ptsX, ptsY, count, radius) {
+    if (count < 5) return;
+    const idx1 = Math.min(2, count - 1);
+    const idx2 = Math.min(5, count - 1);
+    const x1 = ptsX[idx1], y1 = ptsY[idx1];
+    const x2 = ptsX[idx2], y2 = ptsY[idx2];
+    const ang = Math.atan2(y1 - y2, x1 - x2);
+
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(ang);
+    const cw = radius * 1.45;
+    const ch = radius * 1.06;
+    ctx.beginPath();
+    ctx.roundRect(-cw * 0.75, -ch, cw, ch * 2, radius * 0.28);
+    const bg = ctx.createLinearGradient(0, -ch, 0, ch);
+    bg.addColorStop(0, '#78501c');
+    bg.addColorStop(0.25, '#e8c47a');
+    bg.addColorStop(0.5, '#f5de9e');
+    bg.addColorStop(0.75, '#d4a656');
+    bg.addColorStop(1, '#5c3a12');
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.strokeStyle = '#3b2208';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Crisscrossing dark ancient bandage & hieroglyph stripes
+    ctx.strokeStyle = 'rgba(48, 26, 8, 0.72)';
+    ctx.lineWidth = Math.max(1.6, radius * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(-cw * 0.65, -ch * 0.65); ctx.lineTo(cw * 0.15, ch * 0.72);
+    ctx.moveTo(-cw * 0.55, ch * 0.65);  ctx.lineTo(cw * 0.2, -ch * 0.55);
+    ctx.moveTo(-cw * 0.25, -ch * 0.92); ctx.lineTo(-cw * 0.25, ch * 0.92);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2073,7 +2261,7 @@ window.GameRenderer = (() => {
     for (let i = 1; i < count; i += lineStep) ctx.lineTo(_ptsX[i], _ptsY[i]);
     if (lineStep > 1) ctx.lineTo(_ptsX[count - 1], _ptsY[count - 1]);
     ctx.strokeStyle = basePal.edge;
-    ctx.lineWidth = radius * 2.04;
+    ctx.lineWidth = radius * 1.72;
     ctx.stroke();
 
     // 3. Layered overlapping painted reptilian diamond scales (Direct 2D Matrix — Zero atan2/sin/cos/translate/rotate!)
@@ -2222,10 +2410,12 @@ window.GameRenderer = (() => {
       ctx.setTransform(baseMatrix);
     }
 
-    // 4b. Sculpted 3D Head + Trailing Pirate Banner!
+    // 4b. Sculpted 3D Head + Trailing Pirate Banner / Pharaoh Collar!
     const headPal = skin.scalePalette ? skin.scalePalette(0) : basePal;
     if (accType === 'pirate') {
       drawPirateBanner(ctx, _ptsX, _ptsY, count, radius, now);
+    } else if (accType === 'pharaoh') {
+      drawPharaohCollar(ctx, _ptsX, _ptsY, count, radius);
     }
     drawSculptedHead(ctx, headX, headY, angle, radius, skin, headPal);
 

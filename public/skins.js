@@ -36,6 +36,60 @@ window.WORM_SKINS = [
   },
   // Iconic Little Big Snake Style Skins (with unique body & head details!)
   {
+    id: 'berry_beast',
+    label: '🍓 Ogu Briesmonis',
+    accessory: 'berry_beast',
+    texStyle: 'berry',
+    aura: '#ff4d2e',
+    roughness: 0.25, metalness: 0.08,
+    scalePalette(i) {
+      const bright = i % 2 === 0;
+      return {
+        edge: '#5c0c08',
+        mid: bright ? '#d62828' : '#b81d18',
+        ridge: bright ? '#ff9f1c' : '#ff6b35'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#d62828' : '#ff6b35'; },
+    emissiveAt() { return '#2b0500'; }
+  },
+  {
+    id: 'grass_snake',
+    label: '🌿 Zāles Čūska',
+    accessory: 'none',
+    texStyle: 'grass',
+    aura: '#65a30d',
+    roughness: 0.22, metalness: 0.06,
+    scalePalette(i) {
+      const stripe = Math.sin(i * 0.55) > 0;
+      return {
+        edge: '#144517',
+        mid: stripe ? '#2f8a22' : '#247019',
+        ridge: stripe ? '#d9f948' : '#a3e635'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#2f8a22' : '#a3e635'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'pharaoh',
+    label: '🏺 Faraona Kobra',
+    accessory: 'pharaoh',
+    texStyle: 'scales',
+    aura: '#facc15',
+    roughness: 0.2, metalness: 0.35,
+    scalePalette(i) {
+      const gold = i % 3 === 0;
+      return {
+        edge: '#784804',
+        mid: gold ? '#eab308' : '#d49406',
+        ridge: gold ? '#fef08a' : '#fde047'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#eab308' : '#fef08a'; },
+    emissiveAt() { return '#2e1c00'; }
+  },
+  {
     id: 'emerald_dragon',
     label: '🐉 Smaragda Pūķis',
     accessory: 'emerald_dragon',
