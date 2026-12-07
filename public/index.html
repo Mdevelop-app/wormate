@@ -143,8 +143,9 @@
 
         <button id="playBtn" class="play-btn" style="margin-top:10px">SPĒLĒT!</button>
 
-        <!-- Minimal 4-Button Utility Bar -->
-        <div class="quick-tools-row quick-tools-compact quick-tools-4">
+        <!-- Minimal 5-Button Utility Bar -->
+        <div class="quick-tools-row quick-tools-compact quick-tools-5">
+          <button id="openFriendsBtn" class="tool-pill-btn"><span>👥</span><small>Draugi</small><span id="friendsNotifDot" class="notif-dot hidden"></span></button>
           <button id="openBattlePassBtn" class="tool-pill-btn"><span>🎖️</span><small>Pass</small><span id="bpNotifDot" class="notif-dot hidden"></span></button>
           <button id="openDailyBtn" class="tool-pill-btn"><span>🎁</span><small>Bonuss</small><span id="dailyNotifDot" class="notif-dot hidden"></span></button>
           <button id="openWheelBtn" class="tool-pill-btn"><span>🎰</span><small>Rats</small></button>
@@ -380,6 +381,50 @@
       <p id="hofSub" class="modal-sub">Labākie spēlētāju rekordi šajā serverī!</p>
       <div id="hofList" class="bp-tiers-list"></div>
       <button id="closeHofBtn" class="play-btn">AIZVĒRT</button>
+    </div>
+  </div>
+
+  <!-- Friends & Online Social Hub Modal -->
+  <div id="friendsModal" class="overlay hidden">
+    <div class="menu-card friends-modal-card">
+      <div class="friends-top-header">
+        <div>
+          <h2 class="modal-title" style="margin-bottom:2px;text-align:left">👥 Draugi</h2>
+          <div id="friendsPlayerHeader" class="friends-player-sub">Spēlētājs • Lvl 1</div>
+        </div>
+        <div class="friends-id-bar">
+          <span class="friends-id-label">Tavs ID:</span>
+          <span id="myPlayerIdBadge" class="friends-id-badge">#00000000</span>
+          <button id="copyMyIdBtn" class="mini-creator-btn" title="Kopēt manu ID">📋</button>
+        </div>
+      </div>
+
+      <div class="friends-grid">
+        <!-- Left Pane: My Friends List & Add/Invite -->
+        <div class="friends-pane">
+          <div id="friendsCountText" class="friends-pane-title">Tev ir 0 draugi no 150</div>
+          <div id="friendsList" class="friends-list"></div>
+          <div class="friend-add-bar">
+            <input id="addFriendInput" type="text" maxlength="20" placeholder="#ID vai vārds..." autocomplete="off" />
+            <button id="addFriendBtn" class="friend-btn-gold" type="button">🔍 Pievienot</button>
+          </div>
+          <button id="inviteFriendModalBtn" class="secondary-btn" type="button" style="margin-top:8px">🔗 Uzaicināt draugu ar saiti</button>
+        </div>
+
+        <!-- Right Pane: Incoming Requests & Online Players -->
+        <div class="friends-pane friends-right-pane">
+          <div class="friends-section">
+            <div class="friends-pane-title">📩 Draudzības uzaicinājumi</div>
+            <div id="friendRequestsList" class="friends-list friends-list-sm"></div>
+          </div>
+          <div class="friends-section">
+            <div class="friends-pane-title">🌐 Tiešsaistē tagad</div>
+            <div id="onlinePlayersList" class="friends-list friends-list-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="closeFriendsBtn" class="play-btn" style="margin-top:12px">AIZVĒRT</button>
     </div>
   </div>
 

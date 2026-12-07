@@ -118,6 +118,20 @@
   const shakeToggle = document.getElementById('shakeToggle');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const resetProfileBtn = document.getElementById('resetProfileBtn');
+  const openFriendsBtn = document.getElementById('openFriendsBtn');
+  const friendsNotifDot = document.getElementById('friendsNotifDot');
+  const friendsModal = document.getElementById('friendsModal');
+  const closeFriendsBtn = document.getElementById('closeFriendsBtn');
+  const friendsPlayerHeader = document.getElementById('friendsPlayerHeader');
+  const myPlayerIdBadge = document.getElementById('myPlayerIdBadge');
+  const copyMyIdBtn = document.getElementById('copyMyIdBtn');
+  const friendsCountText = document.getElementById('friendsCountText');
+  const friendsListEl = document.getElementById('friendsList');
+  const addFriendInput = document.getElementById('addFriendInput');
+  const addFriendBtn = document.getElementById('addFriendBtn');
+  const inviteFriendModalBtn = document.getElementById('inviteFriendModalBtn');
+  const friendRequestsListEl = document.getElementById('friendRequestsList');
+  const onlinePlayersListEl = document.getElementById('onlinePlayersList');
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
@@ -298,10 +312,21 @@
   }
   roomInput.value = localStorage.getItem('wormate_room') || '';
 
-  // Auto-join friend's room & mode from URL invite link (?room=KODS&mode=classic)
+  // Auto-join friend's room & mode from URL invite link (?room=KODS&mode=classic&addFriend=#ID)
   const urlParams = new URLSearchParams(location.search);
   const urlRoom = urlParams.get('room');
   const urlMode = urlParams.get('mode');
+  const urlAddFriend = urlParams.get('addFriend');
+  const urlAddName = urlParams.get('addName');
+  if (urlAddFriend && /^#\d{6,10}$/.test(urlAddFriend.trim())) {
+    const fId = urlAddFriend.trim();
+    const myId = Prog.getProfile().playerId;
+    if (fId !== myId && Prog.addFriendEntry) {
+      const fName = (urlAddName || fId).trim().slice(0, 16);
+      Prog.addFriendEntry({ id: fId, name: fName, level: 1 });
+      setTimeout(() => showEventBanner(`👥 ${fName} (${fId}) pievienots taviem draugiem!`), 900);
+    }
+  }
   if (urlRoom) {
     const cleanR = urlRoom.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
     if (cleanR) {
@@ -1042,6 +1067,255 @@
     closeHofBtn.addEventListener('click', () => hofModal.classList.add('hidden'));
   }
 
+  // Friends & Online Social Hub
+  let onlinePlayersList = [];
+  const incomingFriendReqs = [];
+
+  function sendIdentify() {
+    if (localEngine || !ws || ws.readyState !== 1) return;
+    const p = Prog.getProfile();
+    const nick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+    sendMsg({ type: 'identify', playerId: p.playerId, name: nick, level: p.level || 1 });
+  }
+
+  if (nicknameInput) {
+    nicknameInput.addEventListener('blur', () => {
+      localStorage.setItem('wormate_nick', nicknameInput.value.trim().slice(0, 16));
+      sendIdentify();
+    });
+  }
+
+  function updateFriendsNotifDot() {
+    if (friendsNotifDot) {
+      friendsNotifDot.classList.toggle('hidden', incomingFriendReqs.length === 0);
+    }
+  }
+
+  function renderFriendsModal() {
+    if (!friendsModal) return;
+    const p = Prog.getProfile();
+    const myNick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+    if (friendsPlayerHeader) friendsPlayerHeader.textContent = `${myNick} • Lvl ${p.level || 1}`;
+    if (myPlayerIdBadge) myPlayerIdBadge.textContent = p.playerId || '#00000000';
+
+    const friends = Array.isArray(p.friends) ? p.friends : [];
+    if (friendsCountText) friendsCountText.textContent = `Tev ir ${friends.length} draugi no 150`;
+
+    const onlineById = new Map();
+    for (const op of onlinePlayersList) onlineById.set(op.id, op);
+
+    // 1. Friends list
+    if (friendsListEl) {
+      if (friends.length === 0) {
+        friendsListEl.innerHTML = `<div class="friends-empty">Vēl nav pievienotu draugu.<br>Ievadi drauga #ID vai uzaicini ar saiti!</div>`;
+      } else {
+        const sorted = [...friends].sort((a, b) => (onlineById.has(b.id) ? 1 : 0) - (onlineById.has(a.id) ? 1 : 0));
+        friendsListEl.innerHTML = sorted.map(f => {
+          const on = onlineById.get(f.id);
+          const displayName = (on && on.name) ? on.name : (f.name || f.id);
+          const displayLvl = (on && on.level) ? on.level : (f.level || 1);
+          let statusHtml = `<span class="friend-status offline">⚪ Bezsaistē</span>`;
+          let joinBtnHtml = '';
+          if (on) {
+            if (on.playing && on.room) {
+              statusHtml = `<span class="friend-status online">🟢 Spēlē (${escapeHtml(on.room)})</span>`;
+              joinBtnHtml = `<button class="friend-action-btn join" data-join-room="${escapeHtml(on.room)}" data-join-mode="${escapeHtml(on.mode || 'classic')}">🎮 Pievienoties</button>`;
+            } else {
+              statusHtml = `<span class="friend-status online">🟢 Tiešsaistē</span>`;
+            }
+          }
+          return `
+            <div class="friend-row ${on ? 'online' : ''}">
+              <div class="friend-info">
+                <div class="friend-name">${escapeHtml(displayName)}</div>
+                <div class="friend-meta">
+                  <span>Lvl ${displayLvl}</span>
+                  <span>• ${escapeHtml(f.id)}</span>
+                  <span>• ${statusHtml}</span>
+                </div>
+              </div>
+              <div class="friend-actions">
+                ${joinBtnHtml}
+                <button class="friend-action-btn del" data-del-friend="${escapeHtml(f.id)}" title="Dzēst draugu">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // 2. Incoming requests
+    if (friendRequestsListEl) {
+      if (incomingFriendReqs.length === 0) {
+        friendRequestsListEl.innerHTML = `<div class="friends-empty">Draudzības uzaicinājumi parādīsies šeit</div>`;
+      } else {
+        friendRequestsListEl.innerHTML = incomingFriendReqs.map(req => `
+          <div class="friend-row online">
+            <div class="friend-info">
+              <div class="friend-name">${escapeHtml(req.fromName)}</div>
+              <div class="friend-meta">Lvl ${req.fromLevel || 1} • ${escapeHtml(req.fromId)}</div>
+            </div>
+            <div class="friend-actions">
+              <button class="friend-action-btn join" data-accept-id="${escapeHtml(req.fromId)}" data-accept-name="${escapeHtml(req.fromName)}" data-accept-lvl="${req.fromLevel || 1}">✅</button>
+              <button class="friend-action-btn decline" data-decline-id="${escapeHtml(req.fromId)}">✖️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 3. Online players (excluding self and existing friends)
+    if (onlinePlayersListEl) {
+      const friendIds = new Set(friends.map(f => f.id));
+      const others = onlinePlayersList.filter(op => op.id !== p.playerId && !friendIds.has(op.id));
+      if (localEngine) {
+        onlinePlayersListEl.innerHTML = `<div class="friends-empty">Lokālajā režīmā tiešsaistes spēlētāji nav pieejami.<br>Uzaicini draugus serverī!</div>`;
+      } else if (others.length === 0) {
+        onlinePlayersListEl.innerHTML = `<div class="friends-empty">Uzaicini draugus spēlēt kopā!</div>`;
+      } else {
+        onlinePlayersListEl.innerHTML = others.map(op => `
+          <div class="friend-row">
+            <div class="friend-info">
+              <div class="friend-name">${escapeHtml(op.name)}</div>
+              <div class="friend-meta">Lvl ${op.level || 1} • ${op.playing && op.room ? `🟢 ${escapeHtml(op.room)}` : '🟢 Tiešsaistē'}</div>
+            </div>
+            <div class="friend-actions">
+              <button class="friend-action-btn add" data-send-req="${escapeHtml(op.id)}">+ Pievienot</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+    updateFriendsNotifDot();
+  }
+
+  function submitAddFriend(rawTarget) {
+    const target = String(rawTarget || '').trim();
+    if (!target) return;
+    const p = Prog.getProfile();
+    if (target.toUpperCase() === (p.playerId || '').toUpperCase()) {
+      showEventBanner('😄 Nevari pievienot pats sevi!');
+      return;
+    }
+    if (!localEngine && ws && ws.readyState === 1) {
+      sendMsg({ type: 'friend_request', target });
+    } else if (/^#\d{6,10}$/.test(target)) {
+      Prog.addFriendEntry({ id: target, name: target, level: 1 });
+      showEventBanner(`👥 ${target} pievienots draugu sarakstam!`);
+      renderFriendsModal();
+    } else {
+      showEventBanner('⚠️ Ievadi drauga 8-ciparu #ID (piem., #12345678)!');
+    }
+  }
+
+  if (openFriendsBtn && friendsModal) {
+    openFriendsBtn.addEventListener('click', () => {
+      sendIdentify();
+      renderFriendsModal();
+      friendsModal.classList.remove('hidden');
+    });
+  }
+  if (closeFriendsBtn && friendsModal) {
+    closeFriendsBtn.addEventListener('click', () => friendsModal.classList.add('hidden'));
+  }
+  if (copyMyIdBtn) {
+    copyMyIdBtn.addEventListener('click', () => {
+      const id = Prog.getProfile().playerId || '#00000000';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(id).then(() => showEventBanner(`📋 Tavs ID ${id} nokopēts!`)).catch(() => showEventBanner(`📋 Tavs ID: ${id}`));
+      } else {
+        showEventBanner(`📋 Tavs ID: ${id}`);
+      }
+    });
+  }
+  if (addFriendBtn && addFriendInput) {
+    addFriendBtn.addEventListener('click', () => {
+      submitAddFriend(addFriendInput.value);
+      addFriendInput.value = '';
+    });
+    addFriendInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        submitAddFriend(addFriendInput.value);
+        addFriendInput.value = '';
+      }
+    });
+  }
+  if (inviteFriendModalBtn) {
+    inviteFriendModalBtn.addEventListener('click', () => {
+      let code = roomInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
+      if (!code || code === 'PUBLIC') {
+        code = 'LV' + Math.floor(100 + Math.random() * 900);
+        roomInput.value = code;
+      }
+      const p = Prog.getProfile();
+      const nick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&mode=${encodeURIComponent(selectedMode)}&addFriend=${encodeURIComponent(p.playerId)}&addName=${encodeURIComponent(nick)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showEventBanner(`🔗 Drauga uzaicinājuma saite (istaba "${code}" + tavs ID) nokopēta!`);
+        }).catch(() => showEventBanner(`🔗 Istaba: ${code} • ID: ${p.playerId}`));
+      } else {
+        showEventBanner(`🔗 Istaba: ${code} • ID: ${p.playerId}`);
+      }
+    });
+  }
+  if (friendsListEl) {
+    friendsListEl.addEventListener('click', (e) => {
+      const joinBtn = e.target.closest('[data-join-room]');
+      if (joinBtn) {
+        roomInput.value = joinBtn.dataset.joinRoom || '';
+        const mode = joinBtn.dataset.joinMode;
+        if (mode && ['classic', 'team', 'royale'].includes(mode)) {
+          selectedMode = mode;
+          syncSelectorUI();
+        }
+        friendsModal.classList.add('hidden');
+        joinGame();
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-friend]');
+      if (delBtn) {
+        Prog.removeFriendEntry(delBtn.dataset.delFriend);
+        renderFriendsModal();
+      }
+    });
+  }
+  if (friendRequestsListEl) {
+    friendRequestsListEl.addEventListener('click', (e) => {
+      const accBtn = e.target.closest('[data-accept-id]');
+      if (accBtn) {
+        const id = accBtn.dataset.acceptId;
+        const name = accBtn.dataset.acceptName || id;
+        const lvl = Number(accBtn.dataset.acceptLvl || 1);
+        Prog.addFriendEntry({ id, name, level: lvl });
+        sendMsg({ type: 'friend_accept', toId: id });
+        const idx = incomingFriendReqs.findIndex(r => r.fromId === id);
+        if (idx !== -1) incomingFriendReqs.splice(idx, 1);
+        Audio.playLevelUp();
+        showEventBanner(`🎉 ${name} pievienots taviem draugiem!`);
+        renderFriendsModal();
+        return;
+      }
+      const decBtn = e.target.closest('[data-decline-id]');
+      if (decBtn) {
+        const id = decBtn.dataset.declineId;
+        const idx = incomingFriendReqs.findIndex(r => r.fromId === id);
+        if (idx !== -1) incomingFriendReqs.splice(idx, 1);
+        renderFriendsModal();
+      }
+    });
+  }
+  if (onlinePlayersListEl) {
+    onlinePlayersListEl.addEventListener('click', (e) => {
+      const reqBtn = e.target.closest('[data-send-req]');
+      if (reqBtn) {
+        submitAddFriend(reqBtn.dataset.sendReq);
+        reqBtn.disabled = true;
+        reqBtn.textContent = 'Nosūtīts ✓';
+      }
+    });
+  }
+
   if (claimDailyBtn) {
     claimDailyBtn.addEventListener('click', () => {
       Audio.unlock();
@@ -1428,6 +1702,47 @@
         serverHofList = msg.list;
         if (hofModal && !hofModal.classList.contains('hidden')) renderHofModal();
       }
+    } else if (msg.type === 'presence') {
+      if (Array.isArray(msg.online)) {
+        onlinePlayersList = msg.online;
+        // Refresh cached names/levels of friends who are online
+        const p = Prog.getProfile();
+        if (Array.isArray(p.friends) && p.friends.length > 0) {
+          for (const op of onlinePlayersList) {
+            const existing = p.friends.find(f => f.id === op.id);
+            if (existing && (existing.name !== op.name || existing.level !== op.level)) {
+              Prog.addFriendEntry({ id: op.id, name: op.name, level: op.level });
+            }
+          }
+        }
+        if (friendsModal && !friendsModal.classList.contains('hidden')) renderFriendsModal();
+      }
+    } else if (msg.type === 'friend_request') {
+      if (msg.fromId && !incomingFriendReqs.some(r => r.fromId === msg.fromId)) {
+        incomingFriendReqs.push({ fromId: msg.fromId, fromName: msg.fromName || msg.fromId, fromLevel: msg.fromLevel || 1 });
+        updateFriendsNotifDot();
+        Audio.playEmote();
+        showEventBanner(`📩 ${msg.fromName || msg.fromId} vēlas pievienot tevi draugos! (Atver 👥 Draugi)`);
+        if (friendsModal && !friendsModal.classList.contains('hidden')) renderFriendsModal();
+      }
+    } else if (msg.type === 'friend_req_sent') {
+      showEventBanner(`📨 Draudzības uzaicinājums nosūtīts: ${msg.toName}!`);
+    } else if (msg.type === 'friend_req_offline') {
+      const t = String(msg.target || '').trim();
+      if (/^#\d{6,10}$/.test(t)) {
+        Prog.addFriendEntry({ id: t, name: t, level: 1 });
+        showEventBanner(`👤 ${t} pievienots sarakstam (pašlaik bezsaistē)`);
+        if (friendsModal && !friendsModal.classList.contains('hidden')) renderFriendsModal();
+      } else {
+        showEventBanner(`⚠️ Spēlētājs "${t}" pašlaik nav tiešsaistē. Ievadi viņa #ID!`);
+      }
+    } else if (msg.type === 'friend_accepted') {
+      if (msg.byId) {
+        Prog.addFriendEntry({ id: msg.byId, name: msg.byName || msg.byId, level: msg.byLevel || 1 });
+        Audio.playLevelUp();
+        showEventBanner(`🎉 ${msg.byName || msg.byId} pieņēma tavu draudzības uzaicinājumu!`);
+        if (friendsModal && !friendsModal.classList.contains('hidden')) renderFriendsModal();
+      }
     } else if (msg.type === 'joined') {
       myWormId = msg.wormId;
       isPlaying = true;
@@ -1692,6 +2007,7 @@
       everConnectedWS = true;
       connBanner.classList.add('hidden');
       setModeBadge(true, 0, 'PUBLIC');
+      sendIdentify();
     });
 
     ws.addEventListener('message', (ev) => {
@@ -1716,6 +2032,7 @@
 
   function joinGame() {
     if (!connected) return;
+    sendIdentify();
     const skin = window.WORM_SKINS[selectedSkinIdx];
     if (!Prog.isSkinUnlocked(skin)) return;
     Audio.unlock();

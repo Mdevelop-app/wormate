@@ -116,6 +116,10 @@ window.GameProgression = (() => {
     ];
   }
 
+  function generatePlayerId() {
+    return '#' + String(Math.floor(10000000 + Math.random() * 89999999));
+  }
+
   function load() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch {}
@@ -147,6 +151,8 @@ window.GameProgression = (() => {
         bpClaimed: [],
         dailyStreak: 0,
         lastDailyClaimDay: '',
+        playerId: generatePlayerId(),
+        friends: [],
         missionDay: today,
         missions: createDailyMissions()
       };
@@ -166,6 +172,8 @@ window.GameProgression = (() => {
     if (!Array.isArray(data.bpClaimed)) data.bpClaimed = [];
     if (typeof data.dailyStreak !== 'number') data.dailyStreak = 0;
     if (typeof data.lastDailyClaimDay !== 'string') data.lastDailyClaimDay = '';
+    if (typeof data.playerId !== 'string' || !data.playerId.startsWith('#')) data.playerId = generatePlayerId();
+    if (!Array.isArray(data.friends)) data.friends = [];
     if (typeof data.lastFreeSpinDay !== 'string') data.lastFreeSpinDay = '';
     if (typeof data.rubies !== 'number') data.rubies = 5;
     if (typeof data.trophies !== 'number') data.trophies = 0;
@@ -334,6 +342,34 @@ window.GameProgression = (() => {
     const leveledUp = addXP(xpGained);
     saveNow();
     return { earned, xpGained, trophiesGained, leveledUp, isNewRecord };
+  }
+
+  function addFriendEntry({ id, name, level = 1 }) {
+    if (!id || id === profile.playerId) return false;
+    const cleanId = id.startsWith('#') ? id.slice(0, 12) : ('#' + id.slice(0, 11));
+    const existing = profile.friends.find(f => f.id === cleanId);
+    if (existing) {
+      if (name) existing.name = name;
+      if (level) existing.level = level;
+      saveNow();
+      return false;
+    }
+    if (profile.friends.length >= 150) return false;
+    profile.friends.push({
+      id: cleanId,
+      name: (name || cleanId).slice(0, 16),
+      level: level || 1,
+      lastSeen: Date.now()
+    });
+    saveNow();
+    return true;
+  }
+
+  function removeFriendEntry(id) {
+    const before = profile.friends.length;
+    profile.friends = profile.friends.filter(f => f.id !== id);
+    if (profile.friends.length !== before) saveNow();
+    return profile.friends.length !== before;
   }
 
   function resetProfile() {
@@ -519,6 +555,8 @@ window.GameProgression = (() => {
     recordScore,
     recordKill,
     recordRunFinish,
-    resetProfile
+    resetProfile,
+    addFriendEntry,
+    removeFriendEntry
   };
 })();

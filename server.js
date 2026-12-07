@@ -1368,9 +1368,30 @@ app.use(express.static(path.join(__dirname, 'public')));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, perMessageDeflate: false });
 
+function broadcastPresence() {
+  const online = [];
+  for (const [, cl] of clients) {
+    if (!cl.playerId) continue;
+    const activeRoom = cl.roomKey ? rooms.get(cl.roomKey) : null;
+    const isPlaying = Boolean(activeRoom && cl.wormId && activeRoom.worms.has(cl.wormId));
+    online.push({
+      id: cl.playerId,
+      name: cl.name || 'Spēlētājs',
+      level: cl.level || 1,
+      room: activeRoom ? activeRoom.code : 'PUBLIC',
+      mode: activeRoom ? activeRoom.mode : 'classic',
+      playing: isPlaying
+    });
+  }
+  const payload = JSON.stringify({ type: 'presence', online });
+  for (const ws of clients.keys()) {
+    if (ws.readyState === 1) ws.send(payload);
+  }
+}
+
 wss.on('connection', (ws) => {
   const { key, room } = getOrCreateRoom('PUBLIC', 'classic');
-  const client = { id: nextId++, roomKey: key, wormId: null };
+  const client = { id: nextId++, roomKey: key, wormId: null, playerId: null, name: 'Spēlētājs', level: 1 };
   clients.set(ws, client);
   room.clients.add(ws);
 
@@ -1381,7 +1402,53 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
 
-    if (msg.type === 'join') {
+    if (msg.type === 'identify') {
+      if (typeof msg.playerId === 'string' && msg.playerId.startsWith('#')) {
+        client.playerId = msg.playerId.slice(0, 12);
+      }
+      if (typeof msg.name === 'string' && msg.name.trim()) client.name = msg.name.trim().slice(0, 16);
+      if (typeof msg.level === 'number') client.level = Math.max(1, Math.floor(msg.level));
+      broadcastPresence();
+    } else if (msg.type === 'friend_request') {
+      const targetQuery = typeof msg.target === 'string' ? msg.target.trim() : '';
+      if (!targetQuery || !client.playerId) return;
+      let targetWs = null, targetClient = null;
+      for (const [ows, ocl] of clients) {
+        if (ows === ws || !ocl.playerId) continue;
+        if (ocl.playerId.toLowerCase() === targetQuery.toLowerCase() ||
+            ('#' + targetQuery).toLowerCase() === ocl.playerId.toLowerCase() ||
+            (ocl.name && ocl.name.toLowerCase() === targetQuery.toLowerCase())) {
+          targetWs = ows;
+          targetClient = ocl;
+          break;
+        }
+      }
+      if (targetWs && targetWs.readyState === 1) {
+        targetWs.send(JSON.stringify({
+          type: 'friend_request',
+          fromId: client.playerId,
+          fromName: client.name || 'Spēlētājs',
+          fromLevel: client.level || 1
+        }));
+        ws.send(JSON.stringify({ type: 'friend_req_sent', toName: targetClient.name, toId: targetClient.playerId }));
+      } else {
+        ws.send(JSON.stringify({ type: 'friend_req_offline', target: targetQuery }));
+      }
+    } else if (msg.type === 'friend_accept') {
+      const targetId = typeof msg.toId === 'string' ? msg.toId : '';
+      if (!targetId || !client.playerId) return;
+      for (const [ows, ocl] of clients) {
+        if (ocl.playerId === targetId && ows.readyState === 1) {
+          ows.send(JSON.stringify({
+            type: 'friend_accepted',
+            byId: client.playerId,
+            byName: client.name || 'Spēlētājs',
+            byLevel: client.level || 1
+          }));
+          break;
+        }
+      }
+    } else if (msg.type === 'join') {
       const target = getOrCreateRoom(msg.room, msg.mode);
       if (client.roomKey !== target.key) moveClientToRoom(ws, target.key, target.room);
       const activeRoom = target.room;
@@ -1397,7 +1464,9 @@ wss.on('connection', (ws) => {
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
       const worm = activeRoom.createWorm({ name, skin, trail, hat, clanTag, clanColor, startBoost, ultType, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
+      client.name = name;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));
+      broadcastPresence();
     } else if (msg.type === 'input') {
       if (!client.wormId || !client.roomKey) return;
       const activeRoom = rooms.get(client.roomKey);
@@ -1437,6 +1506,7 @@ wss.on('connection', (ws) => {
       if (activeRoom.clients.size === 0 && client.roomKey !== 'classic:PUBLIC') rooms.delete(client.roomKey);
     }
     clients.delete(ws);
+    broadcastPresence();
   });
 });
 
