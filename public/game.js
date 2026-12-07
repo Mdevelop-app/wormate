@@ -1076,21 +1076,12 @@
     closeHofBtn.addEventListener('click', () => hofModal.classList.add('hidden'));
   }
 
-  // Server Ping & Region Selector (Real WebSocket RTT)
+  // Server Ping & Region Indicator (Real WebSocket RTT — Single Frankfurt Server)
   let currentPingMs = null;
   let pingSamples = [];
-  let serverRegionName = 'eu_Riga';
+  let serverRegionName = 'eu_Frankfurt';
   let serverOnlineCount = 0;
-  let selectedServerShard = localStorage.getItem('wormate_shard') || 'Auto';
   let pingIntervalId = null;
-
-  const SERVER_SHARDS = [
-    { id: 'Auto', label: 'Auto', room: '' },
-    { id: 'eu_Riga', label: 'eu_Riga', room: 'EU_RIGA' },
-    { id: 'eu_Stockholm', label: 'eu_Stockholm', room: 'EU_STOCK' },
-    { id: 'eu_Frankfurt', label: 'eu_Frankfurt', room: 'EU_FRANK' },
-    { id: 'eu_Amsterdam', label: 'eu_Amsterdam', room: 'EU_AMST' }
-  ];
 
   function getPingClass(ms) {
     if (ms === null || ms === undefined) return 'sig-4';
@@ -1133,10 +1124,11 @@
     const avgPing = pingSamples.length > 0
       ? Math.round(pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length)
       : currentPingMs;
-    if (serverActiveLabel) serverActiveLabel.textContent = selectedServerShard;
+    const label = localEngine ? 'Lokāli' : (serverRegionName || 'eu_Frankfurt');
+    if (serverActiveLabel) serverActiveLabel.textContent = label;
     if (serverPopMeta) {
       if (localEngine) {
-        serverPopMeta.textContent = '0ms (Lokāli)';
+        serverPopMeta.textContent = '0ms';
         serverPopMeta.style.color = '#4ade80';
       } else if (currentPingMs !== null) {
         serverPopMeta.textContent = `${currentPingMs}ms`;
@@ -1152,25 +1144,19 @@
     const msText = baseMs !== null ? `${baseMs}ms` : '--';
     const msCol = getPingColor(baseMs);
 
-    serverOptionsList.innerHTML = SERVER_SHARDS.map(s => {
-      const active = selectedServerShard === s.id;
-      const rightHtml = s.id === 'Auto'
-        ? `<span class="server-opt-right" style="color:${msCol}">${msText}</span>`
-        : `<span class="server-opt-right"><span class="sig-bars ${sigCls}"><i></i><i></i><i></i><i></i></span><span style="color:${msCol}">${msText}</span></span>`;
-      return `
-        <button class="server-opt ${active ? 'active' : ''}" type="button" data-shard="${s.id}">
-          <span>${active ? '• ' : ''}${s.label}</span>
-          ${rightHtml}
-        </button>
-      `;
-    }).join('');
+    serverOptionsList.innerHTML = `
+      <button class="server-opt active" type="button" data-refresh-ping="1">
+        <span>• ${escapeHtml(label)}</span>
+        <span class="server-opt-right"><span class="sig-bars ${sigCls}"><i></i><i></i><i></i><i></i></span><span style="color:${msCol}">${msText}</span></span>
+      </button>
+    `;
 
     if (serverPopFoot) {
       if (localEngine) {
         serverPopFoot.textContent = 'Lokālais režīms (bez servera) • 0ms aizture';
       } else {
         const hostTxt = location.host || 'localhost';
-        serverPopFoot.textContent = `Serveris: ${hostTxt} (${serverRegionName}) • Vid. pings: ${avgPing !== null ? avgPing + 'ms' : '--'} • Tiešsaistē: ${serverOnlineCount}`;
+        serverPopFoot.textContent = `Serveris: ${hostTxt} • Vid. pings: ${avgPing !== null ? avgPing + 'ms' : '--'} • Tiešsaistē: ${serverOnlineCount}`;
       }
     }
   }
@@ -1205,19 +1191,10 @@
 
   if (serverOptionsList) {
     serverOptionsList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-shard]');
+      const btn = e.target.closest('[data-refresh-ping]');
       if (!btn) return;
-      const shard = SERVER_SHARDS.find(s => s.id === btn.dataset.shard);
-      if (!shard) return;
-      selectedServerShard = shard.id;
-      localStorage.setItem('wormate_shard', selectedServerShard);
-      if (roomInput) {
-        roomInput.value = shard.room;
-        localStorage.setItem('wormate_room', shard.room);
-      }
+      sendPing();
       renderServerPopover();
-      if (serverPopover) serverPopover.classList.add('hidden');
-      showEventBanner(`🌐 Izvēlēts reģions: ${shard.label}`);
     });
   }
 

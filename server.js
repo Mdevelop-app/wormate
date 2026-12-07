@@ -1407,7 +1407,7 @@ wss.on('connection', (ws) => {
         ws.send(JSON.stringify({
           type: 'pong',
           t: msg.t,
-          region: process.env.SERVER_REGION || 'eu_Riga',
+          region: process.env.SERVER_REGION || 'eu_Frankfurt',
           online: clients.size
         }));
       }
