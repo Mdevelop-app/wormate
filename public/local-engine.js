@@ -9,12 +9,12 @@ window.LocalGameEngine = class LocalGameEngine {
     this.mode = 'classic';
     this.TICK_RATE = 30;
     this.DT = 1 / this.TICK_RATE;
-    this.TARGET_FOOD_COUNT = 1650;
-    this.TARGET_POWERUP_COUNT = 36;
-    this.TARGET_BUG_COUNT = 32;
-    this.TARGET_DRAGONFLY_COUNT = 15;
-    this.TARGET_CHEST_COUNT = 14;
-    this.MIN_TOTAL_WORMS = 22;
+    this.TARGET_FOOD_COUNT = 2800;
+    this.TARGET_POWERUP_COUNT = 48;
+    this.TARGET_BUG_COUNT = 44;
+    this.TARGET_DRAGONFLY_COUNT = 20;
+    this.TARGET_CHEST_COUNT = 18;
+    this.MIN_TOTAL_WORMS = 26;
 
     this.SKIN_IDS = (window.WORM_SKINS || []).map(s => s.id);
     if (this.SKIN_IDS.length === 0) this.SKIN_IDS = ['rainbow'];
@@ -93,6 +93,8 @@ window.LocalGameEngine = class LocalGameEngine {
     this.frameCount = 0;
     this.foodGrid = new Map();
     this.foodGridActive = [];
+    this.foodClusters = [];
+    for (let i = 0; i < 16; i++) this.foodClusters.push(this.randomPointInCircle(this.worldRadius * 0.82));
     for (let i = 0; i < this.TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < this.TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
     for (let i = 0; i < this.TARGET_BUG_COUNT; i++) this.spawnCreature('beetle');
@@ -177,7 +179,17 @@ window.LocalGameEngine = class LocalGameEngine {
 
   spawnFood(x, y, forcedType = null, isLoot = false, forcedValue = null) {
     const maxR = Math.max(120, this.worldRadius - 80);
-    const pos = (x !== undefined && y !== undefined) ? { x, y } : this.randomPointInCircle(maxR);
+    let pos;
+    if (x !== undefined && y !== undefined) {
+      pos = { x, y };
+    } else if (this.foodClusters && this.foodClusters.length > 0 && Math.random() < 0.42) {
+      const cl = this.foodClusters[Math.floor(Math.random() * this.foodClusters.length)];
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 460;
+      pos = { x: cl.x + Math.cos(a) * r, y: cl.y + Math.sin(a) * r };
+    } else {
+      pos = this.randomPointInCircle(maxR);
+    }
     const dist = Math.hypot(pos.x, pos.y);
     if (dist > maxR) { const s = maxR / dist; pos.x *= s; pos.y *= s; }
     const ft = forcedType ? this.FOOD_TYPES.find(f => f.type === forcedType) || this.pickFoodType() : this.pickFoodType(isLoot);

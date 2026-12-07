@@ -9,12 +9,12 @@ const BASE_WORLD_RADIUS = 6400;
 const BR_MIN_RADIUS = 850;
 const TICK_RATE = 60;
 let DT = 1 / TICK_RATE;
-const TARGET_FOOD_COUNT = 1850;
-const TARGET_POWERUP_COUNT = 38;
-const TARGET_BUG_COUNT = 34;
-const TARGET_DRAGONFLY_COUNT = 16;
-const TARGET_CHEST_COUNT = 14;
-const MIN_TOTAL_WORMS = 22;
+const TARGET_FOOD_COUNT = 3200;
+const TARGET_POWERUP_COUNT = 52;
+const TARGET_BUG_COUNT = 48;
+const TARGET_DRAGONFLY_COUNT = 22;
+const TARGET_CHEST_COUNT = 20;
+const MIN_TOTAL_WORMS = 26;
 
 const SKIN_IDS = [
   'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
@@ -174,6 +174,8 @@ class GameRoom {
     this.mapEventTimer = 26;
     this.brResetTimer = 0;
     this.brWinner = null;
+    this.foodClusters = [];
+    for (let i = 0; i < 16; i++) this.foodClusters.push(randomPointInCircle(this.worldRadius * 0.82));
 
     for (let i = 0; i < TARGET_FOOD_COUNT; i++) this.spawnFood();
     for (let i = 0; i < TARGET_POWERUP_COUNT; i++) this.spawnPowerup();
@@ -185,7 +187,17 @@ class GameRoom {
 
   spawnFood(x, y, forcedType = null, isLoot = false, forcedValue = null) {
     const maxR = Math.max(120, this.worldRadius - 80);
-    const pos = (x !== undefined && y !== undefined) ? { x, y } : randomPointInCircle(maxR);
+    let pos;
+    if (x !== undefined && y !== undefined) {
+      pos = { x, y };
+    } else if (this.foodClusters && this.foodClusters.length > 0 && Math.random() < 0.42) {
+      const cl = this.foodClusters[Math.floor(Math.random() * this.foodClusters.length)];
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 460;
+      pos = { x: cl.x + Math.cos(a) * r, y: cl.y + Math.sin(a) * r };
+    } else {
+      pos = randomPointInCircle(maxR);
+    }
     const dist = Math.hypot(pos.x, pos.y);
     if (dist > maxR) {
       const scale = maxR / dist;
