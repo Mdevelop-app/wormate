@@ -20,7 +20,18 @@ const SKIN_IDS = [
   'custom', 'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'rainbow',
   'dragon', 'cyber', 'latvia', 'bumblebee', 'magma',
   'galaxy', 'watermelon', 'candycane', 'berry',
-  'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
+  'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss',
+  'classic_green', 'classic_blue', 'classic_red', 'classic_yellow',
+  'classic_purple', 'classic_orange', 'classic_pink', 'classic_coral'
+];
+const CLASSIC_BOT_SKINS = [
+  'classic_green', 'classic_blue', 'classic_red', 'classic_yellow',
+  'classic_purple', 'classic_orange', 'classic_pink', 'classic_coral',
+  'watermelon', 'candycane', 'berry', 'rainbow', 'bumblebee'
+];
+const EPIC_BOT_SKINS = [
+  'cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'dragon', 'cyber',
+  'latvia', 'magma', 'galaxy', 'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'
 ];
 
 const BOT_NAMES = [
@@ -375,10 +386,11 @@ class GameRoom {
     const name = available.length > 0
       ? available[Math.floor(Math.random() * available.length)]
       : `Bots #${randInt(10, 99)}`;
-    const skin = SKIN_IDS[Math.floor(Math.random() * 10)];
-    const botHats = ['none', 'none', 'none', 'shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
-    const hat = botHats[Math.floor(Math.random() * botHats.length)];
-    const botClans = ['', '', '', '', 'LV', 'PRO', 'VIP', 'BOSS'];
+    const skinPool = Math.random() < 0.65 ? CLASSIC_BOT_SKINS : EPIC_BOT_SKINS;
+    const skin = skinPool[Math.floor(Math.random() * skinPool.length)];
+    const botHats = ['shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const hat = Math.random() < 0.25 ? botHats[Math.floor(Math.random() * botHats.length)] : 'none';
+    const botClans = ['', '', '', '', '', '', 'LV', 'PRO', 'VIP'];
     const botClanColors = ['#00f5d4', '#ffbe0b', '#ff4d94', '#70ff4d', '#a78bfa'];
     const clanTag = botClans[Math.floor(Math.random() * botClans.length)];
     const clanColor = botClanColors[Math.floor(Math.random() * botClanColors.length)];

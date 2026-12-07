@@ -330,6 +330,87 @@ window.WORM_SKINS = [
     },
     colorAt(i) { return ['#ff006e', '#8338ec', '#00f5d4', '#3a0ca3'][i % 4]; },
     emissiveAt(i) { return i % 2 === 0 ? '#4a0033' : '#003545'; }
+  },
+  // Clean Classic Vibrant Snakes (no horns/flames — great arena variety!)
+  {
+    id: 'classic_green',
+    label: '🍏 Klasiski Zaļā',
+    accessory: 'none',
+    aura: '#52d94e',
+    roughness: 0.25, metalness: 0.08,
+    scalePalette(i) { return { edge: '#0f3d16', mid: i % 2 === 0 ? '#2ec947' : '#25a83b', ridge: '#a8ff78' }; },
+    colorAt(i) { return i % 2 === 0 ? '#2ec947' : '#52d94e'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_blue',
+    label: '🌊 Okeāna Zilā',
+    accessory: 'none',
+    aura: '#3a86ff',
+    roughness: 0.22, metalness: 0.1,
+    scalePalette(i) { return { edge: '#0a224d', mid: i % 2 === 0 ? '#2678f5' : '#1b5fd1', ridge: '#8ecae6' }; },
+    colorAt(i) { return i % 2 === 0 ? '#2678f5' : '#4ea8de'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_red',
+    label: '🍓 Rubīna Sarkanā',
+    accessory: 'none',
+    aura: '#ff4d6d',
+    roughness: 0.22, metalness: 0.1,
+    scalePalette(i) { return { edge: '#4d0815', mid: i % 2 === 0 ? '#e63956' : '#c92642', ridge: '#ff9ebb' }; },
+    colorAt(i) { return i % 2 === 0 ? '#e63956' : '#ff5c7c'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_yellow',
+    label: '🍋 Saules Dzeltenā',
+    accessory: 'none',
+    aura: '#ffbe0b',
+    roughness: 0.22, metalness: 0.1,
+    scalePalette(i) { return { edge: '#5c3c00', mid: i % 2 === 0 ? '#f5b800' : '#d99b00', ridge: '#fff29c' }; },
+    colorAt(i) { return i % 2 === 0 ? '#f5b800' : '#ffd43b'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_purple',
+    label: '🍇 Ametista Violetā',
+    accessory: 'none',
+    aura: '#9b5de5',
+    roughness: 0.22, metalness: 0.1,
+    scalePalette(i) { return { edge: '#2a0a4d', mid: i % 2 === 0 ? '#8338ec' : '#6925c9', ridge: '#d8b4fe' }; },
+    colorAt(i) { return i % 2 === 0 ? '#8338ec' : '#a78bfa'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_orange',
+    label: '🍊 Mandarīna Oranžā',
+    accessory: 'none',
+    aura: '#ff8800',
+    roughness: 0.24, metalness: 0.08,
+    scalePalette(i) { return { edge: '#542100', mid: i % 2 === 0 ? '#fb7114' : '#e05a00', ridge: '#ffd166' }; },
+    colorAt(i) { return i % 2 === 0 ? '#fb7114' : '#ff9f1c'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_pink',
+    label: '🌸 Košā Rozā',
+    accessory: 'none',
+    aura: '#ff70a6',
+    roughness: 0.22, metalness: 0.08,
+    scalePalette(i) { return { edge: '#540d2d', mid: i % 2 === 0 ? '#ff5ca8' : '#e03e88', ridge: '#ffc8dd' }; },
+    colorAt(i) { return i % 2 === 0 ? '#ff5ca8' : '#ff85b3'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
+    id: 'classic_coral',
+    label: '🪸 Tirkīza Koraļļu',
+    accessory: 'none',
+    aura: '#06d6a0',
+    roughness: 0.22, metalness: 0.1,
+    scalePalette(i) { return { edge: '#043d32', mid: i % 2 === 0 ? '#06d6a0' : '#05a87e', ridge: '#9bf6ff' }; },
+    colorAt(i) { return i % 2 === 0 ? '#06d6a0' : '#2ec4b6'; },
+    emissiveAt() { return '#000000'; }
   }
 ];
 

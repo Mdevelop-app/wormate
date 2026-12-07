@@ -339,10 +339,13 @@ window.LocalGameEngine = class LocalGameEngine {
     const usedNames = new Set([...this.worms.values()].map(w => w.name));
     const available = this.BOT_NAMES.filter(n => !usedNames.has(n));
     const name = available.length > 0 ? available[Math.floor(Math.random() * available.length)] : `Bots #${this.randInt(10, 99)}`;
-    const skin = this.SKIN_IDS[Math.floor(Math.random() * Math.min(10, this.SKIN_IDS.length))];
-    const botHats = ['none', 'none', 'none', 'shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
-    const hat = botHats[Math.floor(Math.random() * botHats.length)];
-    const botClans = ['', '', '', '', 'LV', 'PRO', 'VIP', 'BOSS'];
+    const classicPool = ['classic_green', 'classic_blue', 'classic_red', 'classic_yellow', 'classic_purple', 'classic_orange', 'classic_pink', 'classic_coral', 'watermelon', 'candycane', 'berry', 'rainbow', 'bumblebee'];
+    const epicPool = ['cobra', 'phoenix', 'storm_dragon', 'void_nebula', 'dragon', 'cyber', 'latvia', 'magma', 'galaxy', 'gold_emperor', 'diamond_king', 'lightning', 'cosmic_boss'];
+    const pool = Math.random() < 0.65 ? classicPool : epicPool;
+    const skin = pool[Math.floor(Math.random() * pool.length)];
+    const botHats = ['shades', 'pixel', 'laser', 'aviator', 'heart', 'cowboy', 'tophat', 'headphones', 'bow', 'horns'];
+    const hat = Math.random() < 0.25 ? botHats[Math.floor(Math.random() * botHats.length)] : 'none';
+    const botClans = ['', '', '', '', '', '', 'LV', 'PRO', 'VIP'];
     const botClanColors = ['#00f5d4', '#ffbe0b', '#ff4d94', '#70ff4d', '#a78bfa'];
     const clanTag = botClans[Math.floor(Math.random() * botClans.length)];
     const clanColor = botClanColors[Math.floor(Math.random() * botClanColors.length)];

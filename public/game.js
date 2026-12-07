@@ -20,6 +20,7 @@
   const hud = document.getElementById('hud');
   const connBanner = document.getElementById('connBanner');
   const eventBanner = document.getElementById('eventBanner');
+  const powerupToast = document.getElementById('powerupToast');
   const modeBadge = document.getElementById('modeBadge');
   const levelBadge = document.getElementById('levelBadge');
   const leagueBadge = document.getElementById('leagueBadge');
@@ -933,6 +934,16 @@
     bannerTimer = setTimeout(() => eventBanner.classList.add('hidden'), 3600);
   }
 
+  let powerupToastTimer = null;
+  function showPowerupToast(text, color = '#ffbe0b') {
+    if (!powerupToast) return;
+    powerupToast.textContent = text;
+    powerupToast.style.setProperty('--pu-col', color);
+    powerupToast.classList.remove('hidden');
+    clearTimeout(powerupToastTimer);
+    powerupToastTimer = setTimeout(() => powerupToast.classList.add('hidden'), 2400);
+  }
+
   // Skin selector & shop unlock
   function updateSkinLabel() {
     const skin = window.WORM_SKINS[selectedSkinIdx];
@@ -1253,7 +1264,10 @@
         Audio.playGoldenCake();
         showEventBanner(names[msg.effect]);
       }
-      spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', '#ffbe0b');
+      const puMeta = R.EFFECT_META[msg.effect] || { color: '#ffbe0b' };
+      const durStr = msg.duration ? ` • ${Math.round(msg.duration)}s` : '';
+      showPowerupToast(`${names[msg.effect] || 'Power-Up!'}${durStr}`, puMeta.color);
+      spawnFloatingText(camX, camY - 40, names[msg.effect] || 'Power-Up!', puMeta.color);
     } else if (msg.type === 'dead') {
       isPlaying = false;
       myWormId = null;
@@ -1840,12 +1854,12 @@
         if (!meta) continue;
         const epct = Math.min(100, (secs / meta.max) * 100);
         effHtml += `
-          <div class="effect-badge">
+          <div class="effect-badge" style="border-color:${meta.color}">
             <span>${meta.label}</span>
             <div class="effect-bar-bg">
               <div class="effect-bar-fill" style="width:${epct}%;background:${meta.color}"></div>
             </div>
-            <span>${Math.ceil(secs)}s</span>
+            <span style="color:${meta.color}">${Math.ceil(secs)}s</span>
           </div>
         `;
       }
@@ -2029,7 +2043,7 @@
           for (const ch of drawState.chests) R.drawChest(ctx, ch, now);
         }
         if (drawState.goldenCake) R.drawGoldenCake(ctx, drawState.goldenCake, now);
-        for (const p of drawState.powerups) R.drawPowerup(ctx, p, now);
+        for (const p of drawState.powerups) R.drawPowerup(ctx, p, now, camZoom);
         if (drawState.creatures) {
           for (const c of drawState.creatures) R.drawCreature(ctx, c, now);
         }

@@ -792,17 +792,20 @@ window.GameRenderer = (() => {
     return c;
   }
 
-  function drawPowerup(ctx, p, now) {
+  function drawPowerup(ctx, p, now, zoom = 1) {
     const [id, x, y, type] = p;
     const bob = Math.sin(now * 0.0045 + id) * 3.5;
+    const zScale = zoom < 0.85 ? Math.min(1.95, Math.pow(0.85 / Math.max(0.28, zoom), 0.6)) : 1;
+    const size = 96 * zScale;
+    const half = size * 0.5;
 
     ctx.beginPath();
-    ctx.ellipse(x + 2, y + 22, 20, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 2, y + 22 * zScale, 20 * zScale, 10 * zScale, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.fill();
 
     const sprite = getPowerupSprite(type);
-    ctx.drawImage(sprite, x - 48, y + bob - 48);
+    ctx.drawImage(sprite, x - half, y + bob - half, size, size);
   }
 
   // Glowing 2.5D Golden Treasure Chest
