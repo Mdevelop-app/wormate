@@ -1402,6 +1402,18 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
 
+    if (msg.type === 'ping') {
+      if (ws.readyState === 1) {
+        ws.send(JSON.stringify({
+          type: 'pong',
+          t: msg.t,
+          region: process.env.SERVER_REGION || 'eu_Riga',
+          online: clients.size
+        }));
+      }
+      return;
+    }
+
     if (msg.type === 'identify') {
       if (typeof msg.playerId === 'string' && msg.playerId.startsWith('#')) {
         client.playerId = msg.playerId.slice(0, 12);

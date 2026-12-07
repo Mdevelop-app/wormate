@@ -132,6 +132,15 @@
   const inviteFriendModalBtn = document.getElementById('inviteFriendModalBtn');
   const friendRequestsListEl = document.getElementById('friendRequestsList');
   const onlinePlayersListEl = document.getElementById('onlinePlayersList');
+  const pingWidget = document.getElementById('pingWidget');
+  const pingBadge = document.getElementById('pingBadge');
+  const pingBars = document.getElementById('pingBars');
+  const pingValue = document.getElementById('pingValue');
+  const serverPopover = document.getElementById('serverPopover');
+  const serverActiveLabel = document.getElementById('serverActiveLabel');
+  const serverPopMeta = document.getElementById('serverPopMeta');
+  const serverOptionsList = document.getElementById('serverOptionsList');
+  const serverPopFoot = document.getElementById('serverPopFoot');
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
@@ -1067,6 +1076,151 @@
     closeHofBtn.addEventListener('click', () => hofModal.classList.add('hidden'));
   }
 
+  // Server Ping & Region Selector (Real WebSocket RTT)
+  let currentPingMs = null;
+  let pingSamples = [];
+  let serverRegionName = 'eu_Riga';
+  let serverOnlineCount = 0;
+  let selectedServerShard = localStorage.getItem('wormate_shard') || 'Auto';
+  let pingIntervalId = null;
+
+  const SERVER_SHARDS = [
+    { id: 'Auto', label: 'Auto', room: '' },
+    { id: 'eu_Riga', label: 'eu_Riga', room: 'EU_RIGA' },
+    { id: 'eu_Stockholm', label: 'eu_Stockholm', room: 'EU_STOCK' },
+    { id: 'eu_Frankfurt', label: 'eu_Frankfurt', room: 'EU_FRANK' },
+    { id: 'eu_Amsterdam', label: 'eu_Amsterdam', room: 'EU_AMST' }
+  ];
+
+  function getPingClass(ms) {
+    if (ms === null || ms === undefined) return 'sig-4';
+    if (ms < 50) return 'sig-4';
+    if (ms < 95) return 'sig-3';
+    if (ms < 155) return 'sig-2';
+    return 'sig-1';
+  }
+
+  function getPingColor(ms) {
+    if (ms === null || ms === undefined) return '#a8b5a0';
+    if (ms < 50) return '#4ade80';
+    if (ms < 95) return '#facc15';
+    if (ms < 155) return '#fb923c';
+    return '#f87171';
+  }
+
+  function updatePingUI() {
+    if (!pingValue || !pingBars) return;
+    if (localEngine) {
+      pingBars.className = 'sig-bars sig-4';
+      pingValue.textContent = '0ms';
+      pingValue.style.color = '#4ade80';
+    } else if (currentPingMs !== null) {
+      pingBars.className = `sig-bars ${getPingClass(currentPingMs)}`;
+      pingValue.textContent = `${currentPingMs}ms`;
+      pingValue.style.color = getPingColor(currentPingMs);
+    } else {
+      pingBars.className = 'sig-bars sig-2';
+      pingValue.textContent = '-- ms';
+      pingValue.style.color = '#a8b5a0';
+    }
+    if (serverPopover && !serverPopover.classList.contains('hidden')) {
+      renderServerPopover();
+    }
+  }
+
+  function renderServerPopover() {
+    if (!serverOptionsList) return;
+    const avgPing = pingSamples.length > 0
+      ? Math.round(pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length)
+      : currentPingMs;
+    if (serverActiveLabel) serverActiveLabel.textContent = selectedServerShard;
+    if (serverPopMeta) {
+      if (localEngine) {
+        serverPopMeta.textContent = '0ms (Lokāli)';
+        serverPopMeta.style.color = '#4ade80';
+      } else if (currentPingMs !== null) {
+        serverPopMeta.textContent = `${currentPingMs}ms`;
+        serverPopMeta.style.color = getPingColor(currentPingMs);
+      } else {
+        serverPopMeta.textContent = '-- ms';
+        serverPopMeta.style.color = '#a8b5a0';
+      }
+    }
+
+    const baseMs = localEngine ? 0 : currentPingMs;
+    const sigCls = getPingClass(baseMs);
+    const msText = baseMs !== null ? `${baseMs}ms` : '--';
+    const msCol = getPingColor(baseMs);
+
+    serverOptionsList.innerHTML = SERVER_SHARDS.map(s => {
+      const active = selectedServerShard === s.id;
+      const rightHtml = s.id === 'Auto'
+        ? `<span class="server-opt-right" style="color:${msCol}">${msText}</span>`
+        : `<span class="server-opt-right"><span class="sig-bars ${sigCls}"><i></i><i></i><i></i><i></i></span><span style="color:${msCol}">${msText}</span></span>`;
+      return `
+        <button class="server-opt ${active ? 'active' : ''}" type="button" data-shard="${s.id}">
+          <span>${active ? '• ' : ''}${s.label}</span>
+          ${rightHtml}
+        </button>
+      `;
+    }).join('');
+
+    if (serverPopFoot) {
+      if (localEngine) {
+        serverPopFoot.textContent = 'Lokālais režīms (bez servera) • 0ms aizture';
+      } else {
+        const hostTxt = location.host || 'localhost';
+        serverPopFoot.textContent = `Serveris: ${hostTxt} (${serverRegionName}) • Vid. pings: ${avgPing !== null ? avgPing + 'ms' : '--'} • Tiešsaistē: ${serverOnlineCount}`;
+      }
+    }
+  }
+
+  function sendPing() {
+    if (localEngine || !ws || ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type: 'ping', t: performance.now() }));
+  }
+
+  function startPingLoop() {
+    if (pingIntervalId) clearInterval(pingIntervalId);
+    sendPing();
+    pingIntervalId = setInterval(sendPing, 2000);
+  }
+
+  if (pingBadge && serverPopover) {
+    pingBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = serverPopover.classList.contains('hidden');
+      serverPopover.classList.toggle('hidden', !opening);
+      if (opening) {
+        sendPing();
+        renderServerPopover();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (pingWidget && !pingWidget.contains(e.target)) {
+        serverPopover.classList.add('hidden');
+      }
+    });
+  }
+
+  if (serverOptionsList) {
+    serverOptionsList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-shard]');
+      if (!btn) return;
+      const shard = SERVER_SHARDS.find(s => s.id === btn.dataset.shard);
+      if (!shard) return;
+      selectedServerShard = shard.id;
+      localStorage.setItem('wormate_shard', selectedServerShard);
+      if (roomInput) {
+        roomInput.value = shard.room;
+        localStorage.setItem('wormate_room', shard.room);
+      }
+      renderServerPopover();
+      if (serverPopover) serverPopover.classList.add('hidden');
+      showEventBanner(`🌐 Izvēlēts reģions: ${shard.label}`);
+    });
+  }
+
   // Friends & Online Social Hub
   let onlinePlayersList = [];
   const incomingFriendReqs = [];
@@ -1695,6 +1849,18 @@
   }
 
   function handleMessage(msg) {
+    if (msg.type === 'pong') {
+      if (typeof msg.t === 'number') {
+        const rtt = Math.max(1, Math.round(performance.now() - msg.t));
+        currentPingMs = rtt;
+        pingSamples.push(rtt);
+        if (pingSamples.length > 10) pingSamples.shift();
+      }
+      if (msg.region) serverRegionName = msg.region;
+      if (typeof msg.online === 'number') serverOnlineCount = msg.online;
+      updatePingUI();
+      return;
+    }
     if (msg.type === 'welcome') {
       worldRadius = msg.worldRadius || 2600;
     } else if (msg.type === 'hof') {
@@ -1978,6 +2144,7 @@
     connBanner.classList.add('hidden');
     setModeBadge(false);
     localEngine = new window.LocalGameEngine(handleMessage);
+    updatePingUI();
   }
 
   function sendMsg(obj) {
@@ -2008,6 +2175,7 @@
       connBanner.classList.add('hidden');
       setModeBadge(true, 0, 'PUBLIC');
       sendIdentify();
+      startPingLoop();
     });
 
     ws.addEventListener('message', (ev) => {

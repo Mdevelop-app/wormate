@@ -24,6 +24,22 @@
     </div>
     <div id="modeBadge" class="mode-badge">Savienojas...</div>
     <div id="fpsBadge" class="fps-badge">60 FPS</div>
+    <div id="pingWidget" class="ping-widget">
+      <button id="pingBadge" class="ping-badge" type="button" title="Servera pings un reģions">
+        <span class="sig-bars sig-4" id="pingBars">
+          <i></i><i></i><i></i><i></i>
+        </span>
+        <span id="pingValue">-- ms</span>
+      </button>
+      <div id="serverPopover" class="server-popover hidden">
+        <div class="server-pop-head">
+          <span>🌐 <strong id="serverActiveLabel">Auto</strong></span>
+          <span id="serverPopMeta" class="server-pop-meta">-- ms</span>
+        </div>
+        <div id="serverOptionsList" class="server-options-list"></div>
+        <div id="serverPopFoot" class="server-pop-foot">Serveris: savienojas...</div>
+      </div>
+    </div>
   </div>
 
   <div class="top-right-wallet">
