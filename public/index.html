@@ -79,6 +79,7 @@
             <div class="skin-label-row">
               <span id="skinNameLabel" class="skin-name">🦄 Vienradzis</span>
               <button id="unlockSkinBtn" class="unlock-btn-inline hidden">🔒 150 🪙</button>
+              <button id="openSkinGalleryBtn" class="mini-creator-btn" title="Atvērt visu skinu galeriju">🎭 Skini</button>
               <button id="openCreatorBtn" class="mini-creator-btn" title="Atvērt Pro Čūskas Darbnīcu">🎨 Darbnīca</button>
             </div>
           </div>
@@ -479,6 +480,33 @@
 
       <div class="friends-footer">
         <button id="closeFriendsBtn" class="friends-close-btn" type="button">AIZVĒRT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Skin Gallery Grid Modal (Little Big Snake Style) -->
+  <div id="skinGalleryModal" class="overlay hidden">
+    <div class="menu-card skin-gallery-card">
+      <div class="friends-top-header" style="margin-bottom:12px">
+        <div>
+          <h2 class="modal-title friends-main-title">🎭 Skinu Galerija</h2>
+          <div id="skinGalleryCount" class="friends-player-sub">Atbloķēti: 0 / 0 skini</div>
+        </div>
+        <div id="skinGalleryFilters" class="gallery-filters">
+          <button class="gallery-filter-btn active" data-filter="all" type="button">Visi</button>
+          <button class="gallery-filter-btn" data-filter="unlocked" type="button">✓ Mani</button>
+          <button class="gallery-filter-btn f-common" data-filter="common" type="button">Parasts</button>
+          <button class="gallery-filter-btn f-rare" data-filter="rare" type="button">Rets</button>
+          <button class="gallery-filter-btn f-epic" data-filter="epic" type="button">Episks</button>
+          <button class="gallery-filter-btn f-legendary" data-filter="legendary" type="button">Leģendārs</button>
+        </div>
+      </div>
+
+      <div id="skinGalleryGrid" class="skin-gallery-grid"></div>
+
+      <div class="gallery-footer">
+        <button id="randomGallerySkinBtn" class="gallery-random-btn" type="button">🎲 Nejaušs skins</button>
+        <button id="closeSkinGalleryBtn" class="friends-close-btn" type="button">AIZVĒRT</button>
       </div>
     </div>
   </div>

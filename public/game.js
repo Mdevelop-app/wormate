@@ -132,6 +132,13 @@
   const inviteFriendModalBtn = document.getElementById('inviteFriendModalBtn');
   const friendRequestsListEl = document.getElementById('friendRequestsList');
   const onlinePlayersListEl = document.getElementById('onlinePlayersList');
+  const openSkinGalleryBtn = document.getElementById('openSkinGalleryBtn');
+  const skinGalleryModal = document.getElementById('skinGalleryModal');
+  const skinGalleryCount = document.getElementById('skinGalleryCount');
+  const skinGalleryFilters = document.getElementById('skinGalleryFilters');
+  const skinGalleryGrid = document.getElementById('skinGalleryGrid');
+  const randomGallerySkinBtn = document.getElementById('randomGallerySkinBtn');
+  const closeSkinGalleryBtn = document.getElementById('closeSkinGalleryBtn');
   const pingWidget = document.getElementById('pingWidget');
   const pingBadge = document.getElementById('pingBadge');
   const pingBars = document.getElementById('pingBars');
@@ -1764,9 +1771,11 @@
     }
 
     // Live animated trail streaming behind the snake's tail!
-    const activeTrailId = overrideTrailId || (Prog.getProfile && Prog.getProfile().selectedTrail) || 'default';
-    const tailPt = pts[segCount - 1];
-    drawPreviewTrail(pctx, tailPt.x, tailPt.y, activeTrailId, t, Math.max(52, tailPt.x - 10));
+    if (overrideTrailId !== 'none') {
+      const activeTrailId = overrideTrailId || (Prog.getProfile && Prog.getProfile().selectedTrail) || 'default';
+      const tailPt = pts[segCount - 1];
+      drawPreviewTrail(pctx, tailPt.x, tailPt.y, activeTrailId, t, Math.max(52, tailPt.x - 10));
+    }
 
     for (let i = segCount - 1; i >= 0; i--) {
       const p = pts[i];
@@ -1850,6 +1859,134 @@
 
   function renderSkinPreview(t) {
     drawPreviewSnake(skinPreviewCtx, skinPreviewCanvas, window.WORM_SKINS[selectedSkinIdx], t);
+  }
+
+  // Full Skin Gallery Grid (Rarity Tiers + Cached Live Thumbnails + Filters + Random Skin!)
+  const LEGENDARY_IDS = new Set(['custom', 'emerald_dragon', 'berry_beast', 'gold_emperor', 'diamond_king', 'cosmic_boss', 'void_nebula', 'phoenix', 'storm_dragon']);
+  const EPIC_IDS = new Set(['frankenstein', 'pharaoh', 'giraffe', 'leviathan', 'cthulhu', 'dune_worm', 'dragon', 'cyber', 'magma', 'galaxy', 'lightning', 'pirate', 'formula']);
+  const RARE_IDS = new Set(['cactus', 'tank', 'cyber_medic', 'cowboy_pro', 'bandit', 'ninja', 'police', 'cobra', 'latvia', 'rainbow', 'bumblebee']);
+  const RARITY_LABELS = { common: 'Parasts', rare: 'Rets', epic: 'Episks', legendary: 'Leģendārs' };
+  const skinThumbCache = new Map();
+  let skinGalleryFilter = 'all';
+
+  function getSkinRarity(skin) {
+    if (!skin) return 'common';
+    if (LEGENDARY_IDS.has(skin.id) || (skin.price && skin.price >= 240)) return 'legendary';
+    if (EPIC_IDS.has(skin.id) || (skin.price && skin.price >= 140)) return 'epic';
+    if (RARE_IDS.has(skin.id) || (skin.price && skin.price > 0)) return 'rare';
+    return 'common';
+  }
+
+  function getSkinThumbUrl(skin) {
+    if (skin.id !== 'custom' && skinThumbCache.has(skin.id)) return skinThumbCache.get(skin.id);
+    const c = document.createElement('canvas');
+    c.width = 200;
+    c.height = 70;
+    const tctx = c.getContext('2d');
+    drawPreviewSnake(tctx, c, skin, 1200, 'none', 'none');
+    const url = c.toDataURL();
+    if (skin.id !== 'custom') skinThumbCache.set(skin.id, url);
+    return url;
+  }
+
+  function renderSkinGallery() {
+    if (!skinGalleryGrid) return;
+    const skins = window.WORM_SKINS || [];
+    const unlockedCount = skins.filter(s => Prog.isSkinUnlocked(s)).length;
+    if (skinGalleryCount) skinGalleryCount.textContent = `Atbloķēti: ${unlockedCount} / ${skins.length} skini`;
+
+    const items = [];
+    for (let idx = 0; idx < skins.length; idx++) {
+      const s = skins[idx];
+      const rarity = getSkinRarity(s);
+      const unlocked = Prog.isSkinUnlocked(s);
+      if (skinGalleryFilter === 'unlocked' && !unlocked) continue;
+      if (['common', 'rare', 'epic', 'legendary'].includes(skinGalleryFilter) && rarity !== skinGalleryFilter) continue;
+      items.push({ s, idx, rarity, unlocked });
+    }
+
+    if (items.length === 0) {
+      skinGalleryGrid.innerHTML = `<div class="friends-empty" style="grid-column:1/-1">Šajā kategorijā nav skinu.</div>`;
+      return;
+    }
+
+    skinGalleryGrid.innerHTML = items.map(({ s, idx, rarity, unlocked }) => {
+      const isSelected = idx === selectedSkinIdx;
+      const thumb = getSkinThumbUrl(s);
+      const footHtml = unlocked
+        ? `<div class="skin-owned-tag">${isSelected ? '✓ Izvēlēts' : 'Pieejams'}</div>`
+        : `<div class="skin-price-tag">🔒 ${s.price} 🪙</div>`;
+      return `
+        <button class="skin-card rarity-${rarity} ${isSelected ? 'selected' : ''} ${unlocked ? '' : 'locked'}" type="button" data-skin-idx="${idx}">
+          <span class="skin-rarity-tag">${RARITY_LABELS[rarity]}</span>
+          ${isSelected ? '<span class="skin-active-check">✓</span>' : ''}
+          <img class="skin-card-img" src="${thumb}" alt="${escapeHtml(s.label)}" />
+          <div class="skin-card-name">${escapeHtml(s.label)}</div>
+          ${footHtml}
+        </button>
+      `;
+    }).join('');
+  }
+
+  if (openSkinGalleryBtn && skinGalleryModal) {
+    openSkinGalleryBtn.addEventListener('click', () => {
+      renderSkinGallery();
+      skinGalleryModal.classList.remove('hidden');
+    });
+  }
+  if (closeSkinGalleryBtn && skinGalleryModal) {
+    closeSkinGalleryBtn.addEventListener('click', () => skinGalleryModal.classList.add('hidden'));
+  }
+  if (skinGalleryFilters) {
+    skinGalleryFilters.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      skinGalleryFilter = btn.dataset.filter || 'all';
+      skinGalleryFilters.querySelectorAll('.gallery-filter-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === skinGalleryFilter);
+      });
+      renderSkinGallery();
+    });
+  }
+  if (skinGalleryGrid) {
+    skinGalleryGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-skin-idx]');
+      if (!card) return;
+      const idx = Number(card.dataset.skinIdx);
+      const skin = window.WORM_SKINS[idx];
+      if (!skin) return;
+      if (Prog.isSkinUnlocked(skin)) {
+        selectedSkinIdx = idx;
+        updateSkinLabel();
+        Audio.playEmote();
+        renderSkinGallery();
+      } else {
+        if (Prog.unlockSkin(skin)) {
+          selectedSkinIdx = idx;
+          Audio.playLevelUp();
+          showEventBanner(`✨ Atbloķēts skins: ${skin.label}!`);
+          refreshProfileUI();
+          renderSkinGallery();
+        } else {
+          showEventBanner(`🪙 Nepieciešamas ${skin.price} monētas, lai atbloķētu ${skin.label}!`);
+        }
+      }
+    });
+  }
+  if (randomGallerySkinBtn) {
+    randomGallerySkinBtn.addEventListener('click', () => {
+      const unlockedIndices = [];
+      for (let i = 0; i < window.WORM_SKINS.length; i++) {
+        if (Prog.isSkinUnlocked(window.WORM_SKINS[i])) unlockedIndices.push(i);
+      }
+      if (unlockedIndices.length === 0) return;
+      const pick = unlockedIndices[Math.floor(Math.random() * unlockedIndices.length)];
+      selectedSkinIdx = pick;
+      updateSkinLabel();
+      Audio.playPowerup();
+      renderSkinGallery();
+      showEventBanner(`🎲 Nejaušs skins: ${window.WORM_SKINS[pick].label}!`);
+    });
   }
 
   function renderCreatorPreview(t) {
