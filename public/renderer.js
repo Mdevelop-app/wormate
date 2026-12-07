@@ -2413,13 +2413,59 @@ window.GameRenderer = (() => {
       ctx.globalAlpha = prevA;
     }
     if (worm.freeze) {
+      const fR = 380;
+      const tSec = now * 0.001;
+      const prevA = ctx.globalAlpha;
+
+      // Soft icy frost zone tint
+      const fg = ctx.createRadialGradient(headX, headY, radius * 1.4, headX, headY, fR);
+      fg.addColorStop(0, 'rgba(125, 211, 252, 0.04)');
+      fg.addColorStop(0.68, 'rgba(56, 189, 248, 0.14)');
+      fg.addColorStop(0.95, 'rgba(186, 230, 253, 0.24)');
+      fg.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.beginPath();
-      ctx.arc(headX, headY, 355, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(76, 201, 240, 0.42)';
-      ctx.lineWidth = 3.5;
-      ctx.setLineDash([14, 10]);
+      ctx.arc(headX, headY, fR, 0, Math.PI * 2);
+      ctx.fillStyle = fg;
+      ctx.fill();
+
+      // Expanding frost pulse wave
+      const wavePhase = (tSec * 0.85) % 1;
+      ctx.beginPath();
+      ctx.arc(headX, headY, radius * 1.5 + wavePhase * (fR - radius * 1.5), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${((1 - wavePhase) * 0.55).toFixed(2)})`;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Rotating crisp frost perimeter ring
+      ctx.save();
+      ctx.translate(headX, headY);
+      ctx.rotate(tSec * 0.45);
+      ctx.beginPath();
+      ctx.arc(0, 0, fR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([18, 10]);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
+
+      // 10 orbiting sparkling snowflakes inside the frost aura
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 10; s++) {
+        const ang = tSec * (s % 2 === 0 ? 0.65 : -0.5) + (s * Math.PI * 2) / 10;
+        const dist = fR * (0.48 + (s % 3) * 0.21);
+        const sx = headX + Math.cos(ang) * dist;
+        const sy = headY + Math.sin(ang) * dist;
+        const sr = 6.5 + (s % 2) * 3;
+        ctx.beginPath();
+        ctx.moveTo(sx - sr, sy); ctx.lineTo(sx + sr, sy);
+        ctx.moveTo(sx - sr * 0.5, sy - sr * 0.86); ctx.lineTo(sx + sr * 0.5, sy + sr * 0.86);
+        ctx.moveTo(sx + sr * 0.5, sy - sr * 0.86); ctx.lineTo(sx - sr * 0.5, sy + sr * 0.86);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = prevA;
     }
 
     // Subtle, clean boost/dash/bounty rim glow (no distracting flashing halo during normal movement!)
@@ -2667,15 +2713,96 @@ window.GameRenderer = (() => {
     drawEpicHeadgear(ctx, headX, headY, angle, radius, skin, now);
     if (worm.hat && worm.hat !== 'none') drawHat(ctx, headX, headY, angle, radius, worm.hat, now);
 
-    // 6. Translucent Bubble Shield around head
-    if (worm.shield) {
+    // 5b. Visible Frost Glaze & Ice Crystals on Slowed/Frozen Enemies!
+    if (worm.slowed) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.arc(headX, headY, radius * 1.52, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(6, 214, 160, 0.24)';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(114, 239, 221, 0.85)';
+      ctx.moveTo(headX, headY);
+      for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
+      ctx.lineWidth = radius * 2.08;
       ctx.stroke();
+
+      // Sparkling ice shards around the frozen head
+      const tSec = now * 0.001;
+      for (let k = 0; k < 4; k++) {
+        const a = tSec * 2.1 + k * (Math.PI / 2);
+        const ix = headX + Math.cos(a) * radius * 1.25;
+        const iy = headY + Math.sin(a) * radius * 1.25;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.moveTo(ix, iy - 5);
+        ctx.lineTo(ix + 3.5, iy);
+        ctx.lineTo(ix, iy + 5);
+        ctx.lineTo(ix - 3.5, iy);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 6. Armored Energy Helmet + Subtle Protective Shimmer when Shield is active!
+    if (worm.shield) {
+      ctx.save();
+      ctx.translate(headX, headY);
+      ctx.rotate(angle);
+
+      // Subtle pulsing forcefield rim
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.42, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6, 214, 160, 0.12)';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(114, 239, 221, ${(0.5 + pulse * 0.35).toFixed(2)})`;
+      ctx.stroke();
+
+      // Sculpted Metallic Armored Helmet Shell fitted over the head!
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.72, -radius * 0.86);
+      ctx.bezierCurveTo(radius * 0.15, -radius * 1.18, -radius * 0.88, -radius * 1.05, -radius * 1.05, 0);
+      ctx.bezierCurveTo(-radius * 0.88, radius * 1.05, radius * 0.15, radius * 1.18, radius * 0.72, radius * 0.86);
+      ctx.quadraticCurveTo(radius * 0.42, 0, radius * 0.72, -radius * 0.86);
+      ctx.closePath();
+      const helmG = ctx.createLinearGradient(0, -radius * 1.1, 0, radius * 1.1);
+      helmG.addColorStop(0, '#334155');
+      helmG.addColorStop(0.28, '#cbd5e1');
+      helmG.addColorStop(0.5, '#f8fafc');
+      helmG.addColorStop(0.74, '#94a3b8');
+      helmG.addColorStop(1, '#1e293b');
+      ctx.fillStyle = helmG;
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      // Golden armored center crest ridge along the helmet spine
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.55, 0);
+      ctx.lineTo(-radius * 0.92, -radius * 0.2);
+      ctx.lineTo(-radius * 1.08, 0);
+      ctx.lineTo(-radius * 0.92, radius * 0.2);
+      ctx.closePath();
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Glowing cyan tactical visor shield across the front!
+      ctx.beginPath();
+      ctx.arc(radius * 0.25, 0, radius * 0.84, -Math.PI * 0.38, Math.PI * 0.38);
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = Math.max(3.5, radius * 0.22);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, radius * 0.07);
+      ctx.stroke();
+
+      ctx.restore();
     }
 
     // 7. Royal Crown for #1 leader & Bounty Target Skull
