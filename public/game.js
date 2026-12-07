@@ -1207,7 +1207,7 @@
     if (myPlayerIdBadge) myPlayerIdBadge.textContent = p.playerId || '#00000000';
 
     const friends = Array.isArray(p.friends) ? p.friends : [];
-    if (friendsCountText) friendsCountText.textContent = `Tev ir ${friends.length} draugi no 150`;
+    if (friendsCountText) friendsCountText.textContent = `${friends.length} / 150`;
 
     const onlineById = new Map();
     for (const op of onlinePlayersList) onlineById.set(op.id, op);

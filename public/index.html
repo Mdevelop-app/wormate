@@ -419,42 +419,55 @@
     <div class="menu-card friends-modal-card">
       <div class="friends-top-header">
         <div>
-          <h2 class="modal-title" style="margin-bottom:2px;text-align:left">👥 Draugi</h2>
+          <h2 class="modal-title friends-main-title">👥 Draugi</h2>
           <div id="friendsPlayerHeader" class="friends-player-sub">Spēlētājs • Lvl 1</div>
         </div>
         <div class="friends-id-bar">
           <span class="friends-id-label">Tavs ID:</span>
           <span id="myPlayerIdBadge" class="friends-id-badge">#00000000</span>
-          <button id="copyMyIdBtn" class="mini-creator-btn" title="Kopēt manu ID">📋</button>
+          <button id="copyMyIdBtn" class="friends-copy-btn" type="button" title="Kopēt manu ID">📋 Kopēt ID</button>
         </div>
       </div>
 
+      <!-- Clear Top Action Bar: Add by #ID/Name or Copy Invite Link -->
+      <div class="friends-quick-bar">
+        <div class="friend-add-bar">
+          <input id="addFriendInput" type="text" maxlength="20" placeholder="Ievadi drauga #ID (piem., #12345678) vai vārdu..." autocomplete="off" />
+          <button id="addFriendBtn" class="friend-btn-gold" type="button">🔍 Pievienot draugu</button>
+        </div>
+        <button id="inviteFriendModalBtn" class="friends-invite-btn" type="button">🔗 Kopēt uzaicinājuma saiti</button>
+      </div>
+
       <div class="friends-grid">
-        <!-- Left Pane: My Friends List & Add/Invite -->
+        <!-- Left Pane: My Friends List -->
         <div class="friends-pane">
-          <div id="friendsCountText" class="friends-pane-title">Tev ir 0 draugi no 150</div>
-          <div id="friendsList" class="friends-list"></div>
-          <div class="friend-add-bar">
-            <input id="addFriendInput" type="text" maxlength="20" placeholder="#ID vai vārds..." autocomplete="off" />
-            <button id="addFriendBtn" class="friend-btn-gold" type="button">🔍 Pievienot</button>
+          <div class="friends-pane-head">
+            <span class="friends-pane-title">📋 Mani draugi</span>
+            <span id="friendsCountText" class="friends-count-pill">0 / 150</span>
           </div>
-          <button id="inviteFriendModalBtn" class="secondary-btn" type="button" style="margin-top:8px">🔗 Uzaicināt draugu ar saiti</button>
+          <div id="friendsList" class="friends-list"></div>
         </div>
 
         <!-- Right Pane: Incoming Requests & Online Players -->
-        <div class="friends-pane friends-right-pane">
-          <div class="friends-section">
-            <div class="friends-pane-title">📩 Draudzības uzaicinājumi</div>
+        <div class="friends-right-col">
+          <div class="friends-pane">
+            <div class="friends-pane-head">
+              <span class="friends-pane-title">📩 Draudzības uzaicinājumi</span>
+            </div>
             <div id="friendRequestsList" class="friends-list friends-list-sm"></div>
           </div>
-          <div class="friends-section">
-            <div class="friends-pane-title">🌐 Tiešsaistē tagad</div>
+          <div class="friends-pane">
+            <div class="friends-pane-head">
+              <span class="friends-pane-title">🌐 Tiešsaistē tagad</span>
+            </div>
             <div id="onlinePlayersList" class="friends-list friends-list-sm"></div>
           </div>
         </div>
       </div>
 
-      <button id="closeFriendsBtn" class="play-btn" style="margin-top:12px">AIZVĒRT</button>
+      <div class="friends-footer">
+        <button id="closeFriendsBtn" class="friends-close-btn" type="button">AIZVĒRT</button>
+      </div>
     </div>
   </div>
 
