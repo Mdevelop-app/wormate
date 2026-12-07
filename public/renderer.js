@@ -1548,14 +1548,14 @@ window.GameRenderer = (() => {
     sctx.restore();
   }
 
-  // Pre-baked 96x96 Ultra-Realistic 3D Segment Sprite (scales / mosaic / armor) — 1 drawImage() per segment = 240 FPS!
+  // Pre-baked 128x128 Ultra-Detailed Hand-Painted 3D Segment Sprite (1 drawImage() per segment = 240 FPS!)
   function getScaleSprite(pal, isBoostLit, texStyle = 'scales') {
     const key = `${texStyle}|${pal.edge}|${pal.mid}|${pal.ridge}|${isBoostLit ? 1 : 0}`;
     if (scaleSpriteCache.has(key)) return scaleSpriteCache.get(key);
 
-    const size = 96;
+    const size = 128;
     const mid = size / 2;
-    const segR = 34;
+    const segR = 44;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
@@ -1580,7 +1580,95 @@ window.GameRenderer = (() => {
     sctx.fillStyle = cylG;
     sctx.fill();
 
-    if (texStyle === 'berry') {
+    if (texStyle === 'frank') {
+      // Ultra-Detailed Stitched Frankenstein Monster Segment with 3D Metallic Side & Spine Bolts ("Maria" style!)
+      // 2 Metallic steel side bolts sticking out both flanks
+      for (const side of [-1, 1]) {
+        sctx.fillStyle = '#334155';
+        sctx.strokeStyle = '#0f172a';
+        sctx.lineWidth = 1.6;
+        sctx.beginPath();
+        sctx.roundRect(-segR * 0.16, side * segR * 0.78, segR * 0.32, side * segR * 0.36, 3);
+        sctx.fill();
+        sctx.stroke();
+
+        // Rounded steel bolt cap with glossy specular rim
+        sctx.beginPath();
+        sctx.ellipse(0, side * segR * 1.14, segR * 0.24, segR * 0.13, 0, 0, Math.PI * 2);
+        const capG = sctx.createLinearGradient(-segR * 0.2, 0, segR * 0.2, 0);
+        capG.addColorStop(0, '#475569');
+        capG.addColorStop(0.5, '#cbd5e1');
+        capG.addColorStop(1, '#1e293b');
+        sctx.fillStyle = capG;
+        sctx.fill();
+        sctx.stroke();
+      }
+
+      // Main sculpted green monster segment body
+      sctx.beginPath();
+      sctx.ellipse(0, 0, segR * 0.86, segR * 0.96, 0, 0, Math.PI * 2);
+      const fg = sctx.createLinearGradient(0, -segR, 0, segR);
+      fg.addColorStop(0, pal.edge);
+      fg.addColorStop(0.25, pal.mid);
+      fg.addColorStop(0.5, isBoostLit ? '#ffffff' : pal.ridge);
+      fg.addColorStop(0.75, pal.mid);
+      fg.addColorStop(1, pal.edge);
+      sctx.fillStyle = fg;
+      sctx.fill();
+      sctx.strokeStyle = 'rgba(10, 26, 8, 0.82)';
+      sctx.lineWidth = 2.0;
+      sctx.stroke();
+
+      // Hand-painted surgical stitch scars on both flanks
+      sctx.strokeStyle = 'rgba(20, 42, 12, 0.78)';
+      sctx.lineWidth = 1.6;
+      sctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const sy = side * segR * 0.56;
+        sctx.beginPath();
+        sctx.moveTo(-segR * 0.45, sy);
+        sctx.lineTo(segR * 0.38, sy - side * segR * 0.08);
+        sctx.stroke();
+        for (let t = -0.32; t <= 0.28; t += 0.2) {
+          sctx.beginPath();
+          sctx.moveTo(segR * t, sy - 4);
+          sctx.lineTo(segR * t + 2, sy + 4);
+          sctx.stroke();
+        }
+      }
+
+      // Chunky 3D metallic top-mounted conductor bolt on the dorsal spine (with soft cast shadow!)
+      sctx.beginPath();
+      sctx.ellipse(-segR * 0.08, segR * 0.06, segR * 0.34, segR * 0.28, 0, 0, Math.PI * 2);
+      sctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      sctx.fill();
+
+      // Steel collar base
+      sctx.beginPath();
+      sctx.arc(segR * 0.06, 0, segR * 0.26, 0, Math.PI * 2);
+      const baseG = sctx.createRadialGradient(segR * 0.12, -segR * 0.08, 2, segR * 0.06, 0, segR * 0.28);
+      baseG.addColorStop(0, '#94a3b8');
+      baseG.addColorStop(0.65, '#334155');
+      baseG.addColorStop(1, '#0f172a');
+      sctx.fillStyle = baseG;
+      sctx.fill();
+      sctx.strokeStyle = '#0f172a';
+      sctx.lineWidth = 1.6;
+      sctx.stroke();
+
+      // Raised bolt nut top with bright metallic highlight
+      sctx.beginPath();
+      sctx.arc(segR * 0.12, 0, segR * 0.15, 0, Math.PI * 2);
+      sctx.fillStyle = '#cbd5e1';
+      sctx.fill();
+      sctx.strokeStyle = '#1e293b';
+      sctx.lineWidth = 1.3;
+      sctx.stroke();
+      sctx.beginPath();
+      sctx.arc(segR * 0.16, -segR * 0.04, segR * 0.055, 0, Math.PI * 2);
+      sctx.fillStyle = '#ffffff';
+      sctx.fill();
+    } else if (texStyle === 'berry') {
       // Plump 3D Scalloped Berry/Mushroom Lobes + Green Leafy Sepals + Creamy Spots (Little Big Snake "fred" style!)
       // Green leafy calyxes peeking out both outer flanks
       for (const side of [-1, 1]) {
@@ -1674,6 +1762,7 @@ window.GameRenderer = (() => {
       // Warm golden-cream grout network underneath
       sctx.fillStyle = isBoostLit ? '#fff9db' : pal.ridge;
       sctx.fillRect(-segR, -segR, segR * 2, segR * 2);
+      sctx.scale(segR / 34, segR / 34);
 
       // 7 organic polygonal patches separated by thin bright seams
       const patches = [
@@ -1847,6 +1936,81 @@ window.GameRenderer = (() => {
         ctx.beginPath();
         ctx.ellipse(radius * 1.04, side * radius * 0.18, radius * 0.08, radius * 0.11, side * 0.3, 0, Math.PI * 2);
         ctx.fillStyle = '#2d1208';
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Frankenstein Monster ("Maria") custom sculpted head: temple bolts, stitched forehead scar & jagged black hair!
+    if (acc === 'frankenstein') {
+      // Metallic steel bolts protruding from temples
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-radius * 0.1, side * radius * 0.85, radius * 0.28, side * radius * 0.36, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(radius * 0.04, side * radius * 1.22, radius * 0.2, radius * 0.11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Rounded bright green monster head
+      ctx.beginPath();
+      ctx.ellipse(radius * 0.16, 0, radius * 1.05, radius * 0.96, 0, 0, Math.PI * 2);
+      const fg = ctx.createLinearGradient(0, -radius, 0, radius);
+      fg.addColorStop(0, '#2b5916');
+      fg.addColorStop(0.28, '#65a30d');
+      fg.addColorStop(0.5, '#a3e635');
+      fg.addColorStop(0.72, '#65a30d');
+      fg.addColorStop(1, '#2b5916');
+      ctx.fillStyle = fg;
+      ctx.fill();
+      ctx.strokeStyle = '#142e09';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Jagged spiky dark Frankenstein hair on back half of head
+      ctx.beginPath();
+      ctx.arc(-radius * 0.06, 0, radius * 0.94, Math.PI * 0.56, Math.PI * 1.44);
+      ctx.lineTo(radius * 0.05, -radius * 0.72);
+      ctx.lineTo(-radius * 0.12, -radius * 0.48);
+      ctx.lineTo(radius * 0.08, -radius * 0.24);
+      ctx.lineTo(-radius * 0.1, 0);
+      ctx.lineTo(radius * 0.08, radius * 0.24);
+      ctx.lineTo(-radius * 0.12, radius * 0.48);
+      ctx.lineTo(radius * 0.05, radius * 0.72);
+      ctx.closePath();
+      ctx.fillStyle = '#24292e';
+      ctx.fill();
+      ctx.strokeStyle = '#0f1318';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Stitched surgical scar line across forehead
+      ctx.strokeStyle = '#1a360d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.18, -radius * 0.72);
+      ctx.lineTo(radius * 0.26, radius * 0.72);
+      ctx.stroke();
+      for (let sy = -0.55; sy <= 0.55; sy += 0.27) {
+        ctx.beginPath();
+        ctx.moveTo(radius * 0.1, radius * sy);
+        ctx.lineTo(radius * 0.34, radius * sy);
+        ctx.stroke();
+      }
+
+      // Two subtle nostrils
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(radius * 0.94, side * radius * 0.14, radius * 0.05, 0, Math.PI * 2);
+        ctx.fillStyle = '#142e09';
         ctx.fill();
       }
       ctx.restore();
@@ -2198,7 +2362,7 @@ window.GameRenderer = (() => {
       ctx.setLineDash([]);
     }
 
-    // Boost / Dash / Bounty glowing energy aura
+    // Subtle, clean boost/dash/bounty rim glow (no distracting flashing halo during normal movement!)
     if (worm.boosting || worm.speed || worm.dashing || worm.bounty) {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -2206,19 +2370,18 @@ window.GameRenderer = (() => {
       ctx.moveTo(headX, headY);
       for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
       ctx.strokeStyle = worm.dashing
-        ? 'rgba(0, 245, 212, 0.55)'
+        ? 'rgba(0, 245, 212, 0.34)'
         : worm.bounty
-        ? 'rgba(255, 30, 66, 0.42)'
+        ? 'rgba(255, 30, 66, 0.28)'
         : worm.speed
-        ? 'rgba(58, 134, 255, 0.34)'
-        : 'rgba(255, 224, 90, 0.34)';
-      ctx.lineWidth = radius * (worm.dashing ? 3.2 : 2.8);
+        ? 'rgba(58, 134, 255, 0.22)'
+        : 'rgba(255, 232, 130, 0.18)';
+      ctx.lineWidth = radius * (worm.dashing ? 2.55 : 2.28);
       ctx.stroke();
     }
 
     // 1. Soft multi-layered ground shadow under the whole snake (lifts snake off the hex floor in 3D!)
     const isMega = radius >= 34;
-    const isTitan = radius >= 52;
     const shOffX = isMega ? 10 : 6;
     const shOffY = isMega ? 17 : 11;
     ctx.lineCap = 'round';
@@ -2228,30 +2391,15 @@ window.GameRenderer = (() => {
     ctx.moveTo(headX + shOffX * 1.2, headY + shOffY * 1.2);
     for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + shOffX * 1.2, _ptsY[i] + shOffY * 1.2);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = radius * (isMega ? 2.55 : 2.38);
+    ctx.lineWidth = radius * (isMega ? 2.48 : 2.32);
     ctx.stroke();
     // Crisp core contact shadow
     ctx.beginPath();
     ctx.moveTo(headX + shOffX, headY + shOffY);
     for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i] + shOffX, _ptsY[i] + shOffY);
-    ctx.strokeStyle = isMega ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.42)';
-    ctx.lineWidth = radius * (isMega ? 2.22 : 2.1);
+    ctx.strokeStyle = isMega ? 'rgba(0, 0, 0, 0.5)' : 'rgba(0, 0, 0, 0.4)';
+    ctx.lineWidth = radius * (isMega ? 2.18 : 2.06);
     ctx.stroke();
-
-    // 1b. Epic Skin Bioluminescent Underglow Aura (intensifies dramatically for MEGA & Titan snakes!)
-    if (currentQuality !== 'low' || isMega) {
-      const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
-      const prevAlpha = ctx.globalAlpha;
-      const megaPulse = isTitan ? (0.38 + Math.sin(now * 0.008) * 0.1) : (isMega ? 0.28 : 0.16);
-      ctx.beginPath();
-      ctx.moveTo(headX, headY);
-      for (let i = 1; i < count; i += 2) ctx.lineTo(_ptsX[i], _ptsY[i]);
-      ctx.strokeStyle = auraCol;
-      ctx.globalAlpha = prevAlpha * ((worm.boosting || worm.speed) ? Math.max(0.38, megaPulse + 0.1) : megaPulse);
-      ctx.lineWidth = radius * (isTitan ? 3.25 : isMega ? 2.85 : ((worm.boosting || worm.speed) ? 2.9 : 2.45));
-      ctx.stroke();
-      ctx.globalAlpha = prevAlpha;
-    }
 
     // 2. Smooth continuous dark outer skin silhouette (zero gaps, LOD step for long snakes!)
     const basePal = skin.scalePalette ? skin.scalePalette(0) : { edge: '#113b18', mid: skin.colorAt(0), ridge: '#d4f552' };
@@ -2360,7 +2508,7 @@ window.GameRenderer = (() => {
         'scales'
       );
       const sprite = getScaleSprite(pal, isBoostLit, texStyle);
-      const drawSize = (segR / 34) * 96;
+      const drawSize = (segR / 44) * 128;
       const half = drawSize * 0.5;
       ctx.drawImage(sprite, -half, -half, drawSize, drawSize);
 

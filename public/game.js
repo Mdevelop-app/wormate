@@ -1725,7 +1725,7 @@
       );
       if (R.getScaleSprite) {
         const sprite = R.getScaleSprite(pal, false, texStyle);
-        const drawSize = (segR / 34) * 96;
+        const drawSize = (segR / 44) * 128;
         pctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
       } else {
         pctx.beginPath();

@@ -36,6 +36,24 @@ window.WORM_SKINS = [
   },
   // Iconic Little Big Snake Style Skins (with unique body & head details!)
   {
+    id: 'frankenstein',
+    label: '🧟 Frankenšteins',
+    accessory: 'frankenstein',
+    texStyle: 'frank',
+    aura: '#84cc16',
+    roughness: 0.3, metalness: 0.22,
+    scalePalette(i) {
+      const patch = i % 2 === 0;
+      return {
+        edge: '#1e4210',
+        mid: patch ? '#65a30d' : '#4d7c0f',
+        ridge: patch ? '#bef264' : '#a3e635'
+      };
+    },
+    colorAt(i) { return i % 2 === 0 ? '#65a30d' : '#a3e635'; },
+    emissiveAt() { return '#000000'; }
+  },
+  {
     id: 'berry_beast',
     label: '🍓 Ogu Briesmonis',
     accessory: 'berry_beast',
