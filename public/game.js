@@ -171,41 +171,10 @@
   const finalKills = document.getElementById('finalKills');
   const finalTime = document.getElementById('finalTime');
 
-  // Default to Realistic Painterly 2.5D (Little Big Snake style) with optional 3D WebGL toggle
-  let renderer3d = null;
-  let use3D = localStorage.getItem('wormate_3d_mode') === '1';
-  if (window.THREE && window.GameRenderer3D) {
-    try {
-      renderer3d = new window.GameRenderer3D(canvas3d, overlayCanvas);
-    } catch (e) {
-      console.warn('WebGL 3D init failed, using 2.5D:', e);
-      use3D = false;
-    }
-  } else {
-    use3D = false;
-  }
-
-  function applyGraphicsMode() {
-    if (use3D && renderer3d) {
-      canvas3d.classList.remove('hidden');
-      overlayCanvas.classList.remove('hidden');
-      canvas.classList.add('hidden');
-      graphicsToggle.textContent = '3D';
-    } else {
-      canvas3d.classList.add('hidden');
-      overlayCanvas.classList.add('hidden');
-      canvas.classList.remove('hidden');
-      graphicsToggle.textContent = '2.5D';
-    }
-  }
-  applyGraphicsMode();
-
-  graphicsToggle.addEventListener('click', () => {
-    if (!renderer3d) return;
-    use3D = !use3D;
-    localStorage.setItem('wormate_3d_mode', use3D ? '1' : '0');
-    applyGraphicsMode();
-  });
+  // Pure Painterly 2.5D Renderer (Little Big Snake style, 240 FPS)
+  const renderer3d = null;
+  const use3D = false;
+  if (canvas) canvas.classList.remove('hidden');
 
   // Audio buttons
   soundToggle.textContent = Audio.isSfxEnabled() ? '🔊' : '🔇';
