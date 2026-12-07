@@ -1448,11 +1448,32 @@
     });
   }
 
+  let hoverTrailId = null;
+
+  trailsPanel.addEventListener('mouseover', (e) => {
+    const item = e.target.closest('.skill-item');
+    if (!item) return;
+    const btn = item.querySelector('[data-trail]');
+    if (btn && btn.dataset.trail) hoverTrailId = btn.dataset.trail;
+  });
+  trailsPanel.addEventListener('mouseleave', () => {
+    hoverTrailId = null;
+  });
+
   trailsPanel.addEventListener('click', (e) => {
+    const item = e.target.closest('.skill-item');
     const btn = e.target.closest('.skill-buy-btn');
-    if (!btn || btn.disabled) return;
+    if (!btn) {
+      if (item) {
+        const b = item.querySelector('[data-trail]');
+        if (b && b.dataset.trail) hoverTrailId = b.dataset.trail;
+      }
+      return;
+    }
+    if (btn.disabled) return;
     const res = Prog.buyOrSelectTrail(btn.dataset.trail);
     if (res.ok) {
+      hoverTrailId = null;
       if (res.bought) {
         Audio.playGoldenCake();
         showEventBanner(`💎 Nopirkta aste: ${res.trail.icon} ${res.trail.name}!`);
@@ -1650,16 +1671,88 @@
     setTimeout(() => el.remove(), 3600);
   }
 
-  function drawPreviewSnake(pctx, targetCanvas, skin, t, overrideHat = null) {
+  function drawPreviewTrail(pctx, tailX, tailY, trailId, t, runwayLen) {
+    const meta = (Prog.TRAILS_META || []).find(tr => tr.id === trailId) || (Prog.getSelectedTrailObj ? Prog.getSelectedTrailObj() : null);
+    if (!meta || !meta.colors || meta.colors.length === 0) return;
+    const cols = meta.colors;
+    const tSec = t * 0.001;
+    const count = 24;
+
+    pctx.save();
+    // Electric crackling lightning arcs for lightning/cyber trails
+    if (meta.id === 'lightning' || meta.id === 'plasma') {
+      pctx.beginPath();
+      pctx.moveTo(tailX, tailY);
+      const segs = 7;
+      for (let s = 1; s <= segs; s++) {
+        const frac = s / segs;
+        const jx = tailX - frac * runwayLen * 0.92;
+        const jy = tailY + Math.sin(tSec * 28 + s * 2.4) * (5 + frac * 11);
+        pctx.lineTo(jx, jy);
+      }
+      pctx.strokeStyle = cols[0];
+      pctx.lineWidth = 2.6;
+      pctx.globalAlpha = 0.65 + 0.3 * Math.sin(tSec * 22);
+      pctx.shadowColor = cols[0];
+      pctx.shadowBlur = 10;
+      pctx.stroke();
+      pctx.shadowBlur = 0;
+    }
+
+    for (let i = 0; i < count; i++) {
+      const life = (tSec * 1.15 + i / count) % 1; // 0 = at tail, 1 = faded far behind
+      const inv = 1 - life;
+      const spread = (Math.sin(i * 12.9898) * 0.5 + Math.cos(i * 4.13 + tSec * 3.5) * 0.5);
+      const px = tailX - life * runwayLen - Math.sin(i * 3.1) * 4;
+      const py = tailY + spread * (8 + life * 20) + (meta.id === 'fire' ? -life * 8 : 0);
+      const col = cols[i % cols.length];
+      const r = (3.0 + (i % 3) * 1.6) * (0.35 + inv * 0.95);
+
+      // Soft outer glow
+      pctx.globalAlpha = inv * inv * 0.42;
+      pctx.fillStyle = col;
+      pctx.beginPath();
+      pctx.arc(px, py, r * 2.1, 0, Math.PI * 2);
+      pctx.fill();
+
+      // Crisp bright particle core (star for magic/rainbow/galaxy, orb for others)
+      pctx.globalAlpha = inv * 0.92;
+      if (meta.id === 'galaxy' || meta.id === 'rainbow' || meta.id === 'gold' || meta.id === 'ice') {
+        const sr = r * 1.35;
+        pctx.fillStyle = (i % 4 === 0) ? '#ffffff' : col;
+        pctx.beginPath();
+        pctx.moveTo(px, py - sr);
+        pctx.quadraticCurveTo(px, py, px + sr, py);
+        pctx.quadraticCurveTo(px, py, px, py + sr);
+        pctx.quadraticCurveTo(px, py, px - sr, py);
+        pctx.quadraticCurveTo(px, py, px, py - sr);
+        pctx.fill();
+      } else {
+        pctx.fillStyle = col;
+        pctx.beginPath();
+        pctx.arc(px, py, r, 0, Math.PI * 2);
+        pctx.fill();
+        pctx.fillStyle = '#ffffff';
+        pctx.globalAlpha = inv * 0.65;
+        pctx.beginPath();
+        pctx.arc(px, py, r * 0.45, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    }
+    pctx.restore();
+  }
+
+  function drawPreviewSnake(pctx, targetCanvas, skin, t, overrideHat = null, overrideTrailId = null) {
     if (!pctx || !targetCanvas) return;
     const pw = targetCanvas.width;
     const ph = targetCanvas.height;
     pctx.clearRect(0, 0, pw, ph);
 
-    const segCount = 16;
-    const radius = pw > 240 ? 17 : 15;
-    const startX = pw * 0.78;
-    const stepX = pw > 240 ? 11.5 : 9.5;
+    const isWide = pw > 240;
+    const segCount = isWide ? 14 : 15;
+    const radius = isWide ? 16 : 14.5;
+    const startX = isWide ? pw * 0.86 : pw * 0.82;
+    const stepX = isWide ? 10.5 : 9.0;
     const baseY = ph / 2 + 2;
 
     const pts = [];
@@ -1670,18 +1763,10 @@
       });
     }
 
-    // Glowing aura under preview snake
-    const auraCol = skin.aura || (skin.scalePalette ? skin.scalePalette(0).ridge : '#70ff4d');
-    pctx.save();
-    pctx.lineCap = 'round';
-    pctx.beginPath();
-    pctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < segCount; i++) pctx.lineTo(pts[i].x, pts[i].y);
-    pctx.strokeStyle = auraCol;
-    pctx.globalAlpha = 0.28;
-    pctx.lineWidth = radius * 2.6;
-    pctx.stroke();
-    pctx.restore();
+    // Live animated trail streaming behind the snake's tail!
+    const activeTrailId = overrideTrailId || (Prog.getProfile && Prog.getProfile().selectedTrail) || 'default';
+    const tailPt = pts[segCount - 1];
+    drawPreviewTrail(pctx, tailPt.x, tailPt.y, activeTrailId, t, Math.max(52, tailPt.x - 10));
 
     for (let i = segCount - 1; i >= 0; i--) {
       const p = pts[i];
@@ -1794,7 +1879,7 @@
         return { edge, mid, ridge };
       }
     };
-    drawPreviewSnake(creatorPreviewCtx, creatorPreviewCanvas, liveSkin, t, creatorHat);
+    drawPreviewSnake(creatorPreviewCtx, creatorPreviewCanvas, liveSkin, t, creatorHat, hoverTrailId);
   }
 
   function setModeBadge(isOnline, onlineCount = 0, roomCode = 'PUBLIC') {
