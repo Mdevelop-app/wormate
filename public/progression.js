@@ -326,14 +326,21 @@ window.GameProgression = (() => {
     profile.totalKills = (profile.totalKills || 0) + Math.max(0, Math.floor(kills));
 
     const greedMult = 1 + ((profile.skills.greed || 1) - 1) * 0.12;
-    const earned = Math.round((Math.max(8, Math.floor(score / 20)) + kills * 22 + (wonBR ? 120 : 0)) * greedMult);
+    const earned = Math.min(2500, Math.round((Math.max(8, Math.floor(score / 25)) + kills * 22 + (wonBR ? 120 : 0)) * greedMult));
     profile.coins += earned;
-    const trophiesGained = Math.max(5, Math.floor(score / 60) + kills * 12 + (wonBR ? 60 : 0));
+    const trophiesGained = Math.min(220, Math.max(5, Math.floor(score / 80) + kills * 12 + (wonBR ? 60 : 0)));
     profile.trophies = (profile.trophies || 0) + trophiesGained;
-    const xpGained = Math.max(12, Math.floor(score / 6) + kills * 30 + (wonBR ? 100 : 0));
+    const xpGained = Math.min(1200, Math.max(12, Math.floor(score / 10) + kills * 30 + (wonBR ? 100 : 0)));
     const leveledUp = addXP(xpGained);
     saveNow();
     return { earned, xpGained, trophiesGained, leveledUp, isNewRecord };
+  }
+
+  function resetProfile() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    profile = load();
+    saveNow();
+    return profile;
   }
 
   function isTrailUnlocked(trailId) {
@@ -511,6 +518,7 @@ window.GameProgression = (() => {
     recordBugCatch,
     recordScore,
     recordKill,
-    recordRunFinish
+    recordRunFinish,
+    resetProfile
   };
 })();

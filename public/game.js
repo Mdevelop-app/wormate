@@ -111,6 +111,7 @@
   const trackSelect = document.getElementById('trackSelect');
   const shakeToggle = document.getElementById('shakeToggle');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const resetProfileBtn = document.getElementById('resetProfileBtn');
   const graphicsToggle = document.getElementById('graphicsToggle');
   const modeSelector = document.getElementById('modeSelector');
   const themeSelector = document.getElementById('themeSelector');
@@ -207,6 +208,15 @@
   }
   if (closeSettingsBtn && settingsModal) {
     closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+  }
+  if (resetProfileBtn) {
+    resetProfileBtn.addEventListener('click', () => {
+      if (!confirm('Vai tiešām vēlies atiestatīt monētas, rubīnus, līmeni un rekordus uz sākumu?')) return;
+      if (Prog.resetProfile) Prog.resetProfile();
+      refreshProfileUI();
+      if (settingsModal) settingsModal.classList.add('hidden');
+      showEventBanner('🔄 Profils atiestatīts! Sāc no tīras lapas!');
+    });
   }
   if (qualitySelector) {
     qualitySelector.addEventListener('click', (e) => {
