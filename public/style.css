@@ -4333,3 +4333,13 @@ html, body {
     display: none !important;
   }
 }
+
+/* Prevent accidental page scroll / bounce while using mobile joystick or buttons */
+#gameCanvas,
+#mobileControls,
+#joyBase,
+.mob-btn {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

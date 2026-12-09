@@ -2943,68 +2943,68 @@
   }
   if (ultHudBtn) ultHudBtn.addEventListener('click', triggerUltimate);
   if (mobUltBtn) {
-    mobUltBtn.addEventListener('touchstart', (e) => { triggerUltimate(); e.preventDefault(); }, { passive: false });
+    mobUltBtn.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); triggerUltimate(); }, { passive: false });
   }
 
-  // Mobile virtual joystick & thumb buttons (auto-detect touch device)
+  // Mobile virtual joystick & thumb buttons (true multi-touch with independent IDs!)
   const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   if (isTouchDevice && mobileControls) {
     mobileControls.classList.remove('hidden');
   }
 
   let joyTouchId = null;
-  if (joyBase && joyKnob) {
-    const updateJoy = (clientX, clientY) => {
-      const rect = joyBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      const maxDist = rect.width * 0.38;
-      const clamped = Math.min(dist, maxDist);
-      const ang = Math.atan2(dy, dx);
-      joyKnob.style.transform = `translate(${Math.cos(ang) * clamped}px, ${Math.sin(ang) * clamped}px)`;
-      if (dist > 6) inputAngle = ang;
-    };
+  let boostTouchId = null;
+  let freeSteerTouchId = null;
 
+  const updateJoy = (clientX, clientY) => {
+    if (!joyBase || !joyKnob) return;
+    const rect = joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const maxDist = rect.width * 0.42;
+    const clamped = Math.min(dist, maxDist);
+    const ang = Math.atan2(dy, dx);
+    joyKnob.style.transform = `translate(${Math.cos(ang) * clamped}px, ${Math.sin(ang) * clamped}px)`;
+    if (dist > 5) inputAngle = ang;
+  };
+
+  if (joyBase && joyKnob) {
     joyBase.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (joyTouchId !== null) return;
       const t = e.changedTouches[0];
       joyTouchId = t.identifier;
+      freeSteerTouchId = null;
       updateJoy(t.clientX, t.clientY);
-      e.preventDefault();
     }, { passive: false });
-
-    joyBase.addEventListener('touchmove', (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          updateJoy(t.clientX, t.clientY);
-          break;
-        }
-      }
-      e.preventDefault();
-    }, { passive: false });
-
-    const resetJoy = (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          joyTouchId = null;
-          joyKnob.style.transform = 'translate(0px, 0px)';
-          break;
-        }
-      }
-    };
-    joyBase.addEventListener('touchend', resetJoy);
-    joyBase.addEventListener('touchcancel', resetJoy);
   }
 
   if (mobBoostBtn) {
-    mobBoostBtn.addEventListener('touchstart', (e) => { mouseBoost = true; e.preventDefault(); }, { passive: false });
-    mobBoostBtn.addEventListener('touchend', () => { mouseBoost = false; });
-    mobBoostBtn.addEventListener('touchcancel', () => { mouseBoost = false; });
+    mobBoostBtn.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      boostTouchId = e.changedTouches[0].identifier;
+      mouseBoost = true;
+    }, { passive: false });
+    const endBoost = (e) => {
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === boostTouchId) {
+          boostTouchId = null;
+          mouseBoost = false;
+          break;
+        }
+      }
+    };
+    mobBoostBtn.addEventListener('touchend', endBoost);
+    mobBoostBtn.addEventListener('touchcancel', endBoost);
   }
   if (mobDashBtn) {
-    mobDashBtn.addEventListener('touchstart', (e) => { triggerDash(); e.preventDefault(); }, { passive: false });
+    mobDashBtn.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); triggerDash(); }, { passive: false });
   }
 
   playBtn.addEventListener('click', joinGame);
@@ -3086,16 +3086,47 @@
 
   window.addEventListener('touchstart', (e) => {
     if (!isPlaying) return;
-    const t = e.touches[0];
-    inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
-    if (e.touches.length >= 2) mouseBoost = true;
+    if (e.target && e.target.closest && (e.target.closest('#mobileControls') || e.target.closest('button') || e.target.closest('.overlay'))) return;
+    if (joyTouchId === null && freeSteerTouchId === null) {
+      const t = e.changedTouches[0];
+      freeSteerTouchId = t.identifier;
+      inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
+    }
   }, { passive: true });
+
   window.addEventListener('touchmove', (e) => {
     if (!isPlaying) return;
-    const t = e.touches[0];
-    inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
-  }, { passive: true });
-  window.addEventListener('touchend', (e) => { if (e.touches.length < 2) mouseBoost = false; }, { passive: true });
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        updateJoy(t.clientX, t.clientY);
+        e.preventDefault();
+        return;
+      }
+      if (t.identifier === freeSteerTouchId && joyTouchId === null) {
+        inputAngle = Math.atan2(t.clientY - height / 2, t.clientX - width / 2);
+        e.preventDefault();
+        return;
+      }
+    }
+  }, { passive: false });
+
+  const handleGlobalTouchEnd = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        joyTouchId = null;
+        if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+      if (t.identifier === freeSteerTouchId) {
+        freeSteerTouchId = null;
+      }
+      if (t.identifier === boostTouchId) {
+        boostTouchId = null;
+        mouseBoost = false;
+      }
+    }
+  };
+  window.addEventListener('touchend', handleGlobalTouchEnd, { passive: true });
+  window.addEventListener('touchcancel', handleGlobalTouchEnd, { passive: true });
 
   function sendInput(now) {
     if (!isPlaying || !connected) return;
