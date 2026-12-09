@@ -141,6 +141,22 @@
   const skinGalleryGrid = document.getElementById('skinGalleryGrid');
   const randomGallerySkinBtn = document.getElementById('randomGallerySkinBtn');
   const closeSkinGalleryBtn = document.getElementById('closeSkinGalleryBtn');
+  const authBtn = document.getElementById('authBtn');
+  const authModal = document.getElementById('authModal');
+  const authGuestPane = document.getElementById('authGuestPane');
+  const authLoggedPane = document.getElementById('authLoggedPane');
+  const authTabLogin = document.getElementById('authTabLogin');
+  const authTabRegister = document.getElementById('authTabRegister');
+  const authUserInput = document.getElementById('authUserInput');
+  const authPassInput = document.getElementById('authPassInput');
+  const authErrorBox = document.getElementById('authErrorBox');
+  const authHintBox = document.getElementById('authHintBox');
+  const authSubmitBtn = document.getElementById('authSubmitBtn');
+  const authLoggedName = document.getElementById('authLoggedName');
+  const authLoggedId = document.getElementById('authLoggedId');
+  const authSyncNowBtn = document.getElementById('authSyncNowBtn');
+  const authLogoutBtn = document.getElementById('authLogoutBtn');
+  const closeAuthBtn = document.getElementById('closeAuthBtn');
   const pingWidget = document.getElementById('pingWidget');
   const pingBadge = document.getElementById('pingBadge');
   const pingBars = document.getElementById('pingBars');
@@ -1220,6 +1236,192 @@
       renderServerPopover();
     });
   }
+
+  // User Accounts & Automatic Cloud Save
+  const AUTH_TOKEN_KEY = 'wormate_auth_token';
+  let authToken = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  let authUser = null;
+  let authMode = 'login';
+
+  function updateAuthUI() {
+    if (authBtn) {
+      if (authUser) {
+        authBtn.textContent = `☁️ ${authUser.username}`;
+        authBtn.classList.add('logged-in');
+      } else {
+        authBtn.textContent = '👤 Ienākt';
+        authBtn.classList.remove('logged-in');
+      }
+    }
+    if (authGuestPane && authLoggedPane) {
+      authGuestPane.classList.toggle('hidden', Boolean(authUser));
+      authLoggedPane.classList.toggle('hidden', !authUser);
+    }
+    if (authUser) {
+      if (authLoggedName) authLoggedName.textContent = authUser.username;
+      if (authLoggedId) authLoggedId.textContent = authUser.playerId || Prog.getProfile().playerId;
+    }
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    if (authTabLogin) authTabLogin.classList.toggle('active', authMode === 'login');
+    if (authTabRegister) authTabRegister.classList.toggle('active', authMode === 'register');
+    if (authSubmitBtn) authSubmitBtn.textContent = authMode === 'register' ? 'IZVEIDOT KONTU' : 'IENĀKT';
+    if (authHintBox) {
+      authHintBox.textContent = authMode === 'register'
+        ? 'Reģistrējoties tavs pašreizējais progress automātiski saglabāsies kontā!'
+        : 'Ienāc ar savu kontu, lai ielādētu saglabātās monētas, skinus un draugus.';
+    }
+    if (authErrorBox) authErrorBox.classList.add('hidden');
+  }
+
+  async function syncProfileToCloud(prof, showToast = false) {
+    if (!authToken || location.protocol === 'file:') return false;
+    try {
+      const resp = await fetch('/api/auth/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ profile: prof || Prog.getProfile() })
+      });
+      if (resp.ok) {
+        if (showToast) showEventBanner('☁️ Profils veiksmīgi saglabāts mākonī!');
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  if (Prog.setCloudSyncHandler) {
+    Prog.setCloudSyncHandler((prof) => {
+      if (authToken && authUser) syncProfileToCloud(prof, false);
+    });
+  }
+
+  async function restoreAuthSession() {
+    if (!authToken || location.protocol === 'file:') {
+      updateAuthUI();
+      return;
+    }
+    try {
+      const resp = await fetch('/api/auth/me', {
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+      if (!resp.ok) {
+        authToken = '';
+        authUser = null;
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        updateAuthUI();
+        return;
+      }
+      const data = await resp.json();
+      if (data.ok && data.user) {
+        authUser = data.user;
+        if (data.profile && Prog.applyCloudProfile) {
+          Prog.applyCloudProfile(data.profile);
+          refreshProfileUI();
+        }
+        if (nicknameInput && !nicknameInput.value.trim()) {
+          nicknameInput.value = authUser.username;
+        }
+        updateAuthUI();
+        sendIdentify();
+      }
+    } catch {
+      updateAuthUI();
+    }
+  }
+
+  async function submitAuthForm() {
+    if (!authUserInput || !authPassInput) return;
+    const username = authUserInput.value.trim();
+    const password = authPassInput.value;
+    if (authErrorBox) authErrorBox.classList.add('hidden');
+    if (authSubmitBtn) authSubmitBtn.disabled = true;
+
+    try {
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const body = authMode === 'register'
+        ? { username, password, profile: Prog.getProfile() }
+        : { username, password };
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json().catch(() => ({ ok: false, error: 'Servera kļūda!' }));
+      if (!resp.ok || !data.ok) {
+        if (authErrorBox) {
+          authErrorBox.textContent = data.error || 'Neizdevās pieslēgties!';
+          authErrorBox.classList.remove('hidden');
+        }
+      } else {
+        authToken = data.token;
+        authUser = data.user;
+        localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+        if (data.profile && Prog.applyCloudProfile) {
+          Prog.applyCloudProfile(data.profile);
+        }
+        if (nicknameInput) {
+          nicknameInput.value = authUser.username;
+          localStorage.setItem('wormate_nick', authUser.username);
+        }
+        refreshProfileUI();
+        updateAuthUI();
+        sendIdentify();
+        Audio.playLevelUp();
+        if (authModal) authModal.classList.add('hidden');
+        authPassInput.value = '';
+        showEventBanner(authMode === 'register'
+          ? `✨ Konts "${authUser.username}" izveidots un saglabāts mākonī!`
+          : `☁️ Laipni atpakaļ, ${authUser.username}! Progress ielādēts!`);
+      }
+    } catch {
+      if (authErrorBox) {
+        authErrorBox.textContent = 'Nevar sasniegt serveri (konti darbojas tiešsaistes serverī)!';
+        authErrorBox.classList.remove('hidden');
+      }
+    } finally {
+      if (authSubmitBtn) authSubmitBtn.disabled = false;
+    }
+  }
+
+  if (authBtn && authModal) {
+    authBtn.addEventListener('click', () => {
+      updateAuthUI();
+      if (authErrorBox) authErrorBox.classList.add('hidden');
+      authModal.classList.remove('hidden');
+    });
+  }
+  if (closeAuthBtn && authModal) {
+    closeAuthBtn.addEventListener('click', () => authModal.classList.add('hidden'));
+  }
+  if (authTabLogin) authTabLogin.addEventListener('click', () => setAuthMode('login'));
+  if (authTabRegister) authTabRegister.addEventListener('click', () => setAuthMode('register'));
+  if (authSubmitBtn) authSubmitBtn.addEventListener('click', submitAuthForm);
+  if (authPassInput) {
+    authPassInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitAuthForm();
+    });
+  }
+  if (authSyncNowBtn) {
+    authSyncNowBtn.addEventListener('click', () => syncProfileToCloud(Prog.getProfile(), true));
+  }
+  if (authLogoutBtn) {
+    authLogoutBtn.addEventListener('click', () => {
+      authToken = '';
+      authUser = null;
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      updateAuthUI();
+      if (authModal) authModal.classList.add('hidden');
+      showEventBanner('🚪 Tu izgāji no konta (viesa režīms).');
+    });
+  }
+  setAuthMode('login');
+  restoreAuthSession();
 
   // Friends & Online Social Hub
   let onlinePlayersList = [];

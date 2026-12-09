@@ -40,6 +40,7 @@
   </div>
 
   <div class="top-right-wallet">
+    <button id="authBtn" class="auth-pill-btn" type="button" title="Spēlētāja konts un mākoņa saglabāšana">👤 Ienākt</button>
     <div id="levelBadge" class="level-xp-widget" title="Atvērt spēlētāja profilu">
       <div class="lvl-crest">
         <strong id="levelNumText">1</strong>
@@ -535,6 +536,47 @@
         <button id="randomGallerySkinBtn" class="gallery-random-btn" type="button">🎲 Nejaušs skins</button>
         <button id="closeSkinGalleryBtn" class="friends-close-btn" type="button">AIZVĒRT</button>
       </div>
+    </div>
+  </div>
+
+  <!-- User Account & Cloud Save Modal -->
+  <div id="authModal" class="overlay hidden">
+    <div class="menu-card auth-modal-card">
+      <h2 class="modal-title" style="margin-bottom:4px">🔐 Spēlētāja Konts</h2>
+      <p class="modal-sub" style="margin-bottom:14px">Saglabā savas monētas, skinus, līmeni un draugus mākonī!</p>
+
+      <!-- Guest View: Login / Register Tabs -->
+      <div id="authGuestPane">
+        <div class="side-tabs" style="margin-bottom:14px">
+          <button id="authTabLogin" class="side-tab active" type="button">🔑 Ienākt</button>
+          <button id="authTabRegister" class="side-tab" type="button">✨ Reģistrēties</button>
+        </div>
+
+        <div class="auth-form">
+          <label for="authUserInput">LIETOTĀJVĀRDS</label>
+          <input id="authUserInput" type="text" maxlength="16" placeholder="piem., Marc_hello" autocomplete="username" />
+
+          <label for="authPassInput" style="margin-top:10px">PAROLE</label>
+          <input id="authPassInput" type="password" maxlength="64" placeholder="Vismaz 4 simboli..." autocomplete="current-password" />
+
+          <div id="authErrorBox" class="auth-error-box hidden"></div>
+          <div id="authHintBox" class="auth-hint-box">Reģistrējoties tavs pašreizējais progress automātiski saglabāsies kontā!</div>
+
+          <button id="authSubmitBtn" class="play-btn" type="button" style="margin-top:12px">IENĀKT</button>
+        </div>
+      </div>
+
+      <!-- Logged-in View: Cloud Status & Logout -->
+      <div id="authLoggedPane" class="hidden">
+        <div class="auth-cloud-card">
+          <div class="auth-cloud-user">☁️ <strong id="authLoggedName">—</strong></div>
+          <div class="auth-cloud-meta">ID: <span id="authLoggedId">#00000000</span> • <span class="auth-sync-ok">✓ Mākoņa sinhronizācija aktīva</span></div>
+        </div>
+        <button id="authSyncNowBtn" class="play-btn" type="button" style="margin-top:12px">☁️ SAGLABĀT TAGAD</button>
+        <button id="authLogoutBtn" class="secondary-btn" type="button" style="color:#ff708d;border-color:rgba(255,77,109,0.4)">🚪 Iziet no konta</button>
+      </div>
+
+      <button id="closeAuthBtn" class="secondary-btn" type="button" style="margin-top:10px">Aizvērt</button>
     </div>
   </div>
 

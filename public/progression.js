@@ -200,9 +200,45 @@ window.GameProgression = (() => {
 
   let profile = load();
   let saveTimer = null;
+  let cloudSyncHandler = null;
+  let cloudSyncTimer = null;
+
+  function setCloudSyncHandler(fn) {
+    cloudSyncHandler = typeof fn === 'function' ? fn : null;
+  }
+
+  function scheduleCloudSync() {
+    if (!cloudSyncHandler) return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(() => {
+      cloudSyncTimer = null;
+      if (cloudSyncHandler) cloudSyncHandler(profile);
+    }, 1200);
+  }
 
   function saveNow() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch {}
+    scheduleCloudSync();
+  }
+
+  function applyCloudProfile(cloudData) {
+    if (!cloudData || typeof cloudData !== 'object') return;
+    const today = getTodayKey();
+    profile = Object.assign({}, profile, cloudData);
+    profile.skills = Object.assign(defaultSkills(), cloudData.skills || {});
+    profile.customSkin = Object.assign(defaultCustomSkin(), cloudData.customSkin || {});
+    if (!Array.isArray(profile.unlockedSkins)) profile.unlockedSkins = [];
+    if (!Array.isArray(profile.unlockedTrails)) profile.unlockedTrails = ['default'];
+    if (!Array.isArray(profile.unlockedHats)) profile.unlockedHats = ['none'];
+    if (!Array.isArray(profile.unlockedKillFx)) profile.unlockedKillFx = ['default'];
+    if (!Array.isArray(profile.achievements)) profile.achievements = [];
+    if (!Array.isArray(profile.bpClaimed)) profile.bpClaimed = [];
+    if (!Array.isArray(profile.friends)) profile.friends = [];
+    if (profile.missionDay !== today || !Array.isArray(profile.missions)) {
+      profile.missionDay = today;
+      profile.missions = createDailyMissions();
+    }
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch {}
   }
 
@@ -599,6 +635,8 @@ window.GameProgression = (() => {
     recordRunFinish,
     resetProfile,
     addFriendEntry,
-    removeFriendEntry
+    removeFriendEntry,
+    setCloudSyncHandler,
+    applyCloudProfile
   };
 })();

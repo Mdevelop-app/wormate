@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
 const http = require('http');
@@ -1454,7 +1455,228 @@ function moveClientToRoom(ws, key, room) {
 getOrCreateRoom('PUBLIC', 'classic');
 
 const app = express();
+app.use(express.json({ limit: '64kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// ============================================================
+// USER ACCOUNTS & CLOUD SAVE API (Salted scrypt + HMAC Tokens)
+// ============================================================
+const USERS_FILE = path.join(__dirname, 'users-db.json');
+const SECRET_FILE = path.join(__dirname, '.auth-secret');
+
+function loadAuthSecret() {
+  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  try {
+    if (fs.existsSync(SECRET_FILE)) {
+      const s = fs.readFileSync(SECRET_FILE, 'utf8').trim();
+      if (s.length >= 32) return s;
+    }
+  } catch {}
+  const fresh = crypto.randomBytes(32).toString('hex');
+  try { fs.writeFileSync(SECRET_FILE, fresh, { mode: 0o600 }); } catch {}
+  return fresh;
+}
+const AUTH_SECRET = loadAuthSecret();
+
+let usersDb = {};
+try {
+  if (fs.existsSync(USERS_FILE)) {
+    const parsed = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
+    if (parsed && typeof parsed === 'object') usersDb = parsed;
+  }
+} catch {}
+
+function persistUsersDb() {
+  try {
+    const tmp = USERS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(usersDb, null, 2));
+    fs.renameSync(tmp, USERS_FILE);
+  } catch {}
+}
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(String(password), String(salt), 64).toString('hex');
+}
+
+function verifyPassword(password, salt, storedHash) {
+  const derived = crypto.scryptSync(String(password), String(salt), 64);
+  const stored = Buffer.from(String(storedHash || ''), 'hex');
+  if (derived.length !== stored.length) return false;
+  return crypto.timingSafeEqual(derived, stored);
+}
+
+function signToken(usernameKey) {
+  const payload = Buffer.from(JSON.stringify({
+    u: usernameKey,
+    exp: Date.now() + 90 * 24 * 3600 * 1000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || !data.u || !data.exp || Date.now() > data.exp) return null;
+    return data.u;
+  } catch {
+    return null;
+  }
+}
+
+function getAuthedUser(req) {
+  const hdr = req.headers.authorization || '';
+  const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  const key = verifyToken(token);
+  if (!key || !usersDb[key]) return null;
+  return { key, record: usersDb[key] };
+}
+
+function sanitizeCloudProfile(raw, fallbackPlayerId) {
+  if (!raw || typeof raw !== 'object') return null;
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, Math.floor(Number(v) || 0)));
+  const strArr = (arr, maxLen = 60) => Array.isArray(arr) ? arr.filter(x => typeof x === 'string').slice(0, maxLen) : [];
+  const friends = Array.isArray(raw.friends)
+    ? raw.friends.slice(0, 150).filter(f => f && typeof f.id === 'string').map(f => ({
+        id: f.id.slice(0, 12),
+        name: String(f.name || f.id).slice(0, 16),
+        level: clamp(f.level || 1, 1, 999)
+      }))
+    : [];
+  const skills = {};
+  if (raw.skills && typeof raw.skills === 'object') {
+    for (const k of ['magnet', 'boost', 'greed', 'vision', 'potion', 'startmass', 'startshield', 'agility']) {
+      skills[k] = clamp(raw.skills[k] || 1, 1, 5);
+    }
+  }
+  return {
+    coins: clamp(raw.coins, 0, 500000),
+    rubies: clamp(raw.rubies, 0, 50000),
+    trophies: clamp(raw.trophies, 0, 500000),
+    xp: clamp(raw.xp, 0, 100000),
+    level: clamp(raw.level || 1, 1, 999),
+    unlockedSkins: strArr(raw.unlockedSkins, 80),
+    unlockedTrails: strArr(raw.unlockedTrails, 30),
+    selectedTrail: typeof raw.selectedTrail === 'string' ? raw.selectedTrail.slice(0, 20) : 'default',
+    unlockedHats: strArr(raw.unlockedHats, 30),
+    selectedHat: typeof raw.selectedHat === 'string' ? raw.selectedHat.slice(0, 20) : 'none',
+    unlockedKillFx: strArr(raw.unlockedKillFx, 20),
+    selectedKillFx: typeof raw.selectedKillFx === 'string' ? raw.selectedKillFx.slice(0, 20) : 'default',
+    achievements: strArr(raw.achievements, 40),
+    lastFreeSpinDay: typeof raw.lastFreeSpinDay === 'string' ? raw.lastFreeSpinDay.slice(0, 16) : '',
+    customSkin: (raw.customSkin && typeof raw.customSkin === 'object') ? {
+      edge: String(raw.customSkin.edge || '#1a0b38').slice(0, 16),
+      mid: String(raw.customSkin.mid || '#7b2cbf').slice(0, 16),
+      ridge: String(raw.customSkin.ridge || '#00f5d4').slice(0, 16),
+      aura: String(raw.customSkin.aura || '#ff007f').slice(0, 16),
+      accessory: String(raw.customSkin.accessory || 'dragon').slice(0, 20),
+      pattern: String(raw.customSkin.pattern || 'solid').slice(0, 16)
+    } : undefined,
+    skills,
+    bestScore: clamp(raw.bestScore, 0, 9999999),
+    bestLength: clamp(raw.bestLength, 0, 99999),
+    bestKills: clamp(raw.bestKills, 0, 9999),
+    gamesPlayed: clamp(raw.gamesPlayed, 0, 999999),
+    totalScore: clamp(raw.totalScore, 0, 999999999),
+    totalKills: clamp(raw.totalKills, 0, 999999),
+    bestSurvivalSec: clamp(raw.bestSurvivalSec, 0, 999999),
+    bpXp: clamp(raw.bpXp, 0, 9999999),
+    bpClaimed: Array.isArray(raw.bpClaimed) ? raw.bpClaimed.slice(0, 20).map(n => clamp(n, 1, 20)) : [],
+    dailyStreak: clamp(raw.dailyStreak, 0, 999),
+    lastDailyClaimDay: typeof raw.lastDailyClaimDay === 'string' ? raw.lastDailyClaimDay.slice(0, 16) : '',
+    playerId: fallbackPlayerId,
+    friends
+  };
+}
+
+const authRateLimits = new Map();
+function checkAuthRateLimit(ip) {
+  const now = Date.now();
+  let entry = authRateLimits.get(ip);
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + 5 * 60 * 1000 };
+    authRateLimits.set(ip, entry);
+  }
+  entry.count++;
+  return entry.count <= 25;
+}
+
+app.post('/api/auth/register', (req, res) => {
+  if (!checkAuthRateLimit(req.ip || 'local')) {
+    return res.status(429).json({ ok: false, error: 'Pārāk daudz mēģinājumu. Uzgaidi brīdi!' });
+  }
+  const rawName = String((req.body && req.body.username) || '').trim();
+  const password = String((req.body && req.body.password) || '');
+  if (!/^[a-zA-Z0-9_.-]{3,16}$/.test(rawName)) {
+    return res.status(400).json({ ok: false, error: 'Lietotājvārdam jābūt 3–16 simboliem (burti, cipari, _ - .)' });
+  }
+  if (password.length < 4 || password.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Parolei jābūt vismaz 4 simboliem!' });
+  }
+  const key = rawName.toLowerCase();
+  if (usersDb[key]) {
+    return res.status(409).json({ ok: false, error: 'Šāds lietotājvārds jau ir aizņemts!' });
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passHash = hashPassword(password, salt);
+  const incomingId = req.body && req.body.profile && typeof req.body.profile.playerId === 'string' && /^#\d{8}$/.test(req.body.profile.playerId)
+    ? req.body.profile.playerId
+    : ('#' + String(Math.floor(10000000 + Math.random() * 89999999)));
+  const cleanProfile = sanitizeCloudProfile(req.body && req.body.profile, incomingId);
+
+  usersDb[key] = {
+    username: rawName,
+    salt,
+    passHash,
+    playerId: incomingId,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    profile: cleanProfile
+  };
+  persistUsersDb();
+  const token = signToken(key);
+  res.json({ ok: true, token, user: { username: rawName, playerId: incomingId }, profile: cleanProfile });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  if (!checkAuthRateLimit(req.ip || 'local')) {
+    return res.status(429).json({ ok: false, error: 'Pārāk daudz mēģinājumu. Uzgaidi brīdi!' });
+  }
+  const rawName = String((req.body && req.body.username) || '').trim();
+  const password = String((req.body && req.body.password) || '');
+  const key = rawName.toLowerCase();
+  const rec = usersDb[key];
+  if (!rec || !verifyPassword(password, rec.salt, rec.passHash)) {
+    return res.status(401).json({ ok: false, error: 'Nepareizs lietotājvārds vai parole!' });
+  }
+  const token = signToken(key);
+  res.json({ ok: true, token, user: { username: rec.username, playerId: rec.playerId }, profile: rec.profile || null });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const authed = getAuthedUser(req);
+  if (!authed) return res.status(401).json({ ok: false });
+  const rec = authed.record;
+  res.json({ ok: true, user: { username: rec.username, playerId: rec.playerId }, profile: rec.profile || null });
+});
+
+app.post('/api/auth/save', (req, res) => {
+  const authed = getAuthedUser(req);
+  if (!authed) return res.status(401).json({ ok: false });
+  const clean = sanitizeCloudProfile(req.body && req.body.profile, authed.record.playerId);
+  if (!clean) return res.status(400).json({ ok: false });
+  authed.record.profile = clean;
+  authed.record.updatedAt = Date.now();
+  persistUsersDb();
+  res.json({ ok: true });
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, perMessageDeflate: false });
