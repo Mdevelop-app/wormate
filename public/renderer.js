@@ -2353,63 +2353,46 @@ window.GameRenderer = (() => {
       ctx.globalAlpha = 0.58 + Math.sin(now * 0.022) * 0.25;
     }
 
-    // Magnet & Freeze auras
+    // Realistic Dipole Magnetic Field Lines (subtle iron-filing flux loops around the horseshoe magnet!)
     if (worm.magnet) {
       const magR = 195 + radius * 2.6;
       const tSec = now * 0.001;
       const prevA = ctx.globalAlpha;
 
-      // Soft tinted electromagnetic field disc
+      ctx.save();
+      ctx.translate(headX, headY);
+      ctx.rotate(angle);
+
+      // Soft, barely-there metallic field boundary (clean & realistic, never loud neon!)
       ctx.beginPath();
-      ctx.arc(headX, headY, magR, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 42, 109, 0.06)';
+      ctx.arc(radius * 0.85, 0, magR * 0.88, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(200, 225, 255, 0.035)';
       ctx.fill();
+      ctx.strokeStyle = 'rgba(210, 230, 255, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 12]);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-      // 2 imploding suction wave rings pulling inward toward the snake's head!
-      for (let wIdx = 0; wIdx < 2; wIdx++) {
-        const phase = (tSec * 1.15 + wIdx * 0.5) % 1; // 0 = outer edge, 1 = head center
-        const ringR = magR * (1 - phase * 0.78);
-        const alpha = Math.sin(phase * Math.PI) * 0.55;
-        ctx.beginPath();
-        ctx.arc(headX, headY, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = wIdx === 0 ? `rgba(255, 42, 109, ${alpha.toFixed(2)})` : `rgba(0, 245, 212, ${alpha.toFixed(2)})`;
-        ctx.lineWidth = 3.2 - phase * 1.5;
-        ctx.stroke();
-      }
-
-      // Counter-rotating North (Red/Pink) & South (Cyan) electromagnetic field arcs!
-      const rot1 = tSec * 2.2;
-      const rot2 = -tSec * 1.7;
+      // Authentic curved dipole magnetic flux loops arcing from North pole (-Y) to South pole (+Y)
+      const poleX = radius * 1.48;
+      const poleY = radius * 0.42;
       ctx.lineCap = 'round';
-      for (let k = 0; k < 3; k++) {
-        const a0 = rot1 + k * (Math.PI * 2 / 3);
+      for (let loop = 1; loop <= 3; loop++) {
+        const reach = radius * (1.25 + loop * 1.35);
+        const spread = radius * (1.1 + loop * 1.25);
+        const pulse = 0.5 + 0.5 * Math.sin(tSec * 4.2 - loop * 1.1);
         ctx.beginPath();
-        ctx.arc(headX, headY, magR, a0, a0 + 0.95);
-        ctx.strokeStyle = 'rgba(255, 42, 109, 0.62)';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-
-        const b0 = rot2 + k * (Math.PI * 2 / 3);
-        ctx.beginPath();
-        ctx.arc(headX, headY, magR * 0.84, b0, b0 + 0.85);
-        ctx.strokeStyle = 'rgba(0, 245, 212, 0.55)';
-        ctx.lineWidth = 2.6;
+        ctx.moveTo(poleX, -poleY);
+        ctx.bezierCurveTo(poleX + reach, -spread, poleX + reach, spread, poleX, poleY);
+        ctx.strokeStyle = `rgba(220, 238, 255, ${(0.12 + pulse * 0.22).toFixed(2)})`;
+        ctx.lineWidth = 1.6 - loop * 0.25;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = tSec * 48;
         ctx.stroke();
       }
-
-      // 6 glowing magnetic sparks spiraling inward into the snake's head
-      for (let s = 0; s < 6; s++) {
-        const sp = (tSec * 1.35 + s / 6) % 1;
-        const sr = magR * (1 - sp * 0.82);
-        const sa = s * (Math.PI / 3) + sp * 2.4 + tSec * 1.5;
-        const sx = headX + Math.cos(sa) * sr;
-        const sy = headY + Math.sin(sa) * sr;
-        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI);
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.2 + (1 - sp) * 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = s % 2 === 0 ? '#ff4d8d' : '#00f5d4';
-        ctx.fill();
-      }
+      ctx.setLineDash([]);
+      ctx.restore();
       ctx.globalAlpha = prevA;
     }
     if (worm.freeze) {
@@ -2800,6 +2783,91 @@ window.GameRenderer = (() => {
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(1.2, radius * 0.07);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 6b. Real 3D Painted Red/Blue Horseshoe Magnet hovering in front of snout when Magnet is active!
+    if (worm.magnet) {
+      const tSec = now * 0.001;
+      const hover = Math.sin(tSec * 6.5) * radius * 0.06;
+      ctx.save();
+      ctx.translate(headX, headY);
+      ctx.rotate(angle);
+      ctx.translate(radius * 1.12 + hover, 0);
+
+      const mW = radius * 0.52;  // half-span between N & S arms
+      const armL = radius * 0.48;
+      const thick = Math.max(4.5, radius * 0.28);
+
+      // Soft ground shadow under magnet
+      ctx.save();
+      ctx.translate(3, 5);
+      ctx.beginPath();
+      ctx.arc(0, 0, mW, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.lineWidth = thick + 2;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+      ctx.restore();
+
+      // North Arm (Red top half of U-magnet)
+      ctx.beginPath();
+      ctx.arc(0, 0, mW, Math.PI, Math.PI * 1.5);
+      ctx.lineTo(armL, -mW);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = thick;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+      // Glossy red specular strip
+      ctx.strokeStyle = 'rgba(255, 190, 190, 0.55)';
+      ctx.lineWidth = thick * 0.28;
+      ctx.stroke();
+
+      // South Arm (Blue bottom half of U-magnet)
+      ctx.beginPath();
+      ctx.arc(0, 0, mW, Math.PI * 0.5, Math.PI);
+      ctx.moveTo(0, mW);
+      ctx.lineTo(armL, mW);
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = thick;
+      ctx.stroke();
+      // Glossy blue specular strip
+      ctx.strokeStyle = 'rgba(190, 225, 255, 0.55)';
+      ctx.lineWidth = thick * 0.28;
+      ctx.stroke();
+
+      // Brushed Silver-Steel Pole Tips at both ends (N & S)
+      const tipLen = radius * 0.24;
+      for (const side of [-1, 1]) {
+        const ty = side * mW;
+        const tg = ctx.createLinearGradient(armL - 2, ty - thick * 0.5, armL + tipLen, ty + thick * 0.5);
+        tg.addColorStop(0, '#94a3b8');
+        tg.addColorStop(0.5, '#f8fafc');
+        tg.addColorStop(1, '#475569');
+        ctx.fillStyle = tg;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(armL - 1, ty - thick * 0.52, tipLen, thick * 1.04, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Subtle crackling electric static arc jumping between the two silver tips!
+      const sparkX = armL + tipLen;
+      ctx.beginPath();
+      ctx.moveTo(sparkX, -mW);
+      for (let s = 1; s <= 4; s++) {
+        const frac = s / 5;
+        const sy = -mW + frac * (mW * 2);
+        const sx = sparkX + (2 + Math.sin(tSec * 42 + s * 3.7) * radius * 0.14);
+        ctx.lineTo(sx, sy);
+      }
+      ctx.lineTo(sparkX, mW);
+      ctx.strokeStyle = 'rgba(215, 240, 255, 0.82)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.restore();
@@ -3358,6 +3426,16 @@ window.GameRenderer = (() => {
       hx = prevWorm.segs[0] + (hx - prevWorm.segs[0]) * interpT;
       hy = prevWorm.segs[1] + (hy - prevWorm.segs[1]) * interpT;
     }
+    const ang = prevWorm ? lerpAngle(prevWorm.angle, worm.angle, interpT) : worm.angle;
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    const tipFwd = worm.radius * 1.78;
+    const tipSide = worm.radius * 0.52;
+    // Exact world coordinates of the North (red) & South (blue) silver magnet tips!
+    const nX = hx + cos * tipFwd + sin * tipSide;
+    const nY = hy + sin * tipFwd - cos * tipSide;
+    const sX = hx + cos * tipFwd - sin * tipSide;
+    const sY = hy + sin * tipFwd + cos * tipSide;
+
     const magR = 260 + worm.radius * 3.6;
     const magRSq = magR * magR;
     const tSec = now * 0.001;
@@ -3370,50 +3448,47 @@ window.GameRenderer = (() => {
       const fx = f[1], fy = f[2];
       const dx = hx - fx, dy = hy - fy;
       const dSq = dx * dx + dy * dy;
-      if (dSq > magRSq || dSq < 100) continue;
+      if (dSq > magRSq || dSq < 120) continue;
 
       const d = Math.sqrt(dSq);
-      const strength = 1 - d / magR; // stronger as sweet gets closer!
-      const nx = -dy / d, ny = dx / d;
-      const wobble = Math.sin(tSec * 14 + f[0]) * (12 * strength + 4);
-      const mx = (fx + hx) * 0.5 + nx * wobble;
-      const my = (fy + hy) * 0.5 + ny * wobble;
-      const isPink = (f[0] & 1) === 0;
+      const strength = 1 - d / magR;
 
-      // Outer glowing magnetic tractor beam
+      // Snap each pulled sweet cleanly toward the closer silver magnet pole tip!
+      const dnSq = (nX - fx) * (nX - fx) + (nY - fy) * (nY - fy);
+      const dsSq = (sX - fx) * (sX - fx) + (sY - fy) * (sY - fy);
+      const tx = dnSq < dsSq ? nX : sX;
+      const ty = dnSq < dsSq ? nY : sY;
+
+      // Subtle natural curved magnetic pull trajectory (like iron filings / wind slipstream!)
+      const pdx = tx - fx, pdy = ty - fy;
+      const pd = Math.sqrt(pdx * pdx + pdy * pdy) || 1;
+      const curveSign = dnSq < dsSq ? -1 : 1;
+      const bow = Math.min(28, pd * 0.14) * curveSign;
+      const mx = (fx + tx) * 0.5 + (-pdy / pd) * bow;
+      const my = (fy + ty) * 0.5 + (pdx / pd) * bow;
+
+      // Delicate translucent silver-white magnetic force stream
       ctx.beginPath();
       ctx.moveTo(fx, fy);
-      ctx.quadraticCurveTo(mx, my, hx, hy);
-      ctx.strokeStyle = isPink ? `rgba(255, 42, 109, ${(0.22 + strength * 0.45).toFixed(2)})` : `rgba(0, 245, 212, ${(0.22 + strength * 0.45).toFixed(2)})`;
-      ctx.lineWidth = 2.5 + strength * 3.5;
+      ctx.quadraticCurveTo(mx, my, tx, ty);
+      ctx.strokeStyle = `rgba(220, 238, 255, ${(0.14 + strength * 0.36).toFixed(2)})`;
+      ctx.lineWidth = 1.2 + strength * 1.4;
+      ctx.setLineDash([7, 9]);
+      ctx.lineDashOffset = -tSec * 120;
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      // Crisp white inner energy filament
+      // Tiny crisp motion-pull slipstream streak right behind the sweet
+      const ux = pdx / pd, uy = pdy / pd;
+      const trailLen = 8 + strength * 16;
       ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.quadraticCurveTo(mx, my, hx, hy);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + strength * 0.5).toFixed(2)})`;
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-
-      // Traveling energy pulse zipping from sweet into mouth!
-      const pt = (tSec * 3.2 + (f[0] % 7) * 0.14) % 1;
-      const omt = 1 - pt;
-      const px = omt * omt * fx + 2 * omt * pt * mx + pt * pt * hx;
-      const py = omt * omt * fy + 2 * omt * pt * my + pt * pt * hy;
-      ctx.beginPath();
-      ctx.arc(px, py, 2.8 + strength * 2, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-
-      // Magnetic lock-on ring around pulled sweet
-      ctx.beginPath();
-      ctx.arc(fx, fy, f[4] + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = isPink ? 'rgba(255, 77, 141, 0.72)' : 'rgba(0, 245, 212, 0.72)';
+      ctx.moveTo(fx - ux * (f[4] * 0.4), fy - uy * (f[4] * 0.4));
+      ctx.lineTo(fx - ux * (f[4] * 0.4 + trailLen), fy - uy * (f[4] * 0.4 + trailLen));
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.22 + strength * 0.45).toFixed(2)})`;
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      if (++drawn >= 18) break;
+      if (++drawn >= 16) break;
     }
     ctx.restore();
   }
