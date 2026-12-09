@@ -852,13 +852,9 @@ class GameRoom {
       }
     }
 
-    // Live Arena World Events (Gold Rush x2, Free Turbo Storm, Candy Rain — every 85s!)
+    // Live Arena World Events (Gold Rush x2 & Free Turbo Storm — every 85s!)
     if (this.worldEvent) {
       this.worldEvent.timer -= DT;
-      if (this.worldEvent.type === 'candy_rain' && Math.random() < 0.06) {
-        const mp = randomPointInCircle(this.worldRadius * 0.85);
-        this.spawnFood(mp.x, mp.y, Math.random() < 0.6 ? 'cake' : 'donut', true, 26);
-      }
       if (this.worldEvent.timer <= 0) {
         this.worldEvent = null;
         this.worldEventTimer = 85;
@@ -866,20 +862,12 @@ class GameRoom {
     } else {
       this.worldEventTimer -= DT;
       if (this.worldEventTimer <= 0) {
-        const roll = Math.random();
-        if (roll < 0.36) {
+        if (Math.random() < 0.5) {
           this.worldEvent = { type: 'gold_rush', timer: 22, label: '🌟 ZELTA DRUDZIS (x2)' };
           this.tickEvents.push({ type: 'banner', text: '🌟 ZELTA DRUDZIS! 22s visi saldumi dod ×2 punktus!' });
-        } else if (roll < 0.7) {
+        } else {
           this.worldEvent = { type: 'turbo_storm', timer: 18, label: '⚡ TURBO VĒTRA (Bezmaksas)' };
           this.tickEvents.push({ type: 'banner', text: '⚡ TURBO VĒTRA! 18s bezmaksas Turbo visiem bez masas zuduma!' });
-        } else {
-          this.worldEvent = { type: 'candy_rain', timer: 16, label: '🍬 SALDUMU LIETUS' };
-          for (let k = 0; k < 22; k++) {
-            const mp = randomPointInCircle(this.worldRadius * 0.82);
-            this.spawnFood(mp.x, mp.y, 'cake', true, 28);
-          }
-          this.tickEvents.push({ type: 'banner', text: '🍬 SALDUMU LIETUS! Pa visu arēnu birst kūkas!' });
         }
       }
     }
