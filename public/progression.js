@@ -116,6 +116,14 @@ window.GameProgression = (() => {
     ];
   }
 
+  const KILL_FX_META = [
+    { id: 'default', name: 'Klasisks Sprādziens', icon: '💥', desc: 'Parastais krāsainais sprādziens', price: 0, currency: 'coins' },
+    { id: 'confetti', name: 'Konfeti Salūts', icon: '🎉', desc: 'Krāsainas griezošas konfeti lentes!', price: 60, currency: 'coins' },
+    { id: 'hearts', name: 'Sirsniņu Lietus', icon: '💖', desc: 'Rozā un sarkanas sirsniņas gaisā!', price: 85, currency: 'coins' },
+    { id: 'lightning', name: 'Zibens Spēriens', icon: '⚡', desc: 'Elektrisks zibens uzliesmojums!', price: 110, currency: 'coins' },
+    { id: 'supernova', name: 'Kosmiskā Supernova', icon: '🌌', desc: 'Dubultais plazmas vilnis + zvaigznes!', price: 3, currency: 'rubies' }
+  ];
+
   function generatePlayerId() {
     return '#' + String(Math.floor(10000000 + Math.random() * 89999999));
   }
@@ -136,6 +144,8 @@ window.GameProgression = (() => {
         selectedTrail: 'default',
         unlockedHats: ['none'],
         selectedHat: 'none',
+        unlockedKillFx: ['default'],
+        selectedKillFx: 'default',
         achievements: [],
         lastFreeSpinDay: '',
         customSkin: defaultCustomSkin(),
@@ -161,6 +171,8 @@ window.GameProgression = (() => {
     data.customSkin = Object.assign(defaultCustomSkin(), data.customSkin || {});
     if (!Array.isArray(data.unlockedTrails)) data.unlockedTrails = ['default'];
     if (!Array.isArray(data.unlockedHats)) data.unlockedHats = ['none'];
+    if (!Array.isArray(data.unlockedKillFx)) data.unlockedKillFx = ['default'];
+    if (!data.selectedKillFx) data.selectedKillFx = 'default';
     if (!Array.isArray(data.achievements)) data.achievements = [];
     if (!data.selectedTrail) data.selectedTrail = 'default';
     if (!data.selectedHat) data.selectedHat = 'none';
@@ -365,6 +377,33 @@ window.GameProgression = (() => {
     return true;
   }
 
+  function isKillFxUnlocked(fxId) {
+    if (!fxId || fxId === 'default') return true;
+    return Array.isArray(profile.unlockedKillFx) && profile.unlockedKillFx.includes(fxId);
+  }
+
+  function buyOrSelectKillFx(fxId) {
+    const meta = KILL_FX_META.find(f => f.id === fxId);
+    if (!meta) return { ok: false };
+    if (isKillFxUnlocked(fxId)) {
+      profile.selectedKillFx = fxId;
+      saveNow();
+      return { ok: true, bought: false, fx: meta };
+    }
+    const curr = meta.currency || 'coins';
+    if (curr === 'rubies') {
+      if (profile.rubies < meta.price) return { ok: false, need: meta.price, currency: 'rubies' };
+      profile.rubies -= meta.price;
+    } else {
+      if (profile.coins < meta.price) return { ok: false, need: meta.price, currency: 'coins' };
+      profile.coins -= meta.price;
+    }
+    profile.unlockedKillFx.push(fxId);
+    profile.selectedKillFx = fxId;
+    saveNow();
+    return { ok: true, bought: true, fx: meta };
+  }
+
   function removeFriendEntry(id) {
     const before = profile.friends.length;
     profile.friends = profile.friends.filter(f => f.id !== id);
@@ -518,6 +557,9 @@ window.GameProgression = (() => {
     SKILLS_META,
     TRAILS_META,
     HATS_META,
+    KILL_FX_META,
+    isKillFxUnlocked,
+    buyOrSelectKillFx,
     ACHIEVEMENTS_META,
     WHEEL_PRIZES,
     BATTLE_PASS_TIERS,

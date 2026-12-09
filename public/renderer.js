@@ -2305,7 +2305,7 @@ window.GameRenderer = (() => {
   }
 
   // Draw Realistic Continuous Scaled Snake (Zero-GC Float32Array + Sprite Atlas + Fast Transform + LOD!)
-  function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId, revengeName = null, viewBounds = null) {
+  function drawWorm(ctx, worm, prevWorm, interpT, now, myWormId, revengeName = null, viewBounds = null, friendIds = null) {
     const segs = worm.segs;
     const count = Math.min(512, segs.length >> 1);
     if (count < 1) return null;
@@ -2886,6 +2886,18 @@ window.GameRenderer = (() => {
       ctx.fillText('💀 MEKLĒTAIS BOSS', headX, by);
     }
 
+    const isFriend = Boolean(friendIds && worm.pid && friendIds.has(worm.pid) && worm.id !== myWormId);
+    if (isFriend) {
+      ctx.font = '700 13px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      const fy = headY - radius - (worm.leader ? 34 : 18);
+      ctx.strokeText('👥 DRAUGS', headX, fy);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('👥 DRAUGS', headX, fy);
+    }
+
     if (revengeName && worm.name === revengeName && worm.id !== myWormId) {
       ctx.font = '700 13px Fredoka, sans-serif';
       ctx.textAlign = 'center';
@@ -2908,7 +2920,7 @@ window.GameRenderer = (() => {
 
     const labelY = headY + radius + 18 * nameScale;
     const displayName = worm.team === 'red' ? `🔴 ${worm.name}` : worm.team === 'blue' ? `🔵 ${worm.name}` : worm.name;
-    const nameColor = worm.id === myWormId ? '#a8ff60' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
+    const nameColor = worm.id === myWormId ? '#a8ff60' : isFriend ? '#4ade80' : (worm.team === 'red' ? '#ff8fa3' : worm.team === 'blue' ? '#7dd3fc' : '#f2f5eb');
     const np = getNameplateSprite(displayName, nameColor, worm.ct || '', worm.cc || '');
     ctx.drawImage(np.c, headX - np.hw * nameScale, labelY - np.hh * nameScale, np.c.width * nameScale, np.c.height * nameScale);
 
@@ -2985,7 +2997,7 @@ window.GameRenderer = (() => {
   }
 
   // Dark Pro Radar Minimap (matching the Little Big Snake screenshot!)
-  function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName = null) {
+  function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName = null, friendIds = null) {
     if (!state.minimap) return;
     const mw = minimapCanvas.width;
     const mh = minimapCanvas.height;
@@ -3047,11 +3059,19 @@ window.GameRenderer = (() => {
       const wx = cx + (w.x / worldRadius) * r;
       const wy = cy + (w.y / worldRadius) * r;
       const isMe = w.id === myWormId;
+      const isFriend = Boolean(friendIds && w.pid && friendIds.has(w.pid) && !isMe);
       const isRevenge = Boolean(revengeName && w.name === revengeName && !isMe);
       minimapCtx.beginPath();
-      minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 4.0 : isRevenge ? 3.8 : 2.2), 0, Math.PI * 2);
-      minimapCtx.fillStyle = isMe ? '#70ff4d' : (w.leader ? '#ffbe0b' : isRevenge ? '#ff9f1c' : '#ff4d6d');
+      minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 4.0 : (isFriend || isRevenge) ? 3.8 : 2.2), 0, Math.PI * 2);
+      minimapCtx.fillStyle = isMe ? '#70ff4d' : isFriend ? '#22c55e' : (w.leader ? '#ffbe0b' : isRevenge ? '#ff9f1c' : '#ff4d6d');
       minimapCtx.fill();
+      if (isFriend) {
+        minimapCtx.beginPath();
+        minimapCtx.arc(wx, wy, 7.2, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = '#4ade80';
+        minimapCtx.lineWidth = 2;
+        minimapCtx.stroke();
+      }
       if (w.bounty) {
         minimapCtx.beginPath();
         minimapCtx.arc(wx, wy, 7.5, 0, Math.PI * 2);
@@ -3155,7 +3175,7 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
-  function drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, goldenCake, bountyPos, now, kingPos = null, revengePos = null) {
+  function drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, goldenCake, bountyPos, now, kingPos = null, revengePos = null, friendPositions = null) {
     if (goldenCake) {
       drawTargetPointer(ctx, width, height, camX, camY, camZoom, goldenCake.x, goldenCake.y, '🎂', '#ffbe0b', now);
     }
@@ -3167,6 +3187,12 @@ window.GameRenderer = (() => {
     }
     if (revengePos) {
       drawTargetPointer(ctx, width, height, camX, camY, camZoom, revengePos.x, revengePos.y, '💢', '#ff9f1c', now);
+    }
+    if (Array.isArray(friendPositions)) {
+      for (let i = 0; i < Math.min(3, friendPositions.length); i++) {
+        const fp = friendPositions[i];
+        drawTargetPointer(ctx, width, height, camX, camY, camZoom, fp.x, fp.y, '📍', '#4ade80', now);
+      }
     }
   }
 

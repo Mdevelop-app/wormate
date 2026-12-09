@@ -309,7 +309,7 @@ class GameRoom {
     return ch;
   }
 
-  createWorm({ name, skin, trail = 'default', hat = 'none', clanTag = '', clanColor = '#00f5d4', startBoost = 'none', ultType = 'shockwave', isBot = false, ws = null, skills = null }) {
+  createWorm({ name, skin, trail = 'default', hat = 'none', clanTag = '', clanColor = '#00f5d4', startBoost = 'none', ultType = 'shockwave', playerId = '', friendIds = [], killFx = 'default', isBot = false, ws = null, skills = null }) {
     const id = nextId++;
     let spawnPos = randomPointInCircle(this.worldRadius * 0.78);
     let bestMinDist = -1;
@@ -390,6 +390,9 @@ class GameRoom {
       skin: SKIN_IDS.includes(skin) ? skin : SKIN_IDS[Math.floor(Math.random() * 14) + 1],
       trail: typeof trail === 'string' ? trail.slice(0, 16) : 'default',
       hat: ['none', 'shades', 'pixel', 'laser', 'heart', 'aviator', 'bow', 'cowboy', 'headphones', 'tophat', 'horns', 'bp_crown'].includes(hat) ? hat : 'none',
+      playerId: typeof playerId === 'string' ? playerId.slice(0, 12) : '',
+      friendIds: new Set(Array.isArray(friendIds) ? friendIds.slice(0, 150) : []),
+      killFx: ['default', 'confetti', 'hearts', 'lightning', 'supernova'].includes(killFx) ? killFx : 'default',
       clanTag: cleanClan,
       clanColor: cleanClanColor,
       team,
@@ -724,6 +727,7 @@ class GameRoom {
           killer: killer.name,
           killerId: killer.id,
           victim: worm.name,
+          fx: killer.killFx || 'default',
           x: Math.round(worm.x),
           y: Math.round(worm.y)
         });
@@ -734,11 +738,12 @@ class GameRoom {
           killer: killer.name,
           killerId: killer.id,
           victim: worm.name,
+          fx: killer.killFx || 'default',
           x: Math.round(worm.x),
           y: Math.round(worm.y)
         });
       } else {
-        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, fx: killer.killFx || 'default', x: Math.round(worm.x), y: Math.round(worm.y) });
       }
     } else {
       if (worm.id === this.bountyWormId) {
@@ -1167,6 +1172,8 @@ class GameRoom {
       for (const other of wormList) {
         if (other.id === w.id || other.invulnTimer > 0 || other.effects.ghost > 0) continue;
         if (this.mode === 'team' && w.team && w.team === other.team) continue; // Friendly pass-through!
+        if ((w.playerId && other.friendIds && other.friendIds.has(w.playerId)) ||
+            (other.playerId && w.friendIds && w.friendIds.has(other.playerId))) continue; // Friends Party Mode pass-through!
         const hitDist = w.radius * 0.88 + other.radius * 0.92;
         const midX = w.prevX !== undefined ? (w.prevX + w.x) * 0.5 : w.x;
         const midY = w.prevY !== undefined ? (w.prevY + w.y) * 0.5 : w.y;
@@ -1242,7 +1249,7 @@ class GameRoom {
 
     const minimapPayload = includeHeavyMeta ? {
       worms: sortedWorms.map(w => ({
-        id: w.id, name: w.name, x: Math.round(w.x), y: Math.round(w.y),
+        id: w.id, name: w.name, pid: w.playerId || '', x: Math.round(w.x), y: Math.round(w.y),
         leader: w.id === leaderId,
         bounty: w.id === this.bountyWormId
       })),
@@ -1344,7 +1351,7 @@ class GameRoom {
           (w.slowed ? 2048 : 0);
 
         visWorms.push({
-          id: w.id, name: w.name, ct: w.clanTag || '', cc: w.clanColor || '', skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
+          id: w.id, pid: w.playerId || '', name: w.name, ct: w.clanTag || '', cc: w.clanColor || '', skin: w.skin, trail: w.trail, hat: w.hat || 'none', team: w.team,
           angle: Math.round(w.angle * 1000) / 1000,
           radius: Math.round(w.radius * 10) / 10,
           score: Math.floor(w.score),
@@ -1558,7 +1565,10 @@ wss.on('connection', (ws) => {
       const clanColor = typeof msg.clanColor === 'string' ? msg.clanColor : '#00f5d4';
       const startBoost = ['magnet', 'x2', 'speed', 'shield'].includes(msg.startBoost) ? msg.startBoost : 'none';
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
-      const worm = activeRoom.createWorm({ name, skin, trail, hat, clanTag, clanColor, startBoost, ultType, isBot: false, ws, skills: msg.skills });
+      const playerId = typeof msg.playerId === 'string' ? msg.playerId.slice(0, 12) : (client.playerId || '');
+      const friendIds = Array.isArray(msg.friendIds) ? msg.friendIds : [];
+      const killFx = typeof msg.killFx === 'string' ? msg.killFx : 'default';
+      const worm = activeRoom.createWorm({ name, skin, trail, hat, clanTag, clanColor, startBoost, ultType, playerId, friendIds, killFx, isBot: false, ws, skills: msg.skills });
       client.wormId = worm.id;
       client.name = name;
       ws.send(JSON.stringify({ type: 'joined', wormId: worm.id, room: activeRoom.code, mode: activeRoom.mode }));

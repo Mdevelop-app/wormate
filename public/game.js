@@ -436,21 +436,26 @@
   tabSkillsBtn.addEventListener('click', () => selectSideTab('skills'));
   tabMissionsBtn.addEventListener('click', () => selectSideTab('missions'));
 
-  // Workshop modal 3-tab switcher (Skins, Hats & Glasses, Ruby Trails)
+  // Workshop modal 4-tab switcher (Skins, Hats & Glasses, Ruby Trails, Kill FX)
   const tabCreatorSkinBtn = document.getElementById('tabCreatorSkinBtn');
+  const tabKillFxBtn = document.getElementById('tabKillFxBtn');
   const creatorSkinPane = document.getElementById('creatorSkinPane');
   const creatorHatsPane = document.getElementById('creatorHatsPane');
+  const killFxPanel = document.getElementById('killFxPanel');
   function selectWorkshopTab(tab) {
     if (tabCreatorSkinBtn) tabCreatorSkinBtn.classList.toggle('active', tab === 'skin');
     if (tabHatsBtn) tabHatsBtn.classList.toggle('active', tab === 'hats');
     if (tabTrailsBtn) tabTrailsBtn.classList.toggle('active', tab === 'trails');
+    if (tabKillFxBtn) tabKillFxBtn.classList.toggle('active', tab === 'killfx');
     if (creatorSkinPane) creatorSkinPane.classList.toggle('hidden', tab !== 'skin');
     if (creatorHatsPane) creatorHatsPane.classList.toggle('hidden', tab !== 'hats');
     if (trailsPanel) trailsPanel.classList.toggle('hidden', tab !== 'trails');
+    if (killFxPanel) killFxPanel.classList.toggle('hidden', tab !== 'killfx');
   }
   if (tabCreatorSkinBtn) tabCreatorSkinBtn.addEventListener('click', () => selectWorkshopTab('skin'));
   if (tabHatsBtn) tabHatsBtn.addEventListener('click', () => selectWorkshopTab('hats'));
   if (tabTrailsBtn) tabTrailsBtn.addEventListener('click', () => selectWorkshopTab('trails'));
+  if (tabKillFxBtn) tabKillFxBtn.addEventListener('click', () => selectWorkshopTab('killfx'));
 
   // Profile, Level, Coins, Rubies, Evolution Skills, Ruby Trails & Missions UI
   function refreshProfileUI() {
@@ -535,6 +540,27 @@
         </div>
       `;
     }).join('');
+
+    if (killFxPanel && Prog.KILL_FX_META) {
+      killFxPanel.innerHTML = Prog.KILL_FX_META.map(fx => {
+        const unlocked = Prog.isKillFxUnlocked(fx.id);
+        const active = (p.selectedKillFx || 'default') === fx.id;
+        const currIcon = fx.currency === 'rubies' ? '💎' : '🪙';
+        const btnText = active ? '✓ Aktīvs' : unlocked ? 'Izvēlēties' : `${fx.price} ${currIcon}`;
+        const canAfford = fx.currency === 'rubies' ? (p.rubies >= fx.price) : (p.coins >= fx.price);
+        const disabled = !unlocked && !canAfford;
+        return `
+          <div class="skill-item">
+            <div class="skill-head"><span>${fx.icon} ${fx.name}</span></div>
+            <div class="skill-desc">${fx.desc}</div>
+            <div class="skill-foot" style="margin-top:6px">
+              <span style="font-size:11px;color:#94a3b8;font-weight:700">Nāves animācija</span>
+              <button class="skill-buy-btn ${active ? 'trail-btn-active' : ''}" data-killfx="${fx.id}" ${disabled ? 'disabled' : ''}>${btnText}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     const missionsHtml = p.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
@@ -1493,6 +1519,24 @@
     }
   });
 
+  if (killFxPanel) {
+    killFxPanel.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-killfx]');
+      if (!btn || btn.disabled) return;
+      const res = Prog.buyOrSelectKillFx(btn.dataset.killfx);
+      if (res.ok) {
+        if (res.bought) {
+          Audio.playGoldenCake();
+          showEventBanner(`💥 Nopirkta nāves animācija: ${res.fx.icon} ${res.fx.name}!`);
+        } else {
+          Audio.playEmote();
+          showEventBanner(`💥 Izvēlēts efekts: ${res.fx.icon} ${res.fx.name}`);
+        }
+        refreshProfileUI();
+      }
+    });
+  }
+
   skillsPanel.addEventListener('click', (e) => {
     const btn = e.target.closest('.skill-buy-btn');
     if (!btn || btn.disabled) return;
@@ -1648,15 +1692,68 @@
     }
   }
 
-  function spawnDeathBurst(x, y) {
-    spawnParticles(x, y, null, 22, 240);
-    if (use3D && renderer3d) {
-      renderer3d.spawnShockwave(x, y);
-      if (shakeEnabled && Math.hypot(x - camX, y - camY) < 620) {
-        renderer3d.addShake(11);
+  function spawnDeathBurst(x, y, fx = 'default') {
+    if (fx === 'confetti') {
+      const cols = ['#ff4d6d', '#ffbe0b', '#00f5d4', '#38bdf8', '#a855f7', '#4ade80'];
+      for (let i = 0; i < 36; i++) {
+        if (particles.length >= MAX_PARTICLES) break;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 65 + Math.random() * 260;
+        const pt = particlePool.length > 0 ? particlePool.pop() : {};
+        pt.x = x; pt.y = y;
+        pt.vx = Math.cos(a) * spd; pt.vy = Math.sin(a) * spd;
+        pt.r = 4 + Math.random() * 4;
+        pt.color = cols[i % cols.length];
+        pt.shape = 'confetti';
+        pt.rot = Math.random() * Math.PI * 2;
+        pt.vrot = (Math.random() - 0.5) * 14;
+        pt.life = 0.75 + Math.random() * 0.4;
+        pt.maxLife = 1.15;
+        particles.push(pt);
       }
-    } else if (graphicsQuality !== 'low') {
-      shockwaves.push({ x, y, r: 16, maxR: 130, life: 0.48, maxLife: 0.48 });
+      if (graphicsQuality !== 'low') shockwaves.push({ x, y, r: 16, maxR: 155, color: 'rgba(255, 224, 102, ', life: 0.5, maxLife: 0.5 });
+      return;
+    }
+    if (fx === 'hearts') {
+      const cols = ['#ff2a6d', '#ff70a6', '#ff4d8d', '#ff99c8', '#ffffff'];
+      for (let i = 0; i < 24; i++) {
+        if (particles.length >= MAX_PARTICLES) break;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 50 + Math.random() * 210;
+        const pt = particlePool.length > 0 ? particlePool.pop() : {};
+        pt.x = x; pt.y = y;
+        pt.vx = Math.cos(a) * spd; pt.vy = Math.sin(a) * spd - 55;
+        pt.r = 6 + Math.random() * 5;
+        pt.color = cols[i % cols.length];
+        pt.shape = 'heart';
+        pt.life = 0.8 + Math.random() * 0.35;
+        pt.maxLife = 1.15;
+        particles.push(pt);
+      }
+      if (graphicsQuality !== 'low') shockwaves.push({ x, y, r: 16, maxR: 145, color: 'rgba(255, 77, 141, ', life: 0.52, maxLife: 0.52 });
+      return;
+    }
+    if (fx === 'lightning') {
+      spawnParticles(x, y, '#38bdf8', 18, 280);
+      spawnParticles(x, y, '#ffffff', 12, 220);
+      if (graphicsQuality !== 'low') {
+        shockwaves.push({ x, y, r: 18, maxR: 185, color: 'rgba(56, 189, 248, ', bolt: true, life: 0.45, maxLife: 0.45 });
+      }
+      return;
+    }
+    if (fx === 'supernova') {
+      spawnParticles(x, y, '#c084fc', 18, 280);
+      spawnParticles(x, y, '#00f5d4', 14, 240);
+      if (graphicsQuality !== 'low') {
+        shockwaves.push({ x, y, r: 14, maxR: 210, color: 'rgba(168, 85, 247, ', life: 0.62, maxLife: 0.62 });
+        shockwaves.push({ x, y, r: 10, maxR: 145, color: 'rgba(0, 245, 212, ', life: 0.48, maxLife: 0.48 });
+      }
+      return;
+    }
+
+    spawnParticles(x, y, null, 22, 240);
+    if (graphicsQuality !== 'low') {
+      shockwaves.push({ x, y, r: 16, maxR: 130, color: 'rgba(255, 190, 11, ', life: 0.48, maxLife: 0.48 });
     }
   }
 
@@ -2318,7 +2415,7 @@
       if (msg.events && msg.events.length > 0) {
         for (const ev of msg.events) {
           if (ev.type === 'kill') {
-            spawnDeathBurst(ev.x, ev.y);
+            spawnDeathBurst(ev.x, ev.y, ev.fx || 'default');
             pushKillToast(ev.killer, ev.victim);
             const myNick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
             if ((ev.killerId && ev.killerId === myWormId) || (!ev.killerId && ev.killer === myNick)) {
@@ -2377,7 +2474,7 @@
               showEventBanner('🛡️ Burbuļa vairogs tevi izglāba!');
             }
           } else if (ev.type === 'bounty_kill') {
-            spawnDeathBurst(ev.x, ev.y);
+            spawnDeathBurst(ev.x, ev.y, ev.fx || 'default');
             Audio.playGoldenCake();
             showEventBanner(`💀 ${ev.killer} pieveica Meklēto Bosu ${ev.victim}! (+150 🪙, +5 💎)`);
             if (ev.killerId === myWormId) {
@@ -2388,7 +2485,7 @@
               refreshProfileUI();
             }
           } else if (ev.type === 'king_kill') {
-            spawnDeathBurst(ev.x, ev.y);
+            spawnDeathBurst(ev.x, ev.y, ev.fx || 'default');
             Audio.playGoldenCake();
             showEventBanner(`👑 ${ev.killer} gāza Arēnas Karali ${ev.victim}! (+200 🪙, +3 💎)`);
             if (ev.killerId === myWormId) {
@@ -2518,6 +2615,7 @@
       }
     }
 
+    const myProf = Prog.getProfile();
     sendMsg({
       type: 'join',
       name: nick,
@@ -2525,12 +2623,15 @@
       clanColor,
       startBoost: boostToUse,
       skin: skin.id,
-      trail: Prog.getProfile().selectedTrail || 'default',
-      hat: Prog.getProfile().selectedHat || 'none',
+      trail: myProf.selectedTrail || 'default',
+      hat: myProf.selectedHat || 'none',
+      playerId: myProf.playerId || '',
+      friendIds: Array.isArray(myProf.friends) ? myProf.friends.map(f => f.id) : [],
+      killFx: myProf.selectedKillFx || 'default',
       ultType: selectedUlt,
       room,
       mode: selectedMode,
-      skills: Prog.getProfile().skills
+      skills: myProf.skills
     });
   }
 
@@ -2872,7 +2973,8 @@
       }
     }
 
-    R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName);
+    const myFriendIds = new Set((Prog.getProfile().friends || []).map(f => f.id));
+    R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName, myFriendIds);
   }
 
   // Main render loop
@@ -3042,15 +3144,16 @@
           return tObj.colors[Math.floor(Math.random() * tObj.colors.length)];
         };
 
+        const myFriendIdSet = new Set((Prog.getProfile().friends || []).map(f => f.id));
         for (const w of drawState.worms) {
           if (w.id === myWormId) continue;
-          const tail = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds);
+          const tail = R.drawWorm(ctx, w, prevMap.get(w.id), interpT, now, myWormId, revengeName, viewBounds, myFriendIdSet);
           if ((w.boosting || w.dashing) && tail && Math.random() < (w.dashing ? 0.85 : 0.4)) {
             spawnParticles(tail.tailX, tail.tailY, w.dashing ? '#00f5d4' : pickTrailColor(w), w.dashing ? 2 : 1, 65);
           }
         }
         if (myWormObj) {
-          const tail = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null, viewBounds);
+          const tail = R.drawWorm(ctx, myWormObj, prevMap.get(myWormId), interpT, now, myWormId, null, viewBounds, myFriendIdSet);
           if ((myWormObj.boosting || myWormObj.dashing || myWormObj.trail !== 'default') && tail) {
             const chance = myWormObj.dashing ? 0.95 : myWormObj.boosting ? 0.65 : 0.25;
             if (Math.random() < chance) {
@@ -3068,17 +3171,35 @@
             continue;
           }
           const progress = 1 - sw.life / sw.maxLife;
+          const curR = R.lerp(16, sw.maxR, progress);
+          const colPrefix = sw.color || 'rgba(255, 190, 11, ';
           ctx.beginPath();
-          ctx.arc(sw.x, sw.y, R.lerp(16, sw.maxR, progress), 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(255, 190, 11, ${(1 - progress) * 0.7})`;
-          ctx.lineWidth = 6 * (1 - progress) + 1;
+          ctx.arc(sw.x, sw.y, curR, 0, Math.PI * 2);
+          ctx.strokeStyle = `${colPrefix}${((1 - progress) * 0.78).toFixed(2)})`;
+          ctx.lineWidth = 6 * (1 - progress) + 1.5;
           ctx.stroke();
+
+          if (sw.bolt) {
+            ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - progress).toFixed(2)})`;
+            ctx.lineWidth = 2.6 * (1 - progress) + 1;
+            for (let b = 0; b < 6; b++) {
+              const ba = b * (Math.PI / 3) + progress * 0.6;
+              ctx.beginPath();
+              ctx.moveTo(sw.x, sw.y);
+              const mx = sw.x + Math.cos(ba + 0.2) * curR * 0.55;
+              const my = sw.y + Math.sin(ba + 0.2) * curR * 0.55;
+              ctx.lineTo(mx, my);
+              ctx.lineTo(sw.x + Math.cos(ba) * curR * 1.08, sw.y + Math.sin(ba) * curR * 1.08);
+              ctx.stroke();
+            }
+          }
         }
 
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.life -= dt;
           if (pt.life <= 0) {
+            pt.shape = null;
             particles[i] = particles[particles.length - 1];
             particles.pop();
             particlePool.push(pt);
@@ -3087,10 +3208,28 @@
           pt.x += pt.vx * dt; pt.y += pt.vy * dt;
           pt.vx *= 0.92; pt.vy *= 0.92;
           ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-          ctx.fillStyle = pt.color;
-          ctx.fill();
+          if (pt.shape === 'confetti') {
+            pt.rot = (pt.rot || 0) + (pt.vrot || 6) * dt;
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(pt.rot);
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(-pt.r, -pt.r * 0.45, pt.r * 2, pt.r * 0.9);
+            ctx.restore();
+          } else if (pt.shape === 'heart') {
+            const s = pt.r;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y + s * 0.55);
+            ctx.bezierCurveTo(pt.x - s, pt.y - s * 0.1, pt.x - s * 0.6, pt.y - s * 0.95, pt.x, pt.y - s * 0.35);
+            ctx.bezierCurveTo(pt.x + s * 0.6, pt.y - s * 0.95, pt.x + s, pt.y - s * 0.1, pt.x, pt.y + s * 0.55);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+          }
         }
         ctx.globalAlpha = 1;
 
@@ -3119,14 +3258,16 @@
         if (R.drawDirectionalArrows) {
           let kingPos = null;
           let revengePos = null;
+          const friendPositions = [];
           if (currState.minimap && currState.minimap.worms) {
             for (const mw of currState.minimap.worms) {
               if (mw.id === myWormId) continue;
               if (mw.leader && !mw.bounty) kingPos = mw;
               if (revengeName && mw.name === revengeName) revengePos = mw;
+              if (mw.pid && myFriendIdSet.has(mw.pid)) friendPositions.push(mw);
             }
           }
-          R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now, kingPos, revengePos);
+          R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now, kingPos, revengePos, friendPositions);
         }
 
         // Dynamic Speed-Lines around screen edges when Boosting or Dashing!

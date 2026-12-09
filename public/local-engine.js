@@ -143,6 +143,7 @@ window.LocalGameEngine = class LocalGameEngine {
       const startBoost = ['magnet', 'x2', 'speed', 'shield'].includes(msg.startBoost) ? msg.startBoost : 'none';
       const ultType = ['shockwave', 'cloak', 'feast'].includes(msg.ultType) ? msg.ultType : 'shockwave';
       const worm = this.createWorm({ name, skin, trail, hat, clanTag, clanColor, startBoost, ultType, isBot: false, skills: msg.skills });
+      worm.killFx = typeof msg.killFx === 'string' ? msg.killFx : 'default';
       this.playerWormId = worm.id;
       this.onMessage({ type: 'joined', wormId: worm.id, room: 'LOCAL', mode: this.mode });
     } else if (msg.type === 'input') {
@@ -552,12 +553,12 @@ window.LocalGameEngine = class LocalGameEngine {
       if (worm.id === this.bountyWormId) {
         this.bountyWormId = null;
         this.bountyTimer = 42;
-        this.tickEvents.push({ type: 'bounty_kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'bounty_kill', killer: killer.name, killerId: killer.id, victim: worm.name, fx: killer.killFx || 'default', x: Math.round(worm.x), y: Math.round(worm.y) });
       } else if (worm.id === this.currentLeaderId && worm.score >= 300) {
         this.currentLeaderId = null;
-        this.tickEvents.push({ type: 'king_kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'king_kill', killer: killer.name, killerId: killer.id, victim: worm.name, fx: killer.killFx || 'default', x: Math.round(worm.x), y: Math.round(worm.y) });
       } else {
-        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, fx: killer.killFx || 'default', x: Math.round(worm.x), y: Math.round(worm.y) });
       }
     } else {
       if (worm.id === this.bountyWormId) { this.bountyWormId = null; this.bountyTimer = 30; }
