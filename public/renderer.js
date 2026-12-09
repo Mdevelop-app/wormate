@@ -2375,7 +2375,7 @@ window.GameRenderer = (() => {
       ctx.setLineDash([]);
 
       // Authentic curved dipole magnetic flux loops arcing from North pole (-Y) to South pole (+Y)
-      const poleX = radius * 1.48;
+      const poleX = radius * 2.55;
       const poleY = radius * 0.42;
       ctx.lineCap = 'round';
       for (let loop = 1; loop <= 3; loop++) {
@@ -2788,18 +2788,18 @@ window.GameRenderer = (() => {
       ctx.restore();
     }
 
-    // 6b. Real 3D Painted Red/Blue Horseshoe Magnet hovering in front of snout when Magnet is active!
+    // 6b. Real 3D Painted Red/Blue Horseshoe Magnet hovering cleanly ahead of snout (zero head overlap!)
     if (worm.magnet) {
       const tSec = now * 0.001;
       const hover = Math.sin(tSec * 6.5) * radius * 0.06;
       ctx.save();
       ctx.translate(headX, headY);
       ctx.rotate(angle);
-      ctx.translate(radius * 1.12 + hover, 0);
+      ctx.translate(radius * 1.98 + hover, 0);
 
-      const mW = radius * 0.52;  // half-span between N & S arms
-      const armL = radius * 0.48;
-      const thick = Math.max(4.5, radius * 0.28);
+      const mW = radius * 0.42;  // half-span between N & S arms
+      const armL = radius * 0.4;
+      const thick = Math.max(4, radius * 0.23);
 
       // Soft ground shadow under magnet
       ctx.save();
@@ -3480,8 +3480,8 @@ window.GameRenderer = (() => {
     }
     const ang = prevWorm ? lerpAngle(prevWorm.angle, worm.angle, interpT) : worm.angle;
     const cos = Math.cos(ang), sin = Math.sin(ang);
-    const tipFwd = worm.radius * 1.78;
-    const tipSide = worm.radius * 0.52;
+    const tipFwd = worm.radius * 2.58;
+    const tipSide = worm.radius * 0.42;
     // Exact world coordinates of the North (red) & South (blue) silver magnet tips!
     const nX = hx + cos * tipFwd + sin * tipSide;
     const nY = hy + sin * tipFwd - cos * tipSide;
