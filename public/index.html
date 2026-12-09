@@ -205,10 +205,20 @@
   <!-- Game Over Overlay -->
   <div id="gameOverOverlay" class="overlay hidden">
     <div class="menu-card gameover-card">
-      <h2 class="gameover-title">Spēle beigusies!</h2>
+      <div class="go-header-row">
+        <div class="go-header-left">
+          <h2 class="gameover-title" style="margin:0;text-align:left">Spēle beigusies!</h2>
+          <p id="killedByText" class="killed-by" style="margin:3px 0 0;text-align:left">Tevi pieveica: —</p>
+        </div>
+        <div id="goGradeStamp" class="go-grade-stamp grade-b">
+          <strong id="goGradeLetter">B</strong>
+          <span id="goGradeTitle">LABS STARTS</span>
+        </div>
+      </div>
+
       <div id="newRecordBanner" class="new-record-banner hidden">🎉 JAUNS REKORDS! 🎉</div>
-      <p id="killedByText" class="killed-by">Tevi pieveica: —</p>
       <div id="coinsEarnedPill" class="coins-earned">+15 🪙 nopelnītas!</div>
+      <div id="goBestVictim" class="go-best-victim hidden"></div>
 
       <div class="stats-grid">
         <div class="stat-box">
@@ -226,6 +236,17 @@
         <div class="stat-box">
           <div class="stat-label">Laiks</div>
           <div id="finalTime" class="stat-val">0s</div>
+        </div>
+      </div>
+
+      <!-- Next League Progress Bar -->
+      <div id="goLeagueBox" class="go-league-box">
+        <div class="go-league-head">
+          <span id="goLeagueLabel">🥉 Bronza</span>
+          <span id="goLeagueNext" class="go-league-next">0 / 100 🏆</span>
+        </div>
+        <div class="go-league-track">
+          <div id="goLeagueFill" class="go-league-fill" style="width: 0%"></div>
         </div>
       </div>
 

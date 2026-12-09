@@ -2203,6 +2203,50 @@
       const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
       finalTime.textContent = timeStr;
       lastRunStats = { score: msg.score, length: msg.length, kills: msg.kills, time: timeStr };
+
+      // Calculate AAA Match Grade Stamp (S+ / S / A / B / C)
+      const gradeStamp = document.getElementById('goGradeStamp');
+      const gradeLetter = document.getElementById('goGradeLetter');
+      const gradeTitle = document.getElementById('goGradeTitle');
+      let gCls = 'grade-c', gLet = 'C', gTxt = 'IESĀCĒJS';
+      if (msg.score >= 15000 || msg.kills >= 8) { gCls = 'grade-sp'; gLet = 'S+'; gTxt = 'LEĢENDA'; }
+      else if (msg.score >= 5000 || msg.kills >= 5) { gCls = 'grade-s'; gLet = 'S'; gTxt = 'MEISTARS'; }
+      else if (msg.score >= 1800 || msg.kills >= 3) { gCls = 'grade-a'; gLet = 'A'; gTxt = 'PRO'; }
+      else if (msg.score >= 500 || msg.kills >= 1) { gCls = 'grade-b'; gLet = 'B'; gTxt = 'LABS STARTS'; }
+      if (gradeStamp) gradeStamp.className = `go-grade-stamp ${gCls}`;
+      if (gradeLetter) gradeLetter.textContent = gLet;
+      if (gradeTitle) gradeTitle.textContent = gTxt;
+
+      // Biggest Victim Highlight
+      const goBestVictim = document.getElementById('goBestVictim');
+      if (goBestVictim) {
+        if (msg.bestVictimName && msg.bestVictimScore > 0) {
+          goBestVictim.textContent = `⚔️ Lielākais upuris: ${msg.bestVictimName} (${msg.bestVictimScore} pkt)`;
+          goBestVictim.classList.remove('hidden');
+        } else {
+          goBestVictim.classList.add('hidden');
+        }
+      }
+
+      // Live League Progress Bar
+      if (Prog.getLeagueInfo) {
+        const li = Prog.getLeagueInfo();
+        const goLeagueLabel = document.getElementById('goLeagueLabel');
+        const goLeagueNext = document.getElementById('goLeagueNext');
+        const goLeagueFill = document.getElementById('goLeagueFill');
+        if (goLeagueLabel) {
+          goLeagueLabel.textContent = li.next
+            ? `${li.current.icon} ${li.current.name} → ${li.next.icon} ${li.next.name}`
+            : `${li.current.icon} ${li.current.name} (MAX!)`;
+        }
+        if (goLeagueNext) {
+          goLeagueNext.textContent = li.next
+            ? `${li.trophies} / ${li.next.min} 🏆 (+${res.trophiesGained || 0})`
+            : `${li.trophies} 🏆`;
+        }
+        if (goLeagueFill) goLeagueFill.style.width = `${li.pct}%`;
+      }
+
       if (shareResultBtn) shareResultBtn.textContent = '📋 Kopēt rezultātu';
       gameOverOverlay.classList.remove('hidden');
     } else if (msg.type === 'state') {

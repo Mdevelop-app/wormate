@@ -545,6 +545,10 @@ window.LocalGameEngine = class LocalGameEngine {
     if (killer && this.worms.has(killer.id)) {
       killer.kills += 1;
       killer.ultCharge = Math.min(100, (killer.ultCharge || 0) + 40);
+      if (Math.floor(worm.score) > (killer.bestVictimScore || 0)) {
+        killer.bestVictimScore = Math.floor(worm.score);
+        killer.bestVictimName = worm.name;
+      }
       if (worm.id === this.bountyWormId) {
         this.bountyWormId = null;
         this.bountyTimer = 42;
@@ -567,6 +571,8 @@ window.LocalGameEngine = class LocalGameEngine {
         length: worm.segments.length,
         kills: worm.kills,
         survivalSec: Math.floor((Date.now() - worm.spawnTime) / 1000),
+        bestVictimName: worm.bestVictimName || null,
+        bestVictimScore: worm.bestVictimScore || 0,
         killedBy: killer ? killer.name : (reason === 'wall' ? 'Arēnas robeža' : 'Sadursme')
       });
     }
