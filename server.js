@@ -679,6 +679,16 @@ class GameRoom {
           x: Math.round(worm.x),
           y: Math.round(worm.y)
         });
+      } else if (worm.id === this.currentLeaderId && worm.score >= 300) {
+        this.currentLeaderId = null;
+        this.tickEvents.push({
+          type: 'king_kill',
+          killer: killer.name,
+          killerId: killer.id,
+          victim: worm.name,
+          x: Math.round(worm.x),
+          y: Math.round(worm.y)
+        });
       } else {
         this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       }
@@ -1144,6 +1154,7 @@ class GameRoom {
 
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
+    this.currentLeaderId = leaderId;
     const leaderboard = includeHeavyMeta ? sortedWorms.slice(0, 10).map((w, idx) => ({
       id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin, ct: w.clanTag || '', cc: w.clanColor || ''
     })) : null;
@@ -1159,7 +1170,7 @@ class GameRoom {
 
     const minimapPayload = includeHeavyMeta ? {
       worms: sortedWorms.map(w => ({
-        id: w.id, x: Math.round(w.x), y: Math.round(w.y),
+        id: w.id, name: w.name, x: Math.round(w.x), y: Math.round(w.y),
         leader: w.id === leaderId,
         bounty: w.id === this.bountyWormId
       })),

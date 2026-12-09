@@ -521,6 +521,9 @@ window.LocalGameEngine = class LocalGameEngine {
         this.bountyWormId = null;
         this.bountyTimer = 42;
         this.tickEvents.push({ type: 'bounty_kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+      } else if (worm.id === this.currentLeaderId && worm.score >= 300) {
+        this.currentLeaderId = null;
+        this.tickEvents.push({ type: 'king_kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       } else {
         this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       }
@@ -919,6 +922,7 @@ window.LocalGameEngine = class LocalGameEngine {
     const includeHeavyMeta = (this.frameCount % 6 === 1);
     const sortedWorms = [...this.worms.values()].sort((a, b) => b.score - a.score);
     const leaderId = sortedWorms.length > 0 ? sortedWorms[0].id : null;
+    this.currentLeaderId = leaderId;
     const leaderboard = includeHeavyMeta ? sortedWorms.slice(0, 10).map((w, idx) => ({ id: w.id, rank: idx + 1, name: w.name, score: Math.floor(w.score), skin: w.skin, ct: w.clanTag || '', cc: w.clanColor || '' })) : null;
 
     const myWorm = this.playerWormId ? this.worms.get(this.playerWormId) : null;
@@ -1056,7 +1060,7 @@ window.LocalGameEngine = class LocalGameEngine {
       creatures: visCreatures, chests: visChests,
       leaderboard,
       minimap: includeHeavyMeta ? {
-        worms: sortedWorms.map(w => ({ id: w.id, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId, bounty: w.id === this.bountyWormId })),
+        worms: sortedWorms.map(w => ({ id: w.id, name: w.name, x: Math.round(w.x), y: Math.round(w.y), leader: w.id === leaderId, bounty: w.id === this.bountyWormId })),
         powerups: [...this.powerups.values()].map(p => ({ x: Math.round(p.x), y: Math.round(p.y), type: p.type })),
         chests: [...this.chests.values()].map(ch => ({ x: Math.round(ch.x), y: Math.round(ch.y) }))
       } : null,

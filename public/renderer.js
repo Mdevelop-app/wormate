@@ -2985,7 +2985,7 @@ window.GameRenderer = (() => {
   }
 
   // Dark Pro Radar Minimap (matching the Little Big Snake screenshot!)
-  function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId) {
+  function drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName = null) {
     if (!state.minimap) return;
     const mw = minimapCanvas.width;
     const mh = minimapCanvas.height;
@@ -3042,14 +3042,15 @@ window.GameRenderer = (() => {
       minimapCtx.stroke();
     }
 
-    // Worms
+    // Worms (with Gold Crown on #1 King & Orange Target Ring on Revenge Target!)
     for (const w of state.minimap.worms) {
       const wx = cx + (w.x / worldRadius) * r;
       const wy = cy + (w.y / worldRadius) * r;
       const isMe = w.id === myWormId;
+      const isRevenge = Boolean(revengeName && w.name === revengeName && !isMe);
       minimapCtx.beginPath();
-      minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 3.8 : 2.2), 0, Math.PI * 2);
-      minimapCtx.fillStyle = isMe ? '#70ff4d' : (w.leader ? '#ffbe0b' : '#ff4d6d');
+      minimapCtx.arc(wx, wy, isMe ? 4.4 : (w.leader ? 4.0 : isRevenge ? 3.8 : 2.2), 0, Math.PI * 2);
+      minimapCtx.fillStyle = isMe ? '#70ff4d' : (w.leader ? '#ffbe0b' : isRevenge ? '#ff9f1c' : '#ff4d6d');
       minimapCtx.fill();
       if (w.bounty) {
         minimapCtx.beginPath();
@@ -3058,10 +3059,29 @@ window.GameRenderer = (() => {
         minimapCtx.lineWidth = 2;
         minimapCtx.stroke();
       }
+      if (isRevenge) {
+        minimapCtx.beginPath();
+        minimapCtx.arc(wx, wy, 7.5, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = '#ff9f1c';
+        minimapCtx.lineWidth = 2;
+        minimapCtx.stroke();
+      }
       if (isMe || w.leader) {
         minimapCtx.lineWidth = 1.4;
         minimapCtx.strokeStyle = '#ffffff';
         minimapCtx.stroke();
+      }
+      if (w.leader) {
+        // Gleaming Gold Crown directly above #1 Arena King on minimap!
+        minimapCtx.beginPath();
+        minimapCtx.arc(wx, wy, 7.2, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = 'rgba(255, 214, 70, 0.85)';
+        minimapCtx.lineWidth = 1.6;
+        minimapCtx.stroke();
+        minimapCtx.font = '11px sans-serif';
+        minimapCtx.textAlign = 'center';
+        minimapCtx.textBaseline = 'middle';
+        minimapCtx.fillText('👑', wx, wy - 9);
       }
     }
   }
@@ -3135,12 +3155,18 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
-  function drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, goldenCake, bountyPos, now) {
+  function drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, goldenCake, bountyPos, now, kingPos = null, revengePos = null) {
     if (goldenCake) {
       drawTargetPointer(ctx, width, height, camX, camY, camZoom, goldenCake.x, goldenCake.y, '🎂', '#ffbe0b', now);
     }
     if (bountyPos) {
       drawTargetPointer(ctx, width, height, camX, camY, camZoom, bountyPos.x, bountyPos.y, '💀', '#ff2a5f', now);
+    }
+    if (kingPos) {
+      drawTargetPointer(ctx, width, height, camX, camY, camZoom, kingPos.x, kingPos.y, '👑', '#ffd43b', now);
+    }
+    if (revengePos) {
+      drawTargetPointer(ctx, width, height, camX, camY, camZoom, revengePos.x, revengePos.y, '💢', '#ff9f1c', now);
     }
   }
 

@@ -2302,6 +2302,20 @@
               checkAchievement('boss_slayer');
               refreshProfileUI();
             }
+          } else if (ev.type === 'king_kill') {
+            spawnDeathBurst(ev.x, ev.y);
+            Audio.playGoldenCake();
+            showEventBanner(`👑 ${ev.killer} gāza Arēnas Karali ${ev.victim}! (+200 🪙, +3 💎)`);
+            if (ev.killerId === myWormId) {
+              Prog.addCoins(200);
+              Prog.addRubies(3);
+              if (revengeName && ev.victim === revengeName) {
+                revengeName = null;
+                Prog.addCoins(100);
+                checkAchievement('revenge_ok');
+              }
+              refreshProfileUI();
+            }
           } else if (ev.type === 'dash_burst') {
             spawnParticles(ev.x, ev.y, '#00f5d4', 14, 190);
             if (ev.byId === myWormId) Audio.playDash();
@@ -2762,7 +2776,7 @@
       leaderboardList.innerHTML = lbHtml;
     }
 
-    R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId);
+    R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName);
   }
 
   // Main render loop
@@ -3007,7 +3021,16 @@
         ctx.restore();
 
         if (R.drawDirectionalArrows) {
-          R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now);
+          let kingPos = null;
+          let revengePos = null;
+          if (currState.minimap && currState.minimap.worms) {
+            for (const mw of currState.minimap.worms) {
+              if (mw.id === myWormId) continue;
+              if (mw.leader && !mw.bounty) kingPos = mw;
+              if (revengeName && mw.name === revengeName) revengePos = mw;
+            }
+          }
+          R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now, kingPos, revengePos);
         }
       }
     } else if (use3D && renderer3d) {
