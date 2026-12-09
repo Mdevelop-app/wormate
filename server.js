@@ -487,38 +487,78 @@ class GameRoom {
     }
 
     if (worm.effects.ghost <= 0 && worm.aiReactTimer <= 0) {
-      worm.aiReactTimer = rand(0.15, 0.28);
-      let avoidX = 0, avoidY = 0, dangerLevel = 0;
-      const lookAhead = 125 + worm.radius * 1.7;
+      worm.aiReactTimer = rand(0.07, 0.12);
+      const lookAhead = 155 + worm.radius * 2.4;
+      const lookSq = lookAhead * lookAhead;
+
+      // Gather nearby enemy segments within lookAhead (fast local obstacle list)
+      const nearObs = [];
+      let closestAhead = Infinity;
+      let totalDanger = 0;
 
       for (const other of this.worms.values()) {
         if (other.id === worm.id || other.effects.ghost > 0) continue;
         if (this.mode === 'team' && worm.team && worm.team === other.team) continue;
-        const step = other.segments.length > 50 ? 2 : 1;
+        const step = other.segments.length > 60 ? 2 : 1;
+        const safePad = worm.radius + other.radius;
         for (let i = 0; i < other.segments.length; i += step) {
           const seg = other.segments[i];
           const dx = seg.x - worm.x, dy = seg.y - worm.y;
           const distSq = dx * dx + dy * dy;
-          if (distSq < lookAhead * lookAhead) {
+          if (distSq < lookSq) {
             const dist = Math.sqrt(distSq) || 1;
+            const clear = dist - safePad;
+            nearObs.push(dx, dy, clear);
             const relAngle = Math.abs(normalizeAngle(Math.atan2(dy, dx) - worm.angle));
-            if (relAngle < Math.PI * 0.65 || dist < worm.radius + other.radius + 55) {
-              const weight = Math.pow((lookAhead - dist) / lookAhead, 2) * (i === 0 ? 1.4 : 1.0);
-              avoidX -= (dx / dist) * weight;
-              avoidY -= (dy / dist) * weight;
-              dangerLevel += weight;
-            }
+            if (relAngle < Math.PI * 0.52 && clear < closestAhead) closestAhead = clear;
+            if (clear < 95) totalDanger += (95 - clear) / 95;
           }
         }
       }
 
-      if (dangerLevel > 0.35) {
-        worm.targetAngle = Math.atan2(avoidY, avoidX);
-        worm.boosting = dangerLevel > 1.3 && worm.score > 45;
-        if (dangerLevel > 2.2 && worm.dashCooldown <= 0 && Math.random() < 0.25) {
-          worm.dashTimer = 0.32;
-          worm.dashCooldown = 7.5;
+      if (nearObs.length > 0 && (closestAhead < 115 || totalDanger > 0.6)) {
+        // Evaluate 9 candidate steering angles (-135° .. +135°) and pick the widest open escape gap!
+        // Works even when fully encircled (circles smoothly inside the trap instead of ramming straight in!)
+        const offsets = [0, -0.45, 0.45, -0.9, 0.9, -1.45, 1.45, -2.1, 2.1];
+        let bestAng = worm.angle + Math.PI * 0.65;
+        let bestScore = -Infinity;
+        let maxClearance = -Infinity;
+
+        for (let o = 0; o < offsets.length; o++) {
+          const candAng = normalizeAngle(worm.angle + offsets[o]);
+          const cx = Math.cos(candAng), cy = Math.sin(candAng);
+          let minClear = lookAhead;
+
+          for (let k = 0; k < nearObs.length; k += 3) {
+            const ox = nearObs[k], oy = nearObs[k + 1], oClear = nearObs[k + 2];
+            const proj = ox * cx + oy * cy;
+            if (proj > -20) {
+              const perp = Math.abs(ox * cy - oy * cx);
+              if (perp < worm.radius * 2.6 + 26) {
+                const eff = oClear + perp * 0.35;
+                if (eff < minClear) minClear = eff;
+              }
+            }
+          }
+          // Penalize heading directly toward arena wall
+          const testX = worm.x + cx * 140;
+          const testY = worm.y + cy * 140;
+          if (Math.hypot(testX, testY) > this.worldRadius - 220) minClear -= 120;
+
+          if (minClear > maxClearance) maxClearance = minClear;
+          // Slight preference for smoother turns when clearances are equal
+          const score = minClear - Math.abs(offsets[o]) * 10;
+          if (score > bestScore) {
+            bestScore = score;
+            bestAng = candAng;
+          }
         }
+
+        worm.targetAngle = bestAng;
+        // CRITICAL: If trapped/encircled (tight clearance), TURN OFF boost so bot coils & dodges tightly instead of boosting into your body!
+        const isEncircled = maxClearance < 95 || nearObs.length >= 24;
+        worm.boosting = !isEncircled && closestAhead < 65 && worm.score > 50;
+        worm.aiTimer = Math.max(worm.aiTimer, 0.22); // Prevent food-seeking from overriding active dodge!
         return;
       }
     }
