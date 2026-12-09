@@ -3519,6 +3519,35 @@ window.GameRenderer = (() => {
     ctx.restore();
   }
 
+  // Dynamic Anime-Style Radial Speed-Lines around screen edges when Boosting or Dashing!
+  function drawSpeedLines(ctx, width, height, intensity, isDash, now) {
+    if (intensity <= 0.02) return;
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const maxR = Math.hypot(cx, cy);
+    const count = isDash ? 34 : 20;
+    const tSec = now * 0.001;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.sin(i * 7.3) * 0.08;
+      const phase = (tSec * (isDash ? 5.5 : 3.2) + (i * 0.37)) % 1;
+      const rInner = maxR * (0.62 + (1 - phase) * 0.22);
+      const rOuter = maxR * (0.95 + (1 - phase) * 0.14);
+      const cos = Math.cos(a), sin = Math.sin(a);
+      ctx.beginPath();
+      ctx.moveTo(cx + cos * rInner, cy + sin * rInner);
+      ctx.lineTo(cx + cos * rOuter, cy + sin * rOuter);
+      ctx.strokeStyle = isDash
+        ? `rgba(0, 245, 212, ${(intensity * (0.28 + phase * 0.42)).toFixed(2)})`
+        : `rgba(255, 248, 220, ${(intensity * (0.14 + phase * 0.26)).toFixed(2)})`;
+      ctx.lineWidth = isDash ? 2.6 : 1.7;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   return {
     EFFECT_META,
     setTheme,
@@ -3539,6 +3568,7 @@ window.GameRenderer = (() => {
     drawWorm,
     drawMinimap,
     drawDirectionalArrows,
-    drawMagnetPullBeams
+    drawMagnetPullBeams,
+    drawSpeedLines
   };
 })();

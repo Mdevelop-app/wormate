@@ -188,6 +188,8 @@ class GameRoom {
     this.portals = null;
     this.portalLife = 0;
     this.mapEventTimer = 26;
+    this.worldEvent = null;
+    this.worldEventTimer = 55;
     this.brResetTimer = 0;
     this.brWinner = null;
 
@@ -208,6 +210,8 @@ class GameRoom {
     this.portals = null;
     this.portalLife = 0;
     this.mapEventTimer = 26;
+    this.worldEvent = null;
+    this.worldEventTimer = 55;
     this.brResetTimer = 0;
     this.brWinner = null;
     this.foodClusters = [];
@@ -730,7 +734,7 @@ class GameRoom {
           y: Math.round(worm.y)
         });
       } else {
-        this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       }
     } else {
       if (worm.id === this.bountyWormId) {
@@ -848,6 +852,38 @@ class GameRoom {
       }
     }
 
+    // Live Arena World Events (Gold Rush x2, Free Turbo Storm, Candy Rain — every 85s!)
+    if (this.worldEvent) {
+      this.worldEvent.timer -= DT;
+      if (this.worldEvent.type === 'candy_rain' && Math.random() < 0.06) {
+        const mp = randomPointInCircle(this.worldRadius * 0.85);
+        this.spawnFood(mp.x, mp.y, Math.random() < 0.6 ? 'cake' : 'donut', true, 26);
+      }
+      if (this.worldEvent.timer <= 0) {
+        this.worldEvent = null;
+        this.worldEventTimer = 85;
+      }
+    } else {
+      this.worldEventTimer -= DT;
+      if (this.worldEventTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.36) {
+          this.worldEvent = { type: 'gold_rush', timer: 22, label: '🌟 ZELTA DRUDZIS (x2)' };
+          this.tickEvents.push({ type: 'banner', text: '🌟 ZELTA DRUDZIS! 22s visi saldumi dod ×2 punktus!' });
+        } else if (roll < 0.7) {
+          this.worldEvent = { type: 'turbo_storm', timer: 18, label: '⚡ TURBO VĒTRA (Bezmaksas)' };
+          this.tickEvents.push({ type: 'banner', text: '⚡ TURBO VĒTRA! 18s bezmaksas Turbo visiem bez masas zuduma!' });
+        } else {
+          this.worldEvent = { type: 'candy_rain', timer: 16, label: '🍬 SALDUMU LIETUS' };
+          for (let k = 0; k < 22; k++) {
+            const mp = randomPointInCircle(this.worldRadius * 0.82);
+            this.spawnFood(mp.x, mp.y, 'cake', true, 28);
+          }
+          this.tickEvents.push({ type: 'banner', text: '🍬 SALDUMU LIETUS! Pa visu arēnu birst kūkas!' });
+        }
+      }
+    }
+
     for (const w of this.worms.values()) w.slowed = false;
     for (const freezer of this.worms.values()) {
       if (freezer.effects.freeze <= 0) continue;
@@ -885,7 +921,8 @@ class GameRoom {
 
       if (worm.isBot) this.updateBotAI(worm);
 
-      const hasSpeedBuff = worm.effects.speed > 0 || worm.effects.fever > 0;
+      const freeTurboEvent = Boolean(this.worldEvent && this.worldEvent.type === 'turbo_storm');
+      const hasSpeedBuff = worm.effects.speed > 0 || worm.effects.fever > 0 || freeTurboEvent;
       if (worm.effects.fever > 0 && Math.random() < 0.25) {
         this.spawnFood(worm.x + Math.cos(worm.angle) * 140 + rand(-90, 90), worm.y + Math.sin(worm.angle) * 140 + rand(-90, 90), Math.random() > 0.5 ? 'donut' : 'cake', true);
       }
@@ -1001,6 +1038,7 @@ class GameRoom {
       if (worm.effects.x5 > 0) bonusMult *= 5;
       if (worm.effects.x10 > 0) bonusMult *= 10;
       if (worm.effects.fever > 0) bonusMult *= 2;
+      if (this.worldEvent && this.worldEvent.type === 'gold_rush') bonusMult *= 2;
       bonusMult = Math.min(15, bonusMult);
       const totalMult = bonusMult * greedMult;
       const magMult = 1 + (worm.skills.magnet - 1) * 0.18;
@@ -1363,6 +1401,7 @@ class GameRoom {
         mode: this.mode,
         teamScores,
         portals: this.portals,
+        worldEvent: this.worldEvent ? { type: this.worldEvent.type, label: this.worldEvent.label, left: Math.ceil(this.worldEvent.timer) } : null,
         worldRadius: Math.round(this.worldRadius),
         onlinePlayers,
         aliveCount: sortedWorms.length,

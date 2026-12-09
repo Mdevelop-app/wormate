@@ -553,7 +553,7 @@ window.LocalGameEngine = class LocalGameEngine {
         this.currentLeaderId = null;
         this.tickEvents.push({ type: 'king_kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       } else {
-        this.tickEvents.push({ type: 'kill', killer: killer.name, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
+        this.tickEvents.push({ type: 'kill', killer: killer.name, killerId: killer.id, victim: worm.name, x: Math.round(worm.x), y: Math.round(worm.y) });
       }
     } else {
       if (worm.id === this.bountyWormId) { this.bountyWormId = null; this.bountyTimer = 30; }

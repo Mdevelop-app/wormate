@@ -3685,3 +3685,71 @@ html, body {
 @media (max-width: 520px) {
   .skin-gallery-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Live Arena World Event Countdown Pill & Epic Multi-Kill Streak Banner */
+.world-event-pill {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(234, 88, 12, 0.92));
+  border: 1.5px solid rgba(254, 240, 138, 0.85);
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45);
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.world-event-pill.ev-turbo {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(37, 99, 235, 0.92));
+  border-color: rgba(125, 211, 252, 0.9);
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.45);
+}
+
+.world-event-pill.ev-candy {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.92));
+  border-color: rgba(249, 168, 212, 0.9);
+  box-shadow: 0 8px 24px rgba(236, 72, 153, 0.45);
+}
+
+.killstreak-banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  padding: 10px 26px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.94), rgba(249, 115, 22, 0.94));
+  border: 2px solid #fef08a;
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 16px 40px rgba(220, 38, 38, 0.55), 0 0 28px rgba(251, 191, 36, 0.5);
+  pointer-events: none;
+  animation: ksPop 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.killstreak-banner small {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fef08a;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
+}
+
+@keyframes ksPop {
+  from { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}

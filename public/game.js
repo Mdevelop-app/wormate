@@ -20,6 +20,8 @@
   const hud = document.getElementById('hud');
   const connBanner = document.getElementById('connBanner');
   const eventBanner = document.getElementById('eventBanner');
+  const worldEventPill = document.getElementById('worldEventPill');
+  const killstreakBanner = document.getElementById('killstreakBanner');
   const powerupToast = document.getElementById('powerupToast');
   const modeBadge = document.getElementById('modeBadge');
   const levelBadge = document.getElementById('levelBadge');
@@ -1668,6 +1670,41 @@
     }[c]));
   }
 
+  let killStreakCount = 0;
+  let lastMyKillTime = 0;
+  let killstreakTimer = null;
+  let speedLineAlpha = 0;
+
+  function recordMyKillStreak() {
+    const nowMs = performance.now();
+    if (nowMs - lastMyKillTime <= 12000) {
+      killStreakCount++;
+    } else {
+      killStreakCount = 1;
+    }
+    lastMyKillTime = nowMs;
+    if (killStreakCount < 2 || !killstreakBanner) return;
+
+    let title = '🔥 DOUBLE KILL!';
+    let bonus = 25;
+    if (killStreakCount === 3) { title = '⚡ TRIPLE KILL!'; bonus = 50; }
+    else if (killStreakCount === 4) { title = '💥 MEGA KILL!'; bonus = 80; }
+    else if (killStreakCount >= 5) { title = `👑 UNSTOPPABLE! (${killStreakCount}×)`; bonus = 120; }
+
+    Prog.addCoins(bonus);
+    Prog.addXP(bonus);
+    refreshProfileUI();
+    Audio.playLevelUp();
+
+    killstreakBanner.innerHTML = `${title}<small>+${bonus} 🪙  •  +${bonus} XP</small>`;
+    killstreakBanner.classList.remove('hidden');
+    killstreakBanner.style.animation = 'none';
+    void killstreakBanner.offsetWidth;
+    killstreakBanner.style.animation = '';
+    if (killstreakTimer) clearTimeout(killstreakTimer);
+    killstreakTimer = setTimeout(() => killstreakBanner.classList.add('hidden'), 2400);
+  }
+
   function pushKillToast(killer, victim) {
     if (!isPlaying) return;
     const el = document.createElement('div');
@@ -2240,6 +2277,9 @@
             spawnDeathBurst(ev.x, ev.y);
             pushKillToast(ev.killer, ev.victim);
             const myNick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+            if ((ev.killerId && ev.killerId === myWormId) || (!ev.killerId && ev.killer === myNick)) {
+              recordMyKillStreak();
+            }
             if (revengeName && ev.victim === revengeName && ev.killer === myNick) {
               revengeName = null;
               Prog.addCoins(100);
@@ -2300,6 +2340,7 @@
               Prog.addCoins(150);
               Prog.addRubies(5);
               checkAchievement('boss_slayer');
+              recordMyKillStreak();
               refreshProfileUI();
             }
           } else if (ev.type === 'king_kill') {
@@ -2314,6 +2355,7 @@
                 Prog.addCoins(100);
                 checkAchievement('revenge_ok');
               }
+              recordMyKillStreak();
               refreshProfileUI();
             }
           } else if (ev.type === 'dash_burst') {
@@ -2776,6 +2818,16 @@
       leaderboardList.innerHTML = lbHtml;
     }
 
+    if (worldEventPill) {
+      if (state.worldEvent && state.worldEvent.left > 0) {
+        worldEventPill.textContent = `${state.worldEvent.label}  •  ${state.worldEvent.left}s`;
+        worldEventPill.className = 'world-event-pill' +
+          (state.worldEvent.type === 'turbo_storm' ? ' ev-turbo' : state.worldEvent.type === 'candy_rain' ? ' ev-candy' : '');
+      } else {
+        worldEventPill.classList.add('hidden');
+      }
+    }
+
     R.drawMinimap(minimapCtx, minimapCanvas, state, worldRadius, myWormId, revengeName);
   }
 
@@ -3031,6 +3083,17 @@
             }
           }
           R.drawDirectionalArrows(ctx, width, height, camX, camY, camZoom, currState.goldenCake, currState.bountyPos, now, kingPos, revengePos);
+        }
+
+        // Dynamic Speed-Lines around screen edges when Boosting or Dashing!
+        if (R.drawSpeedLines && isPlaying && myWormId) {
+          const meW = currState.worms.find(w => w.id === myWormId);
+          const wantLines = meW && (meW.dashing || meW.boosting || meW.speed);
+          const targetA = wantLines ? (meW.dashing ? 1.0 : 0.62) : 0;
+          speedLineAlpha += (targetA - speedLineAlpha) * Math.min(1, dt * 8);
+          if (speedLineAlpha > 0.02) {
+            R.drawSpeedLines(ctx, width, height, speedLineAlpha, Boolean(meW && meW.dashing), now);
+          }
         }
       }
     } else if (use3D && renderer3d) {
