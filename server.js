@@ -494,8 +494,8 @@ class GameRoom {
     }
 
     if (worm.effects.ghost <= 0 && worm.aiReactTimer <= 0) {
-      worm.aiReactTimer = rand(0.07, 0.12);
-      const lookAhead = 155 + worm.radius * 2.4;
+      worm.aiReactTimer = rand(0.16, 0.25);
+      const lookAhead = 125 + worm.radius * 1.9;
       const lookSq = lookAhead * lookAhead;
 
       // Gather nearby enemy segments within lookAhead (fast local obstacle list)
@@ -928,7 +928,7 @@ class GameRoom {
       const isDashing = worm.dashTimer > 0;
       const canBoost = worm.boosting && (worm.score > 16 || hasSpeedBuff);
       const agilityMult = 1 + (worm.skills.agility - 1) * 0.08;
-      const turnSpeed = (canBoost ? 4.4 : 5.2) * agilityMult * (1 - Math.min(0.32, (worm.radius - 12) * 0.01));
+      const turnSpeed = (canBoost ? 4.4 : 5.2) * agilityMult * (1 - Math.min(0.32, (worm.radius - 12) * 0.01)) * (worm.isBot ? 0.78 : 1);
       worm.angle = lerpAngle(worm.angle, worm.targetAngle, turnSpeed * DT);
 
       const boostSkillBonus = 1 + (worm.skills.boost - 1) * 0.04;
