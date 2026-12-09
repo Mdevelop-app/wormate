@@ -1678,6 +1678,29 @@ app.post('/api/auth/save', (req, res) => {
   res.json({ ok: true });
 });
 
+// Live Active Rooms Browser API
+app.get('/api/rooms', (req, res) => {
+  const list = [];
+  for (const [, rm] of rooms) {
+    let humans = 0;
+    let topWorm = null;
+    for (const w of rm.worms.values()) {
+      if (!w.isBot) humans++;
+      if (!topWorm || w.score > topWorm.score) topWorm = w;
+    }
+    list.push({
+      code: rm.code,
+      mode: rm.mode,
+      players: humans,
+      totalWorms: rm.worms.size,
+      leaderName: topWorm ? topWorm.name : null,
+      leaderScore: topWorm ? Math.floor(topWorm.score) : 0
+    });
+  }
+  list.sort((a, b) => (b.players - a.players) || (a.code === 'PUBLIC' ? -1 : b.code === 'PUBLIC' ? 1 : 0));
+  res.json({ ok: true, totalOnline: clients.size, rooms: list });
+});
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, perMessageDeflate: false });
 

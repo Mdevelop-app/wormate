@@ -19,7 +19,7 @@
       <button id="musicToggle" class="icon-btn" title="Fona mūzika">🎵</button>
       <button id="settingsBtn" class="icon-btn" title="Iestatījumi">⚙️</button>
     </div>
-    <div id="modeBadge" class="mode-badge">Savienojas...</div>
+    <div id="modeBadge" class="mode-badge" title="Atvērt aktīvo istabu pārlūku" style="cursor:pointer">Savienojas...</div>
     <div id="fpsBadge" class="fps-badge">60 FPS</div>
     <div id="pingWidget" class="ping-widget">
       <button id="pingBadge" class="ping-badge" type="button" title="Servera pings un reģions">
@@ -141,7 +141,8 @@
                 title="Ievadi vienādu kodu ar draugiem privātai istabai"
                 autocomplete="off"
               />
-              <button id="inviteRoomBtn" class="invite-icon-btn" title="Kopēt uzaicinājuma saiti draugam">🔗</button>
+              <button id="openRoomsBtn" class="invite-icon-btn" type="button" title="Skatīt aktīvās istabas">🚪</button>
+              <button id="inviteRoomBtn" class="invite-icon-btn" type="button" title="Kopēt uzaicinājuma saiti draugam">🔗</button>
             </div>
           </div>
         </div>
@@ -577,6 +578,26 @@
       </div>
 
       <button id="closeAuthBtn" class="secondary-btn" type="button" style="margin-top:10px">Aizvērt</button>
+    </div>
+  </div>
+
+  <!-- Live Active Rooms Browser Modal -->
+  <div id="roomsModal" class="overlay hidden">
+    <div class="menu-card rooms-modal-card">
+      <div class="friends-top-header" style="margin-bottom:12px">
+        <div>
+          <h2 class="modal-title friends-main-title">🚪 Aktīvās Istabas</h2>
+          <div id="roomsSummarySub" class="friends-player-sub">Ielādē servera istabas...</div>
+        </div>
+        <button id="refreshRoomsBtn" class="friends-copy-btn" type="button">🔄 Atjaunot</button>
+      </div>
+
+      <div id="roomsList" class="rooms-list"></div>
+
+      <div class="gallery-footer">
+        <button id="createPrivateRoomBtn" class="gallery-random-btn" type="button">✨ Izveidot privātu istabu</button>
+        <button id="closeRoomsBtn" class="friends-close-btn" type="button">AIZVĒRT</button>
+      </div>
     </div>
   </div>
 

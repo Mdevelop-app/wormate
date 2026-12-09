@@ -157,6 +157,13 @@
   const authSyncNowBtn = document.getElementById('authSyncNowBtn');
   const authLogoutBtn = document.getElementById('authLogoutBtn');
   const closeAuthBtn = document.getElementById('closeAuthBtn');
+  const openRoomsBtn = document.getElementById('openRoomsBtn');
+  const roomsModal = document.getElementById('roomsModal');
+  const roomsSummarySub = document.getElementById('roomsSummarySub');
+  const roomsListEl = document.getElementById('roomsList');
+  const refreshRoomsBtn = document.getElementById('refreshRoomsBtn');
+  const createPrivateRoomBtn = document.getElementById('createPrivateRoomBtn');
+  const closeRoomsBtn = document.getElementById('closeRoomsBtn');
   const pingWidget = document.getElementById('pingWidget');
   const pingBadge = document.getElementById('pingBadge');
   const pingBars = document.getElementById('pingBars');
@@ -1422,6 +1429,93 @@
   }
   setAuthMode('login');
   restoreAuthSession();
+
+  // Live Active Rooms Browser
+  const MODE_LABELS_LV = { classic: '🍬 Klasiskais', team: '⚔️ Komandas', royale: '🔥 Royale' };
+
+  async function loadLiveRooms() {
+    if (!roomsListEl) return;
+    if (localEngine || location.protocol === 'file:') {
+      if (roomsSummarySub) roomsSummarySub.textContent = 'Lokālais režīms (bez tiešsaistes servera)';
+      roomsListEl.innerHTML = `<div class="friends-empty">Lokālajā režīmā ir tikai tava arēna.<br>Savienojies ar tiešsaistes serveri, lai redzētu publiskās istabas!</div>`;
+      return;
+    }
+    roomsListEl.innerHTML = `<div class="friends-empty">Ielādē aktīvās istabas...</div>`;
+    try {
+      const resp = await fetch('/api/rooms');
+      const data = await resp.json();
+      if (!data || !data.ok || !Array.isArray(data.rooms)) throw new Error('bad');
+      if (roomsSummarySub) {
+        roomsSummarySub.textContent = `Kopā serverī tiešsaistē: ${data.totalOnline || 0} • Aktīvas istabas: ${data.rooms.length}`;
+      }
+      if (data.rooms.length === 0) {
+        roomsListEl.innerHTML = `<div class="friends-empty">Pašlaik nav aktīvu istabu.</div>`;
+        return;
+      }
+      roomsListEl.innerHTML = data.rooms.map(rm => {
+        const modeLabel = MODE_LABELS_LV[rm.mode] || rm.mode;
+        const playersTxt = rm.players > 0
+          ? `<span class="room-players-live">🟢 ${rm.players} ${rm.players === 1 ? 'spēlētājs' : 'spēlētāji'}</span>`
+          : `⚪ 0 spēlētāji (tikai boti)`;
+        const leaderTxt = rm.leaderName ? ` • 👑 ${escapeHtml(rm.leaderName)} (${rm.leaderScore})` : '';
+        return `
+          <div class="room-browser-row ${rm.players > 0 ? 'has-players' : ''}">
+            <div>
+              <div class="room-browser-code">
+                <span>${escapeHtml(rm.code)}</span>
+                <span class="room-mode-chip">${modeLabel}</span>
+              </div>
+              <div class="room-browser-meta">${playersTxt}${leaderTxt}</div>
+            </div>
+            <button class="friend-action-btn join" type="button" data-browser-room="${escapeHtml(rm.code)}" data-browser-mode="${escapeHtml(rm.mode)}">🎮 Pievienoties</button>
+          </div>
+        `;
+      }).join('');
+    } catch {
+      roomsListEl.innerHTML = `<div class="friends-empty">Neizdevās ielādēt istabu sarakstu.</div>`;
+    }
+  }
+
+  function openRoomsBrowser() {
+    if (!roomsModal) return;
+    roomsModal.classList.remove('hidden');
+    loadLiveRooms();
+  }
+
+  if (openRoomsBtn) openRoomsBtn.addEventListener('click', openRoomsBrowser);
+  if (modeBadge) modeBadge.addEventListener('click', openRoomsBrowser);
+  if (refreshRoomsBtn) refreshRoomsBtn.addEventListener('click', loadLiveRooms);
+  if (closeRoomsBtn && roomsModal) closeRoomsBtn.addEventListener('click', () => roomsModal.classList.add('hidden'));
+  if (roomsListEl) {
+    roomsListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-browser-room]');
+      if (!btn) return;
+      const code = btn.dataset.browserRoom || 'PUBLIC';
+      const mode = btn.dataset.browserMode || 'classic';
+      if (roomInput) roomInput.value = code === 'PUBLIC' ? '' : code;
+      if (['classic', 'team', 'royale'].includes(mode)) {
+        selectedMode = mode;
+        syncSelectorUI();
+      }
+      if (roomsModal) roomsModal.classList.add('hidden');
+      joinGame();
+    });
+  }
+  if (createPrivateRoomBtn) {
+    createPrivateRoomBtn.addEventListener('click', () => {
+      const code = 'LV' + Math.floor(100 + Math.random() * 900);
+      if (roomInput) roomInput.value = code;
+      const p = Prog.getProfile();
+      const nick = (nicknameInput.value.trim() || 'Spēlētājs').slice(0, 16);
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&mode=${encodeURIComponent(selectedMode)}&addFriend=${encodeURIComponent(p.playerId)}&addName=${encodeURIComponent(nick)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      if (roomsModal) roomsModal.classList.add('hidden');
+      showEventBanner(`✨ Privātā istaba "${code}" izveidota! Uzaicinājuma saite nokopēta!`);
+      joinGame();
+    });
+  }
 
   // Friends & Online Social Hub
   let onlinePlayersList = [];
